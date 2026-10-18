@@ -103,7 +103,7 @@ button { font-family: inherit; cursor: pointer; }
       rgba(255,255,255,.22) 38%, rgba(255,255,255,.04) 55%, rgba(0,0,0,.06) 72%,
       rgba(0,0,0,.20) 92%, rgba(0,0,0,.26) 100%),
     linear-gradient(0deg, rgba(255,255,255,.10) 0%, transparent 22%); }
-.cn .band { position: absolute; bottom: 0; left: 0; right: 0; height: 4px; }
+.cn .band { position: absolute; bottom: 0; left: 0; right: 0; height: 13%; }   /* 底边油墨条，与 3D 素材一致 */
 .cn .dx { position: absolute; bottom: 8px; left: 7px; width: 16px; height: 10px; opacity: .9;
   background: repeating-conic-gradient(#2b2620 0% 25%, #c9c2b2 0% 50%) 0 0/6px 6px; border-radius: 1px; }
 .cn .clabel { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%);

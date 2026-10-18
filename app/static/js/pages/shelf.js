@@ -4,7 +4,7 @@ import { t, applyLanguage } from "../i18n.js";
 import { CAN, assetFor, swapCan, swapLeader } from "../assets.js";
 
 function canister(roll, withLeader) {
-  const [a, b] = CAN[roll.film_id] || (roll.kind === "imported" ? ["#6b5f4c", "#3a332a"] : ["#8a7f6a", "#4a4238"]);
+  const [a, b] = CAN[roll.film_id] || (roll.kind === "imported" ? ["#8a7a5c", "#f2ead8"] : ["#9a8f78", "#241f16"]);
   const label = roll.kind === "imported" ? t("import") : (roll.film_name || t("filmFallback"));
   const box = el(`<div style="display:flex;flex-direction:column;align-items:center;position:relative">
     <div class="can cn" style="width:72px;height:104px;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.30))">
@@ -97,10 +97,10 @@ export async function renderShelf(root) {
       rowEl.append(cell);
       capRow.append(cap);
     }
-    // 木层板：上沿高光 + 板下投影，撑起「架子」的空间层次
+    // 木层板：主题化木色（浅色橡木/深色黑胡桃）+ 板下投影，撑起「架子」的空间层次
     const board = el(`<div style="height:14px;border-radius:3px;
-      background:linear-gradient(#b08a5e,#8a6742 60%,#6d4f31);
-      box-shadow:0 5px 9px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.25)"></div>`);
+      background:var(--wood);
+      box-shadow:0 5px 9px var(--wood-shadow), inset 0 1px 0 rgba(255,255,255,.25)"></div>`);
     unit.append(rowEl, board, capRow);
     shelf.append(unit);
   }

@@ -11,17 +11,14 @@ const MODE = q.get('leader') !== null ? 'leader' : 'can';
 const FILM = q.get('can') || 'nuanyang400';
 
 // ---------- 胶卷配色与文案（决策 #27 原创命名，与 app 内 CAN 表同气质）----------
+// 版式照搬柯达式真胶卷标签：品名横排 + 大字感光度 + 右侧竖排 + 底边油墨条；
+// 壳体哑光塑料质感，不做多余金属感
 const FILMS = {
-  nuanyang400: { base: '#e8d9b8', band: '#c96f4a', ink: '#4a3527', name: '暖阳', num: '400',
-    sub: 'COLOR PRINT FILM', bottom: '135 · 36 EXP · DX · C-41' },
-  qingri100:   { base: '#dce8dd', band: '#6f9a7a', ink: '#2f4a38', name: '晴日', num: '100',
-    sub: 'COLOR PRINT FILM', bottom: '135 · 36 EXP · DX · C-41' },
-  moji400:     { base: '#171717', band: '#8a8a8a', ink: '#e8e2d4', name: '墨纪', num: '400',
-    sub: 'B&W NEGATIVE', bottom: '135 · 36 EXP · DX' },
-  imported:    { base: '#6b5f4c', band: '#3a332a', ink: '#e8ddc8', name: '导入', num: '135',
-    sub: '35mm FILM', bottom: '35mm · DX' },
-  custom:      { base: '#8a7f6a', band: '#4a4238', ink: '#f0e8d8', name: '自定义', num: '135',
-    sub: '35mm FILM', bottom: '35mm · DX' },
+  nuanyang400: { base: '#efb845', ink: '#2b2118', name: '暖阳', num: '400', fine: '35mm · DX · C-41' },
+  qingri100:   { base: '#edf0e7', ink: '#2e6b3f', name: '晴日', num: '100', fine: '35mm · DX · C-41' },
+  moji400:     { base: '#181818', ink: '#f0ece2', name: '墨纪', num: '400', fine: '35mm · DX · B&W' },
+  imported:    { base: '#8a7a5c', ink: '#f2ead8', name: '导入', num: '135', fine: '35mm · DX' },
+  custom:      { base: '#9a8f78', ink: '#241f16', name: '自定义', num: '135', fine: '35mm · DX' },
 };
 
 const W = MODE === 'can' ? 520 : 640, H = MODE === 'can' ? 760 : 480;
@@ -57,43 +54,26 @@ function labelTexture(f) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
   const g = c.getContext('2d');
   g.fillStyle = f.base; g.fillRect(0, 0, 1024, 640);
-  // 斜向色带（呼应 CSS 回退罐的斜带气质，窄带更精致）
-  g.save(); g.translate(512, 340); g.rotate(-0.28);
-  g.fillStyle = f.band; g.fillRect(-760, -85, 1520, 170); g.restore();
-  // 上下细双线
-  g.strokeStyle = f.ink; g.globalAlpha = 0.65; g.lineWidth = 4;
-  [46, 62].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); });
-  [578, 594].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); });
-  g.globalAlpha = 1;
-  // 正面排版：仿真实胶卷标签（顶部印刷细字 / 衬线品名 / 竖排点缀 / 大号感光度 / 底边规格行）
-  g.fillStyle = f.ink; g.textAlign = 'center';
-  try { g.letterSpacing = '2px'; } catch (e) {}
-  g.globalAlpha = 0.72; g.font = '500 20px "Helvetica Neue",Arial,sans-serif';
-  g.fillText(f.sub, 512, 120);
-  try { g.letterSpacing = '0px'; } catch (e) {}
-  g.globalAlpha = 1;
-  // 品名（画布中心 u=0.5，shell 转 π 后正对相机；三字名自适应缩小）
-  const fs = f.name.length >= 3 ? 100 : 124;
+  // 底边油墨条（环绕一周），反白规格文字（柯达式底边）
+  g.fillStyle = f.ink; g.fillRect(0, 560, 1024, 80);
+  g.fillStyle = f.base; g.textAlign = 'center';
+  g.font = '700 34px "Helvetica Neue",Arial,sans-serif';
+  g.fillText(`${f.num} · 36 EXP`, 512, 610);
+  // 品名横排（上中；画布中心 u=0.5，shell 转 π 后正对相机）
+  g.fillStyle = f.ink;
+  const fs = f.name.length >= 3 ? 88 : 108;
   g.font = `600 ${fs}px "Songti SC","Noto Serif SC",serif`;
-  g.fillText(f.name, 512, 290);
-  // 竖排品名点缀（左三分位，仿柯达竖排品牌气质；三字名版面紧张则省略）
-  if (f.name.length < 3) {
-    g.globalAlpha = 0.68;
-    g.font = '500 56px "Songti SC",serif';
-    [...f.name].forEach((ch, i) => g.fillText(ch, 330, 232 + i * 64));
-    g.globalAlpha = 1;
-  }
-  // 大号感光度数字（真胶卷的视觉主角）
-  g.globalAlpha = 0.8; g.font = '500 30px "Helvetica Neue",Arial,sans-serif';
-  g.fillText('ISO', 512, 438);
-  g.globalAlpha = 1; g.font = '700 128px "Helvetica Neue",Arial,sans-serif';
-  g.fillText(f.num, 512, 552);
-  // 底边规格行（发丝线之下，仿暗盒底部印刷）
-  g.globalAlpha = 0.68; g.font = '500 22px "Helvetica Neue",Arial,sans-serif';
-  try { g.letterSpacing = '2px'; } catch (e) {}
-  g.fillText(f.bottom, 512, 624);
-  try { g.letterSpacing = '0px'; } catch (e) {}
-  g.globalAlpha = 1;
+  g.fillText(f.name, 512, 165);
+  // 大字感光度（中右，避开右侧竖排与片槽）
+  g.font = '700 190px "Helvetica Neue",Arial,sans-serif';
+  g.fillText(f.num, 475, 435);
+  // 右侧竖排品名（柯达式；三字名缩小字号）
+  const vfs = f.name.length >= 3 ? 46 : 56;
+  g.font = `500 ${vfs}px "Songti SC",serif`;
+  [...f.name].forEach((ch, i) => g.fillText(ch, 655, 200 + i * (vfs + 8)));
+  // 数字下方细字行
+  g.globalAlpha = 0.8; g.font = '500 22px "Helvetica Neue",Arial,sans-serif';
+  g.fillText(f.fine, 512, 505); g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
@@ -101,8 +81,9 @@ function labelTexture(f) {
 
 function buildCan(f) {
   const grp = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0xcfd2d6, metalness: 0.95, roughness: 0.32 });
-  const metalDark = new THREE.MeshStandardMaterial({ color: 0x8f9296, metalness: 0.9, roughness: 0.45 });
+  // 哑光塑料（现代暗盒质感，不做多余金属感）
+  const metal = new THREE.MeshStandardMaterial({ color: 0x232326, metalness: 0.12, roughness: 0.55 });
+  const metalDark = new THREE.MeshStandardMaterial({ color: 0x17171a, metalness: 0.10, roughness: 0.62 });
   // 壳体（纸标贴面）
   const shell = new THREE.Mesh(
     new THREE.CylinderGeometry(12.6, 12.6, 41, 72, 1, true),
@@ -128,10 +109,10 @@ function buildCan(f) {
   knob.position.y = 24.6; grp.add(knob);
   const tip = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 1.2, 24), metal);
   tip.position.y = 26.0; grp.add(tip);
-  // 侧面绒布片槽（约 54° 转到侧面，不挡正面文字，与 shelf.js 片头右侧伸出一致）
-  const slotAngle = 0.95; // 弧度，绕 y 轴，正值在画面右侧
+  // 侧面绒布片槽（约 75° 贴轮廓右缘，正面标签完整，与 shelf.js 片头右侧伸出一致）
+  const slotAngle = 1.31; // 弧度，绕 y 轴，正值在画面右侧
   const slotGrp = new THREE.Group();
-  const railMat = new THREE.MeshStandardMaterial({ color: 0xb9babe, metalness: 0.85, roughness: 0.4 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1f, metalness: 0.10, roughness: 0.6 });
   [-1, 1].forEach(s => {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(1.0, 36.5, 0.8), railMat);
     rail.position.set(s * 1.9, 0, 0); slotGrp.add(rail);

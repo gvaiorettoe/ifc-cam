@@ -39,7 +39,7 @@ export async function renderFilms(root) {
     const sec = el(`<div><p class="tag" style="margin:8px 0">${label}</p>
       <div style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px"></div></div>`);
     for (const f of list) {
-      const [a, b] = CAN[f.id] || ["#8a7f6a", "#4a4238"];   // 自定义卷：中性色
+      const [a, b] = CAN[f.id] || ["#9a8f78", "#241f16"];   // 自定义卷：中性色（与 assets.js/渲染管线同色）
       const can = el(`<div style="min-width:64px;text-align:center;transition:transform .18s;transform-origin:bottom center">
         <div class="can cn" style="width:56px;height:88px;margin:0 auto;filter:drop-shadow(2px 4px 8px rgba(0,0,0,.28))">
           <div class="spool"></div>

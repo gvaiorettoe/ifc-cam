@@ -3,9 +3,9 @@
 // 素材由 scripts/cans-render（Three.js 程序化建模，真实 135 暗盒比例）离线渲染。
 import { el } from "./main.js";
 
-export const CAN = {   // 决策 #27 原创命名；与渲染管线 scripts/cans-render/harness.html 同色
-  nuanyang400: ["#e8d9b8", "#c96f4a"], qingri100: ["#dce8dd", "#6f9a7a"],
-  moji400: ["#161616", "#8a8a8a"],
+export const CAN = {   // 决策 #27 原创命名；与渲染管线 scripts/cans-render/harness.html 同色（底色 + 底边油墨条色）
+  nuanyang400: ["#efb845", "#2b2118"], qingri100: ["#edf0e7", "#2e6b3f"],
+  moji400: ["#181818", "#f0ece2"],
 };
 
 export function assetFor(roll) {
