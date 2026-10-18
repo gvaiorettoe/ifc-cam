@@ -21,6 +21,13 @@ class Storage:
         path.write_bytes(data)
         return rel
 
+    def save_live(self, data: bytes, ext: str) -> str:
+        rel = f"live/{uuid.uuid4().hex}.{ext.lstrip('.')}"
+        path = self.path_for(rel)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return rel
+
     def save_image(self, arr: np.ndarray, kind: str) -> str:
         if kind not in ("rendered", "thumbs", "rolls"):
             raise ValueError(f"unknown kind {kind}")

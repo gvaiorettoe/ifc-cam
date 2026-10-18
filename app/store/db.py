@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS photos (
     orientation TEXT, mode TEXT NOT NULL,
     film_id TEXT, live_video_path TEXT,
     halfframe_group_id TEXT, trip_id INTEGER,
-    render_status TEXT NOT NULL DEFAULT 'full'
+    render_status TEXT NOT NULL DEFAULT 'full',
+    note TEXT
 );
 CREATE TABLE IF NOT EXISTS rolls (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,7 +61,7 @@ CREATE TABLE IF NOT EXISTS film_profiles (
 _PHOTO_FIELDS = (
     "file_path", "rendered_path", "created_at", "lat", "lng", "location_name",
     "orientation", "mode", "film_id", "live_video_path", "halfframe_group_id", "trip_id",
-    "render_status",
+    "render_status", "note",
 )
 
 
@@ -237,3 +238,63 @@ def unfinished_develop_tasks(conn: sqlite3.Connection) -> list[dict]:
         "SELECT * FROM develop_tasks WHERE status IN ('queued', 'running') ORDER BY id"
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+_TRIP_FIELDS = ("name", "start_date", "end_date", "cover_photo_id", "created_by")
+
+
+def list_photos(conn, mode: str | None = None, trip_id: int | None = None) -> list[dict]:
+    sql, conds, args = "SELECT * FROM photos", [], []
+    if mode:
+        conds.append("mode = ?"); args.append(mode)
+    if trip_id is not None:
+        conds.append("trip_id = ?"); args.append(trip_id)
+    # 决策 #30：拍摄中的卷对所有相册查询不可见（原片与成片都藏）
+    conds.append(
+        "id NOT IN (SELECT f.photo_id FROM frames f JOIN rolls r ON f.roll_id = r.id "
+        "WHERE r.status = 'shooting' AND f.photo_id IS NOT NULL)")
+    sql += " WHERE " + " AND ".join(conds)
+    sql += " ORDER BY created_at DESC, id DESC"
+    return [dict(r) for r in conn.execute(sql, args).fetchall()]
+
+
+def update_photo_trip(conn, photo_id: int, trip_id) -> None:
+    conn.execute("UPDATE photos SET trip_id = ? WHERE id = ?", (trip_id, photo_id))
+    conn.commit()
+
+
+def update_photo_film(conn, photo_id: int, film_id, rendered_path: str) -> None:
+    conn.execute(
+        "UPDATE photos SET film_id = ?, rendered_path = ? WHERE id = ?",
+        (film_id, rendered_path, photo_id))
+    conn.commit()
+
+
+def update_photo_note(conn, photo_id: int, note: str) -> None:
+    conn.execute("UPDATE photos SET note = ? WHERE id = ?", (note, photo_id))
+    conn.commit()
+
+
+def insert_trip(conn, record: dict) -> int:
+    cols = ", ".join(_TRIP_FIELDS)
+    marks = ", ".join("?" for _ in _TRIP_FIELDS)
+    cur = conn.execute(f"INSERT INTO trips ({cols}) VALUES ({marks})",
+                       [record.get(f) for f in _TRIP_FIELDS])
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def get_trip(conn, trip_id: int) -> dict | None:
+    row = conn.execute("SELECT * FROM trips WHERE id = ?", (trip_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_trips(conn) -> list[dict]:
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM trips ORDER BY id DESC").fetchall()]
+
+
+def trip_photo_count(conn, trip_id: int) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) c FROM photos WHERE trip_id = ?", (trip_id,)
+    ).fetchone()["c"]
