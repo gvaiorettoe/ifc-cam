@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""把最新设计文档 MD 转成 Word（覆盖旧版胶片相机App设计说明.docx）。"""
+"""把最新设计文档 MD 转成 Word（spec 全文转储版）。
+⚠ 注意：`胶片相机App设计说明.docx`（给外部看的精编叙述版）由
+`node scripts/create-design-docx.js <输出路径>` 生成，两个脚本输出不同内容；
+除非明确要 spec 全文转储，否则不要运行本脚本覆盖该文件。"""
 import re
 from pathlib import Path
 from docx import Document
