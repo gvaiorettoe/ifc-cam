@@ -85,12 +85,15 @@ export async function renderNote(root, params) {
   }
 
   // 随手记：照片 + 文字，1:1，照片比例不可破坏（决策 #10）
+  // 概念稿 05：信纸虚线行 + 大号圆形录音键居中
   half2.style.padding = "14px";
   half2.append(el(`<textarea id="text" placeholder="${t("notePlaceholder")}" style="flex:1;background:transparent;border:none;
-    outline:none;font-family:inherit;font-size:16px;line-height:1.9;resize:none"></textarea>`));
+    outline:none;font-family:inherit;font-size:16px;line-height:30px;resize:none;
+    background-image:repeating-linear-gradient(180deg,transparent 0 29px,rgba(138,125,99,.5) 29px 30px)"></textarea>`));
   half2.append(el(`<div id="emojis" style="display:flex;flex-wrap:wrap;gap:6px"></div>`));
   actions.append(
-    el(`<button class="btn" id="mic">🎙</button>`),
+    el(`<button class="btn" id="mic" aria-label="🎙" style="width:56px;height:56px;border-radius:50%;
+      border:3px solid var(--ink);background:var(--card);font-size:22px;padding:0">🎙</button>`),
     el(`<button class="btn" id="later">${t("later")}</button>`),
     el(`<button class="btn primary" id="done">${t("done")}</button>`));
 
