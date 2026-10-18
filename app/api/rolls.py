@@ -44,6 +44,7 @@ def _roll_summary(request: Request, roll: dict) -> dict:
         "capacity": roll["capacity"], "shot_count": roll["shot_count"],
         "status": roll["status"], "half_mode": roll["half_mode"],
         "display": _display(roll),
+        "pending_advance": bool(roll["pending_advance"]),  # 前端刷新/重进恢复扳手状态
         "started_at": roll["started_at"], "developed_at": roll["developed_at"],
     }
 
