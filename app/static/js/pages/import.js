@@ -16,24 +16,33 @@ export function renderImport(root) {
     <div style="flex:1;overflow-y:auto;padding:0 14px" id="form"></div>
     <div style="padding:14px;display:flex;gap:10px;justify-content:center">
       <button class="btn" id="back" data-i18n="cancel">取消</button>
-      <button class="btn primary" id="submit" disabled data-i18n="importSeal">导入封卷</button>
+      <button class="btn" id="submit" disabled data-i18n="importSeal"
+        style="background:var(--ink);color:var(--bg);border-color:var(--ink);letter-spacing:.3em">导入封卷</button>
     </div>
   </div>`);
   root.append(page);
   const form = page.querySelector("#form");
 
   for (const [labelKey, fields] of GROUPS) {
-    const sec = el(`<div style="margin:12px 0"><p class="tag">${t(labelKey)}</p></div>`);
-    for (const [key, phKey] of fields) {
-      sec.append(el(`<input name="${key}" placeholder="${t(phKey)}" class="btn"
-        style="display:block;width:100%;margin:8px 0;border-radius:8px;text-align:left">`));
-    }
+    // 概念稿 10：档案字段按组连成卡片，行内左键右值，发丝分割线
+    const sec = el(`<div style="margin:12px 0"><p class="tag" style="padding:0 4px 5px">${t(labelKey)}</p></div>`);
+    const card = el(`<div style="background:var(--card);border-radius:10px;overflow:hidden"></div>`);
+    fields.forEach(([key, phKey], idx) => {
+      card.append(el(`<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;
+        padding:9px 12px;${idx ? "border-top:1px solid var(--hairline);" : ""}">
+        <span class="tag" style="white-space:nowrap">${t(phKey)}</span>
+        <input name="${key}" style="flex:1;min-width:0;border:none;background:transparent;outline:none;
+          text-align:right;font-family:inherit;font-size:14px;color:var(--ink)">
+      </label>`));
+    });
+    sec.append(card);
     form.append(sec);
   }
 
-  form.append(el(`<div style="margin:12px 0"><p class="tag">${t("pickPhotos")}</p>
-    <input type="file" id="files" accept="image/*" multiple>
-    <div id="list" style="margin-top:10px;display:flex;flex-direction:column;gap:6px"></div></div>`));
+  form.append(el(`<div style="margin:12px 0;border:1.5px dashed var(--hairline);border-radius:12px;
+    padding:12px;text-align:center"><p class="tag">${t("pickPhotos")}</p>
+    <input type="file" id="files" accept="image/*" multiple style="margin-top:8px">
+    <div id="list" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;text-align:left"></div></div>`));
 
   const listEl = form.querySelector("#list");
   const submitBtn = page.querySelector("#submit");
