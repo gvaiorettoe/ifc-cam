@@ -1,14 +1,15 @@
 import { api, fileURL } from "../api.js";
 import { el, go } from "../main.js";
+import { t, applyLanguage } from "../i18n.js";
 
 export async function renderAlbum(root) {
   const page = el(`<div class="page">
     <div class="glass" style="margin:12px;padding:10px;display:flex;gap:8px;align-items:center">
-      <button class="btn" data-tab="photos">照片</button>
-      <button class="btn" data-tab="trips">旅行</button>
-      <button class="btn" data-tab="map">地图</button>
+      <button class="btn" data-tab="photos" data-i18n="photos">照片</button>
+      <button class="btn" data-tab="trips" data-i18n="trips">旅行</button>
+      <button class="btn" data-tab="map" data-i18n="map">地图</button>
       <span style="flex:1"></span>
-      <button class="btn" id="back">返回</button>
+      <button class="btn" id="back" data-i18n="back">返回</button>
     </div>
     <div id="body" style="flex:1;overflow-y:auto;padding:0 14px 14px"></div>
   </div>`);
@@ -30,15 +31,15 @@ export async function renderAlbum(root) {
         style="max-width:60%;border-radius:8px"></video>` : ""}
       ${p.note ? `<p style="color:#e8e2d4">${p.note}</p>` : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-        <select id="film" class="btn"><option value="">无滤镜（原图）</option></select>
-        <select id="trip" class="btn"><option value="">归入旅行…</option></select>
-        <a class="btn primary" href="${src}" download>下载</a>
-        <button class="btn" id="x">关闭</button>
+        <select id="film" class="btn"><option value="">${t("noFilter")}</option></select>
+        <select id="trip" class="btn"><option value="">${t("assignTrip")}</option></select>
+        <a class="btn primary" href="${src}" download>${t("download")}</a>
+        <button class="btn" id="x">${t("close")}</button>
       </div></div>`);
     const sel = d.querySelector("#film");
     const films = await api.films();   // GET /api/films 返回裸列表
     for (const f of films) {
-      const o = el(`<option value="${f.id}">${f.name}</option>`);
+      const o = el(`<option value="${f.id}">${f.name}</option>`);   // 胶卷名不翻译
       if (f.id === p.film_id) o.selected = true;
       sel.append(o);
     }
@@ -49,7 +50,7 @@ export async function renderAlbum(root) {
       } catch (e) { alert(e.message); }
     };
     const tsel = d.querySelector("#trip");
-    for (const t of trips) tsel.append(el(`<option value="${t.id}">${t.name}</option>`));
+    for (const tr of trips) tsel.append(el(`<option value="${tr.id}">${tr.name}</option>`));
     tsel.onchange = async () => { if (tsel.value) await api.assign(tsel.value, [p.id]); };
     d.querySelector("#x").onclick = () => d.remove();
     document.body.append(d);
@@ -70,15 +71,15 @@ export async function renderAlbum(root) {
         }
         body.append(grid);
       }
-      if (!days.length) body.append(el(`<p class="tag" style="margin-top:40px;text-align:center">还没有照片</p>`));
+      if (!days.length) body.append(el(`<p class="tag" style="margin-top:40px;text-align:center">${t("noPhotos")}</p>`));
     },
 
     async trips() {
       const [{ suggestions }, { trips }] = await Promise.all([api.suggest(), api.trips()]);
       for (const s of suggestions) {
         const card = el(`<div class="glass" style="padding:12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center">
-          <span>检测到 ${s.location_name} 的 ${s.photo_count} 张照片，建一个「${s.name}」？</span>
-          <button class="btn primary">创建</button></div>`);
+          <span>${t("suggestTrip").replace("{loc}", s.location_name).replace("{n}", s.photo_count).replace("{name}", s.name)}</span>
+          <button class="btn primary">${t("create")}</button></div>`);
         card.querySelector("button").onclick = async () => {
           await api.createTrip({ name: s.name, start_date: s.start_date, end_date: s.end_date });
           body.innerHTML = ""; tab.trips();
@@ -86,26 +87,26 @@ export async function renderAlbum(root) {
         body.append(card);
       }
       body.append(el(`<div style="display:flex;gap:8px;margin:10px 0">
-        <input id="tn" placeholder="新旅行名称" class="btn" style="border-radius:8px;flex:1">
-        <button class="btn" id="tc">创建</button></div>`));
+        <input id="tn" placeholder="${t("newTrip")}" class="btn" style="border-radius:8px;flex:1">
+        <button class="btn" id="tc">${t("create")}</button></div>`));
       body.querySelector("#tc").onclick = async () => {
         const name = body.querySelector("#tn").value.trim();
         if (name) { await api.createTrip({ name }); body.innerHTML = ""; tab.trips(); }
       };
-      for (const t of trips) {
+      for (const tr of trips) {
         const row = el(`<div class="glass" style="padding:12px;margin:8px 0;cursor:pointer">
-          <strong>${t.name}</strong> <span class="tag">${t.start_date || ""} ~ ${t.end_date || ""} · ${t.photo_count} 张</span></div>`);
+          <strong>${tr.name}</strong> <span class="tag">${tr.start_date || ""} ~ ${tr.end_date || ""} · ${t("photosCount").replace("{n}", tr.photo_count)}</span></div>`);
         row.onclick = async () => {
-          const full = await api.trip(t.id);
+          const full = await api.trip(tr.id);
           body.innerHTML = "";
           body.append(el(`<p style="margin:12px 0"><strong>${full.name}</strong></p>`));
           const grid = el(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>`);
           for (const p of full.photos) {
             const cell = el(`<div style="position:relative">
               <img src="${fileURL(p.rendered_url || p.url)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">
-              <button style="position:absolute;top:4px;right:4px" class="btn">移出</button></div>`);
+              <button style="position:absolute;top:4px;right:4px" class="btn">${t("remove")}</button></div>`);
             cell.querySelector("button").onclick = async () => {
-              await api.assign(t.id, [p.id], true); body.innerHTML = ""; tab.trips();
+              await api.assign(tr.id, [p.id], true); body.innerHTML = ""; tab.trips();
             };
             grid.append(cell);
           }
@@ -137,4 +138,5 @@ export async function renderAlbum(root) {
     },
   };
   tab.photos();
+  applyLanguage(page);
 }

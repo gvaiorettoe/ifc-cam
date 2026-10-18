@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
+import { t, applyLanguage } from "../i18n.js";
 
 function shutterSound() {
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -17,12 +18,12 @@ export async function renderFilm(root, params) {
   let ev = 0, flash = "auto", locked = false;
   // 状态恢复（GPT 评审修正）：刷新/重进时从后端恢复过片状态，不丢进度
   let needAdvance = !!roll.pending_advance;
-  // 计数拆分（技术修正 #8）：格位与已拍张数分开
-  const counterText = (r) => `${r.display} ｜ 已拍 ${r.shot_count} 张`;
+  // 计数拆分（技术修正 #8）：格位与已拍张数分开；display 为后端数据不翻译
+  const counterText = (r) => `${r.display} ｜ ${t("shotCount").replace("{n}", r.shot_count)}`;
 
   const page = el(`<div class="page">
     <div class="glass" style="margin:10px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center">
-      <button class="btn" id="flash">⚡ 自动</button>
+      <button class="btn" id="flash"></button>
       <span class="tag">ISO ${roll.iso ?? "—"}</span>
       <span id="counter" style="letter-spacing:.15em">${counterText(roll)}</span>
     </div>
@@ -38,9 +39,9 @@ export async function renderFilm(root, params) {
       <span id="evv" class="tag">0</span>
     </div>
     <div class="glass" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
-      <button class="btn" id="develop">冲洗</button>
+      <button class="btn" id="develop" data-i18n="develop">冲洗</button>
       <button id="shutter" style="width:70px;height:70px;border-radius:50%;border:5px solid var(--ink);background:transparent"></button>
-      <button id="lever" class="btn" style="width:64px;height:64px;border-radius:50%;opacity:.45">扳手</button>
+      <button id="lever" class="btn" style="width:64px;height:64px;border-radius:50%;opacity:.45" data-i18n="lever">扳手</button>
     </div>
   </div>`);
   root.append(page);
@@ -49,13 +50,15 @@ export async function renderFilm(root, params) {
   try {
     video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
   } catch {
-    page.querySelector(".viewfinder").prepend(el(`<p style="color:#fff;padding:24px">无法访问摄像头</p>`));
+    page.querySelector(".viewfinder").prepend(el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`));
   }
 
-  const flashLabel = { off: "⚡ 关", on: "⚡ 开", auto: "⚡ 自动" };
-  page.querySelector("#flash").onclick = (e) => {
+  const flashBtn = page.querySelector("#flash");
+  const flashLabel = () => ({ off: t("flashOff"), on: t("flashOn"), auto: t("flashAuto") })[flash];
+  flashBtn.textContent = flashLabel();
+  flashBtn.onclick = () => {
     flash = { off: "on", on: "auto", auto: "off" }[flash];
-    e.target.textContent = flashLabel[flash];
+    flashBtn.textContent = flashLabel();
   };
   page.querySelector("#ev").oninput = (e) => {
     ev = parseFloat(e.target.value);
@@ -84,10 +87,10 @@ export async function renderFilm(root, params) {
     box.style.display = "flex";
     box.innerHTML = "";
     box.append(el(`<div style="display:flex;gap:8px;align-items:center;padding:8px 12px">
-      <input id="nf" placeholder="记录一下…" style="border:none;background:transparent;outline:none;font-family:inherit;width:150px">
+      <input id="nf" placeholder="${t("notePlaceholder")}" style="border:none;background:transparent;outline:none;font-family:inherit;width:150px">
       <button class="btn" id="nfmic" style="padding:6px 10px">🎙</button>
-      <button class="btn primary" id="nfok" style="padding:6px 14px">好了</button>
-      <button class="btn" id="nflater" style="padding:6px 10px">稍后再写</button>
+      <button class="btn primary" id="nfok" style="padding:6px 14px">${t("done")}</button>
+      <button class="btn" id="nflater" style="padding:6px 10px">${t("later")}</button>
     </div>`));
     const hide = () => (box.style.display = "none");
     box.querySelector("#nfok").onclick = async () => {
@@ -180,14 +183,14 @@ export async function renderFilm(root, params) {
     const modal = el(`<div style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;
       display:flex;align-items:center;justify-content:center">
       <div class="glass" style="padding:22px;max-width:320px;display:flex;flex-direction:column;gap:14px">
-        <strong>冲洗这卷胶卷？</strong>
-        <p style="font-size:14px;line-height:1.8">已拍 ${r.shot_count}/${r.capacity} 张。
-          ${blankB ? `<br>· ${blankB} 张底片只有一张照片，另一半将留白` : ""}
-          ${unwritten ? `<br>· ${unwritten} 张照片还没写文字（封卷后不能再写）` : ""}
-          <br>冲洗后立即封卷：<b>不能继续拍摄，成片不可修改</b>（档案信息之后仍可补）。</p>
+        <strong>${t("developTitle")}</strong>
+        <p style="font-size:14px;line-height:1.8">${t("developStatCount").replace("{a}", r.shot_count).replace("{b}", r.capacity)}
+          ${blankB ? `<br>· ${t("developStatBlank").replace("{n}", blankB)}` : ""}
+          ${unwritten ? `<br>· ${t("developStatNote").replace("{n}", unwritten)}` : ""}
+          <br>${t("developWarn")}</p>
         <div style="display:flex;gap:10px;justify-content:flex-end">
-          <button class="btn" id="c">再拍拍</button>
-          <button class="btn primary" id="ok">确认冲洗</button>
+          <button class="btn" id="c">${t("keepShooting")}</button>
+          <button class="btn primary" id="ok">${t("confirmDevelop")}</button>
         </div></div></div>`);
     document.body.append(modal);
     modal.querySelector("#c").onclick = () => modal.remove();
@@ -203,4 +206,5 @@ export async function renderFilm(root, params) {
   page.querySelector("#develop").onclick = () => confirmDevelop();
 
   if (roll.status !== "shooting") go(`/strip?roll=${rollId}`);  // 已封卷直接看卷
+  applyLanguage(page);
 }

@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
+import { t, applyLanguage } from "../i18n.js";
 
 const CAN = {   // 与 films.js 同一套配色气质（执行时可抽公共模块）；决策 #27 原创命名
   nuanyang400: ["#e8d9b8", "#c96f4a"], qingri100: ["#dce8dd", "#6f9a7a"],
@@ -25,7 +26,10 @@ function swapIfAsset(node, url, style) {
 
 function canister(roll, withLeader) {
   const [a, b] = CAN[roll.film_id] || (roll.kind === "imported" ? ["#6b5f4c", "#3a332a"] : ["#8a7f6a", "#4a4238"]);
-  const label = roll.kind === "imported" ? "导入" : (roll.film_name || "胶卷");
+  const label = roll.kind === "imported" ? t("import") : (roll.film_name || t("filmFallback"));
+  const statusText = roll.status === "shooting"
+    ? `${t("shootingAt")} ${roll.display}`
+    : (roll.kind === "imported" ? t("imported") : t("developed"));
   const box = el(`<div style="display:flex;flex-direction:column;align-items:center;min-width:92px;cursor:pointer">
     ${withLeader ? `<div class="leader" style="width:34px;height:52px;margin-bottom:-6px;z-index:1;position:relative;
       background:#171310;border-radius:0 0 6px 6px;transform:rotate(4deg)">
@@ -41,8 +45,8 @@ function canister(roll, withLeader) {
         font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.92);text-shadow:0 1px 2px rgba(0,0,0,.5)">${label}</div>
     </div>
     <div class="tag" style="margin-top:8px;max-width:100px;text-align:center">${roll.name}</div>
-    <div class="tag">${roll.status === "shooting" ? `拍到 ${roll.display}` : (roll.kind === "imported" ? "已导入" : "已冲扫")}</div>
-  </div>`);
+    <div class="tag">${statusText}</div>
+  </div>`);   // 卷名/胶卷名为 API 数据，不翻译
   swapIfAsset(box.querySelector(".can"), `/assets/cans/${assetFor(roll)}.webp`,
     "width:88px;height:128px;object-fit:contain;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.35))");
   if (withLeader) swapIfAsset(box.querySelector(".leader"), "/assets/cans/leader.webp",
@@ -55,12 +59,12 @@ export async function renderShelf(root) {
   const latestDev = rolls.find((r) => r.status === "developed");   // 最新冲扫卷拉片头
   const page = el(`<div class="page">
     <div class="glass" style="margin:12px;padding:12px;display:flex;justify-content:space-between;align-items:center">
-      <strong style="letter-spacing:.3em">胶卷册</strong>
-      <button class="btn" id="back">返回</button>
+      <strong style="letter-spacing:.3em" data-i18n="shelf">胶卷册</strong>
+      <button class="btn" id="back" data-i18n="back">返回</button>
     </div>
     <div style="flex:1;overflow-y:auto;padding:0 18px" id="shelf"></div>
     <div style="padding:14px;display:flex;justify-content:center">
-      <button class="btn primary glass" id="import">＋ 导入真实胶卷</button>
+      <button class="btn primary glass" id="import" data-i18n="importRoll">＋ 导入真实胶卷</button>
     </div>
   </div>`);
   root.append(page);
@@ -80,8 +84,8 @@ export async function renderShelf(root) {
       background:linear-gradient(#b08a5e,#8a6742 60%,#6d4f31);
       box-shadow:0 4px 8px rgba(0,0,0,.28)"></div>`));
   }
-  if (!rolls.length) shelf.append(el(`<p class="tag" style="text-align:center;margin-top:40px">
-    还没有胶卷——去胶片模式拍一卷，或导入真实胶片</p>`));
+  if (!rolls.length) shelf.append(el(`<p class="tag" style="text-align:center;margin-top:40px">${t("noRolls")}</p>`));
   page.querySelector("#import").onclick = () => go("/import");
   page.querySelector("#back").onclick = () => go("/");
+  applyLanguage(page);
 }

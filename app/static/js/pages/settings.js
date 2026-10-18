@@ -61,4 +61,5 @@ export function renderSettings(root) {
   page.querySelector("#saveSys").onchange = (e) =>
     localStorage.setItem("saveToSystem", e.target.checked ? "1" : "0");
   page.querySelector("#back").onclick = () => go("/");
+  applyLanguage(page);
 }

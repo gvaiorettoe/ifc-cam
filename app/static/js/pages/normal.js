@@ -1,5 +1,6 @@
 import { api, fileURL, previewBlob } from "../api.js";
 import { el, go } from "../main.js";
+import { t, applyLanguage } from "../i18n.js";
 
 export async function renderNormal(root) {
   let filmId = localStorage.getItem("normal.film") || "";
@@ -10,8 +11,8 @@ export async function renderNormal(root) {
 
   const page = el(`<div class="page">
     <div class="glass" style="margin:10px;display:flex;justify-content:space-around;padding:10px">
-      <button class="btn" id="flash">⚡ 自动</button>
-      <button class="btn" id="live">实况 关</button>
+      <button class="btn" id="flash"></button>
+      <button class="btn" id="live"></button>
       <button class="btn" id="half"></button>
     </div>
     <div class="viewfinder"><video autoplay playsinline muted></video>
@@ -21,7 +22,7 @@ export async function renderNormal(root) {
       <img id="thumb" width="52" height="52" style="border-radius:10px;object-fit:cover;background:var(--hairline)" alt="">
       <button id="shutter" aria-label="快门" style="width:72px;height:72px;border-radius:50%;
         border:5px solid var(--ink);background:transparent"></button>
-      <button class="btn" id="filmbtn">胶片模拟</button>
+      <button class="btn" id="filmbtn" data-i18n="filmSim">胶片模拟</button>
     </div>
   </div>`);
   root.append(page);
@@ -32,24 +33,27 @@ export async function renderNormal(root) {
     video.srcObject = stream;
   } catch {
     page.querySelector(".viewfinder").append(
-      el(`<p style="color:#fff;padding:24px">无法访问摄像头（需 HTTPS 或 localhost 授权）</p>`));
+      el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`));
   }
 
-  const flashLabel = { off: "⚡ 关", on: "⚡ 开", auto: "⚡ 自动" };
-  page.querySelector("#flash").onclick = (e) => {
+  const flashLabel = () => ({ off: t("flashOff"), on: t("flashOn"), auto: t("flashAuto") })[flash];
+  const flashBtn = page.querySelector("#flash");
+  flashBtn.textContent = flashLabel();
+  flashBtn.onclick = () => {
     flash = { off: "on", on: "auto", auto: "off" }[flash];
-    e.target.textContent = flashLabel[flash];
+    flashBtn.textContent = flashLabel();
   };
-  page.querySelector("#live").onclick = (e) => {
-    live = !live; e.target.textContent = `实况 ${live ? "开" : "关"}`;
-  };
-  const halfLabel = { full: "整格", twin: "双影", note: "随手记" };
+  const liveBtn = page.querySelector("#live");
+  const liveLabel = () => `${t("live")} ${live ? t("on") : t("off")}`;
+  liveBtn.textContent = liveLabel();
+  liveBtn.onclick = () => { live = !live; liveBtn.textContent = liveLabel(); };
+  const halfLabel = () => ({ full: t("modeFull"), twin: t("modeTwin"), note: t("modeNote") })[halfMode];
   const halfBtn = page.querySelector("#half");
-  halfBtn.textContent = halfLabel[halfMode];
+  halfBtn.textContent = halfLabel();
   halfBtn.onclick = () => {
     halfMode = { full: "twin", twin: "note", note: "full" }[halfMode];
     localStorage.setItem("normal.halfMode", halfMode);
-    halfBtn.textContent = halfLabel[halfMode];
+    halfBtn.textContent = halfLabel();
   };
 
   // 左下角缩略图 = 最近一张
@@ -79,7 +83,7 @@ export async function renderNormal(root) {
       for (const f of films) {
         const item = el(`<div style="min-width:86px;text-align:center">
           <img width="86" height="64" style="border-radius:8px;object-fit:cover;background:#000" alt="">
-          <div class="tag" style="margin-top:4px">${f.name}</div></div>`);
+          <div class="tag" style="margin-top:4px">${f.name}</div></div>`);   // 胶卷名为 API 数据，不翻译
         if (f.id === filmId) item.style.outline = `2px solid var(--accent)`;
         item.onclick = () => { filmId = f.id; localStorage.setItem("normal.film", f.id); sheet.remove(); };
         sheet.querySelector("#row").append(item);
@@ -118,4 +122,5 @@ export async function renderNormal(root) {
       page.querySelector("#thumb").src = fileURL(p.rendered_url || p.url);
     }
   };
+  applyLanguage(page);
 }

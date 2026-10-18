@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
+import { t, applyLanguage } from "../i18n.js";
 
 // 首版 3 款原创胶卷的配色气质（不复制商标图形，spec §2 版权边界；决策 #27 原创命名）
 // 完整 12 款陆续开发后在此补充（订阅解锁内容，spec §3.2）
@@ -16,27 +17,27 @@ const canCSS = (id) => {
 export async function renderFilms(root) {
   if (window.innerWidth > window.innerHeight) {
     root.append(el(`<div class="page" style="align-items:center;justify-content:center">
-      <p>选卷请竖屏 📱</p></div>`));
+      <p>${t("portraitOnly")}</p></div>`));
     return;   // 选卷界面锁竖屏（spec §5.1）
   }
   const films = await api.films();   // GET /api/films 返回裸列表
-  const groups = [["自带", films.filter((f) => f.kind !== "custom")],
-                  ["我的", films.filter((f) => f.kind === "custom")]];
+  const groups = [[t("builtin"), films.filter((f) => f.kind !== "custom")],
+                  [t("mine"), films.filter((f) => f.kind === "custom")]];
   let picked = null, halfMode = "full";   // 决策 #29：三模式选一
 
   const page = el(`<div class="page" style="padding:16px;gap:14px;overflow-y:auto">
-    <h2 style="letter-spacing:.3em;font-weight:500">选择胶卷</h2>
+    <h2 style="letter-spacing:.3em;font-weight:500" data-i18n="chooseFilm">选择胶卷</h2>
     <div id="groups" style="flex:1"></div>
     <div id="card" class="glass" style="padding:14px;min-height:86px">
-      <p class="tag">点选一只胶卷</p>
+      <p class="tag" data-i18n="pickFilmHint">点选一只胶卷</p>
     </div>
     <div style="display:flex;gap:8px" id="modes">
-      <button class="btn mode" data-m="full">整格</button>
-      <button class="btn mode" data-m="twin">双影<span class="tag">（一张底片两张照片）</span></button>
-      <button class="btn mode" data-m="note">随手记<span class="tag">（照片+文字，可稍后再写）</span></button>
+      <button class="btn mode" data-m="full" data-i18n="modeFull">整格</button>
+      <button class="btn mode" data-m="twin"><span data-i18n="modeTwin">双影</span><span class="tag" data-i18n="modeTwinDesc">（一张底片两张照片）</span></button>
+      <button class="btn mode" data-m="note"><span data-i18n="modeNote">随手记</span><span class="tag" data-i18n="modeNoteDesc">（照片+文字，可稍后再写）</span></button>
     </div>
-    <button class="btn primary" id="load" disabled>装入相机</button>
-    <button class="btn" id="custom">＋ 导入我的 .cube</button>
+    <button class="btn primary" id="load" disabled data-i18n="loadFilm">装入相机</button>
+    <button class="btn" id="custom" data-i18n="importCube">＋ 导入我的 .cube</button>
   </div>`);
   root.append(page);
 
@@ -53,7 +54,7 @@ export async function renderFilms(root) {
             background:#222"></div>
         </div>
         <div class="tag" style="margin-top:6px;max-width:76px">${f.name}</div>
-      </div>`);
+      </div>`);   // 胶卷名为 API 数据，不翻译
       can.onclick = () => {
         picked = f;
         gbox.querySelectorAll(":scope > div > div > div").forEach((n) => (n.style.transform = ""));
@@ -81,16 +82,16 @@ export async function renderFilms(root) {
   page.querySelector("#custom").onclick = () => {
     const sheet = el(`<div class="glass" style="position:fixed;inset:auto 12px 12px 12px;z-index:30;
       padding:16px;display:flex;flex-direction:column;gap:10px">
-      <strong>导入自定义胶卷</strong>
-      <input id="cname" placeholder="名称" class="btn" style="border-radius:8px">
-      <label class="tag"><input type="radio" name="cmode" value="direct" checked> 直接使用（原样套 LUT）</label>
-      <label class="tag"><input type="radio" name="cmode" value="optimized"> 适配优化（保护曲线防死黑死白）</label>
-      <label class="tag"><input type="checkbox" id="cgrain"> 叠加颗粒</label>
-      <label class="tag"><input type="checkbox" id="chalation"> 叠加光晕</label>
+      <strong>${t("importCustomTitle")}</strong>
+      <input id="cname" placeholder="${t("namePh")}" class="btn" style="border-radius:8px">
+      <label class="tag"><input type="radio" name="cmode" value="direct" checked> ${t("direct")}</label>
+      <label class="tag"><input type="radio" name="cmode" value="optimized"> ${t("optimized")}</label>
+      <label class="tag"><input type="checkbox" id="cgrain"> ${t("grain")}</label>
+      <label class="tag"><input type="checkbox" id="chalation"> ${t("halation")}</label>
       <input type="file" id="cfile" accept=".cube">
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn" id="cancel">取消</button>
-        <button class="btn primary" id="ok">导入</button>
+        <button class="btn" id="cancel">${t("cancel")}</button>
+        <button class="btn primary" id="ok">${t("import")}</button>
       </div></div>`);
     document.body.append(sheet);
     sheet.querySelector("#cancel").onclick = () => sheet.remove();
@@ -112,4 +113,5 @@ export async function renderFilms(root) {
       } catch (e) { alert(e.message); }
     };
   };
+  applyLanguage(page);
 }

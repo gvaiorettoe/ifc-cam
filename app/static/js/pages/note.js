@@ -1,5 +1,6 @@
 import { api, fileURL } from "../api.js";
 import { el, go } from "../main.js";
+import { t, applyLanguage } from "../i18n.js";
 
 const EMOJIS = ["😀", "😍", "🥹", "🌊", "🎞️", "🌸", "☀️", "🌙", "🍜", "✈️", "🐈", "❤️"];
 
@@ -15,7 +16,7 @@ export async function renderNote(root, params) {
     ? "grid-template-rows:1fr 1fr;" : "grid-template-columns:1fr 1fr;";
 
   const page = el(`<div class="page" style="padding:14px">
-    <p class="tag" style="text-align:center;margin-bottom:10px">${mode === "twin" ? "再拍一张，凑成一格" : "记录一下"}</p>
+    <p class="tag" style="text-align:center;margin-bottom:10px">${mode === "twin" ? t("twinTitle") : t("noteTitle")}</p>
     <div class="filmstrip" style="flex:1;display:grid;${stripStyle}border-radius:8px;overflow:hidden">
       ${landscape ? `<div class="sprocket-y"></div>` : `<div class="sprocket-x"></div>`}
       <div style="display:grid;${innerStyle}min-height:0" id="inner">
@@ -40,8 +41,8 @@ export async function renderNote(root, params) {
   if (mode === "twin") {
     // 双影（决策 #29）：文字区替换为「再拍一张」入口，第二张拍完两张并列，无文字区
     half2.append(el(`<button class="btn primary" id="again"
-      style="margin:auto">再拍一张</button>`));
-    actions.append(el(`<button class="btn" id="skip">就这一张</button>`));
+      style="margin:auto">${t("shootAgain")}</button>`));
+    actions.append(el(`<button class="btn" id="skip">${t("justThisOne")}</button>`));
     page.querySelector("#skip").onclick = fadeOut;
 
     let stream = null;
@@ -51,13 +52,13 @@ export async function renderNote(root, params) {
       half2.append(el(`<video autoplay playsinline muted
         style="width:100%;height:100%;object-fit:cover"></video>`));
       actions.innerHTML = "";
-      actions.append(el(`<button class="btn primary" id="shoot2">拍</button>`));
+      actions.append(el(`<button class="btn primary" id="shoot2">${t("shoot")}</button>`));
       try {
         stream = await navigator.mediaDevices.getUserMedia(
           { video: { facingMode: "environment" } });
         half2.querySelector("video").srcObject = stream;
       } catch {
-        half2.append(el(`<p style="color:#fff;padding:16px">无法访问摄像头</p>`));
+        half2.append(el(`<p style="color:#fff;padding:16px">${t("noCamera")}</p>`));
         return;
       }
       actions.querySelector("#shoot2").onclick = async () => {
@@ -66,7 +67,7 @@ export async function renderNote(root, params) {
         c.width = video.videoWidth; c.height = video.videoHeight;
         c.getContext("2d").drawImage(video, 0, 0);
         const blob = await new Promise((r) => c.toBlob(r, "image/png"));
-        stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach((tr) => tr.stop());
         const form = new FormData();
         form.append("file", blob, "twin.png");
         if (photo.film_id) form.append("film_id", photo.film_id);  // 同格同款滤镜
@@ -76,7 +77,7 @@ export async function renderNote(root, params) {
         half2.append(el(`<img src="${fileURL(p2.rendered_url)}" alt=""
           style="max-width:100%;max-height:100%;object-fit:contain;margin:auto">`));
         actions.innerHTML = "";
-        actions.append(el(`<button class="btn primary" id="done">好了</button>`));
+        actions.append(el(`<button class="btn primary" id="done">${t("done")}</button>`));
         actions.querySelector("#done").onclick = fadeOut;
       };
     };
@@ -85,13 +86,13 @@ export async function renderNote(root, params) {
 
   // 随手记：照片 + 文字，1:1，照片比例不可破坏（决策 #10）
   half2.style.padding = "14px";
-  half2.append(el(`<textarea id="text" placeholder="这一刻…" style="flex:1;background:transparent;border:none;
+  half2.append(el(`<textarea id="text" placeholder="${t("notePlaceholder")}" style="flex:1;background:transparent;border:none;
     outline:none;font-family:inherit;font-size:16px;line-height:1.9;resize:none"></textarea>`));
   half2.append(el(`<div id="emojis" style="display:flex;flex-wrap:wrap;gap:6px"></div>`));
   actions.append(
     el(`<button class="btn" id="mic">🎙</button>`),
-    el(`<button class="btn" id="later">稍后再写</button>`),
-    el(`<button class="btn primary" id="done">好了</button>`));
+    el(`<button class="btn" id="later">${t("later")}</button>`),
+    el(`<button class="btn primary" id="done">${t("done")}</button>`));
 
   const ta = half2.querySelector("#text");
   for (const e of EMOJIS) {
@@ -107,7 +108,7 @@ export async function renderNote(root, params) {
   micBtn.onclick = () => {
     const rec = new SR();
     rec.lang = "zh-CN";
-    micBtn.textContent = "🔴 聆听中";
+    micBtn.textContent = t("listening");
     rec.onresult = (e) => { ta.value += e.results[0][0].transcript; };
     rec.onend = () => (micBtn.textContent = "🎙");
     rec.start();
@@ -120,4 +121,5 @@ export async function renderNote(root, params) {
   };
   actions.querySelector("#done").onclick = () => finish(ta.value.trim());
   actions.querySelector("#later").onclick = () => finish(null);
+  applyLanguage(page);
 }

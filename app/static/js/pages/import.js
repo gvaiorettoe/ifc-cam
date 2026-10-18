@@ -1,36 +1,37 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
+import { t, applyLanguage } from "../i18n.js";
 
 const GROUPS = [
-  ["卷信息", [["name", "卷名称"], ["film_stock", "底片"], ["film_info", "胶片信息"], ["format", "画幅"]]],
-  ["拍摄", [["camera", "拍摄相机"], ["shoot_started_at", "开始拍摄时间"]]],
-  ["冲洗", [["dev_process", "冲洗工艺"], ["dev_machine", "冲洗机器"], ["dev_lab", "冲洗店铺"], ["developed_at", "冲洗时间"]]],
+  ["rollInfo", [["name", "rollName"], ["film_stock", "filmStock"], ["film_info", "filmInfo"], ["format", "format"]]],
+  ["shootInfo", [["camera", "camera"], ["shoot_started_at", "shootStart"]]],
+  ["devInfo", [["dev_process", "devProcess"], ["dev_machine", "devMachine"], ["dev_lab", "devLab"], ["developed_at", "devTime"]]],
 ];
 
 export function renderImport(root) {
   let files = [];
   const page = el(`<div class="page">
-    <div class="glass" style="margin:12px;padding:12px"><strong style="letter-spacing:.3em">导入真实胶卷</strong>
-      <p class="tag" style="margin-top:6px">全部字段可留空 · 导入即封卷 · 不做调色</p></div>
+    <div class="glass" style="margin:12px;padding:12px"><strong style="letter-spacing:.3em" data-i18n="importTitle">导入真实胶卷</strong>
+      <p class="tag" style="margin-top:6px" data-i18n="allOptional">全部字段可留空 · 导入即封卷 · 不做调色</p></div>
     <div style="flex:1;overflow-y:auto;padding:0 14px" id="form"></div>
     <div style="padding:14px;display:flex;gap:10px;justify-content:center">
-      <button class="btn" id="back">取消</button>
-      <button class="btn primary" id="submit" disabled>导入封卷</button>
+      <button class="btn" id="back" data-i18n="cancel">取消</button>
+      <button class="btn primary" id="submit" disabled data-i18n="importSeal">导入封卷</button>
     </div>
   </div>`);
   root.append(page);
   const form = page.querySelector("#form");
 
-  for (const [label, fields] of GROUPS) {
-    const sec = el(`<div style="margin:12px 0"><p class="tag">${label}</p></div>`);
-    for (const [key, ph] of fields) {
-      sec.append(el(`<input name="${key}" placeholder="${ph}" class="btn"
+  for (const [labelKey, fields] of GROUPS) {
+    const sec = el(`<div style="margin:12px 0"><p class="tag">${t(labelKey)}</p></div>`);
+    for (const [key, phKey] of fields) {
+      sec.append(el(`<input name="${key}" placeholder="${t(phKey)}" class="btn"
         style="display:block;width:100%;margin:8px 0;border-radius:8px;text-align:left">`));
     }
     form.append(sec);
   }
 
-  form.append(el(`<div style="margin:12px 0"><p class="tag">选片（1–36 张，按底片顺序排列）</p>
+  form.append(el(`<div style="margin:12px 0"><p class="tag">${t("pickPhotos")}</p>
     <input type="file" id="files" accept="image/*" multiple>
     <div id="list" style="margin-top:10px;display:flex;flex-direction:column;gap:6px"></div></div>`));
 
@@ -71,4 +72,5 @@ export function renderImport(root) {
       go(`/strip?roll=${roll.id}`);
     } catch (e) { alert(e.message); }
   };
+  applyLanguage(page);
 }
