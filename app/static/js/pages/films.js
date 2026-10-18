@@ -1,18 +1,10 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
+import { CAN, swapCan } from "../assets.js";
 
 // 首版 3 款原创胶卷的配色气质（不复制商标图形，spec §2 版权边界；决策 #27 原创命名）
-// 完整 12 款陆续开发后在此补充（订阅解锁内容，spec §3.2）
-const CAN = {
-  nuanyang400: ["#e8d9b8", "#c96f4a"],   // 暖阳 400：暖色人像
-  qingri100: ["#dce8dd", "#6f9a7a"],     // 晴日 100：清淡日光
-  moji400: ["#161616", "#8a8a8a"],       // 墨纪 400：黑白纪实
-};
-const canCSS = (id) => {
-  const [a, b] = CAN[id] || ["#8a7f6a", "#4a4238"];   // 自定义卷：中性色
-  return `background:linear-gradient(105deg, ${a} 0%, ${a} 55%, ${b} 55%, ${b} 72%, ${a} 72%);`;
-};
+// 完整 12 款陆续开发后在此补充（订阅解锁内容，spec §3.2）；CAN 表见 assets.js
 
 export async function renderFilms(root) {
   if (window.innerWidth > window.innerHeight) {
@@ -47,18 +39,26 @@ export async function renderFilms(root) {
     const sec = el(`<div><p class="tag" style="margin:8px 0">${label}</p>
       <div style="display:flex;gap:14px;overflow-x:auto;padding:6px 2px"></div></div>`);
     for (const f of list) {
-      const can = el(`<div style="min-width:64px;text-align:center;transition:transform .18s">
-        <div style="width:56px;height:88px;border-radius:10px 10px 8px 8px;position:relative;
-          box-shadow:2px 4px 10px rgba(0,0,0,.28), inset -6px 0 10px rgba(0,0,0,.25);${canCSS(f.id)}">
-          <div style="position:absolute;top:-5px;left:8px;right:8px;height:10px;border-radius:5px;
-            background:#222"></div>
+      const [a, b] = CAN[f.id] || ["#8a7f6a", "#4a4238"];   // 自定义卷：中性色
+      const can = el(`<div style="min-width:64px;text-align:center;transition:transform .18s;transform-origin:bottom center">
+        <div class="can cn" style="width:56px;height:88px;margin:0 auto;filter:drop-shadow(2px 4px 8px rgba(0,0,0,.28))">
+          <div class="spool"></div>
+          <div class="capm t"></div>
+          <div class="cbody" style="background:${a}">
+            <div class="band" style="background:${b}"></div>
+            <div class="dx"></div>
+            <div class="cshade"></div>
+          </div>
+          <div class="capm b"></div>
         </div>
-        <div class="tag" style="margin-top:6px;max-width:76px">${f.name}</div>
+        <div class="tag" style="margin-top:8px;max-width:76px">${f.name}</div>
       </div>`);   // 胶卷名为 API 数据，不翻译
+      swapCan(can.querySelector(".can"), `/assets/cans/${f.kind === "custom" ? "custom" : f.id}.webp`,
+        "width:100%;height:100%;object-fit:contain;filter:drop-shadow(2px 4px 8px rgba(0,0,0,.3))");
       can.onclick = () => {
         picked = f;
         gbox.querySelectorAll(":scope > div > div > div").forEach((n) => (n.style.transform = ""));
-        can.style.transform = "scale(1.12)";
+        can.style.transform = "scale(1.18)";   // 概念稿 06：选中放大，原点贴底
         page.querySelector("#card").innerHTML =
           `<strong>${f.name}</strong> <span class="tag">ISO ${f.iso}</span>
            <p style="margin-top:6px;font-size:14px;line-height:1.7">${f.description || ""}</p>`;

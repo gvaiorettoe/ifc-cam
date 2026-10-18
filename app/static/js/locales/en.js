@@ -53,4 +53,5 @@ export default {
   peekStamp: "Darkbag latent (undeveloped)", fillNoteHint: "Tap to write a note…",
   close: "Close", photosCount: "{n} photos", importedRoll: "Imported roll",
   importTitle: "Import Real Film",
+  rollsStat: "{r} rolls · {n} photos", pullHint: "‹ drag to browse ›",
 };

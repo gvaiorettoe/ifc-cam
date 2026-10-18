@@ -50,4 +50,5 @@ export default {
   peekStamp: "暗袋潜影（未显影）", fillNoteHint: "点这里补写文字…",
   close: "关闭", photosCount: "{n} 张", importedRoll: "导入卷",
   importTitle: "导入真实胶卷",
+  rollsStat: "{r} 卷 · {n} 张", pullHint: "‹ 左右拉卷 ›",
 };

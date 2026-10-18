@@ -1,40 +1,24 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
-
-const CAN = {   // 与 films.js 同一套配色气质（执行时可抽公共模块）；决策 #27 原创命名
-  nuanyang400: ["#e8d9b8", "#c96f4a"], qingri100: ["#dce8dd", "#6f9a7a"],
-  moji400: ["#161616", "#8a8a8a"],
-};
-
-// 素材双轨（C7 Step 0 定稿）：app/static/assets/cans/ 下的预渲染 3D/插画 WebP 存在时
-// 优先用 <img>，缺失时回退 CSS 渐变罐——两套并存，素材逐款替换不阻塞开发
-function assetFor(roll) {
-  if (roll.kind === "imported") return "imported";
-  if (CAN[roll.film_id]) return roll.film_id;
-  return "custom";
-}
-
-function swapIfAsset(node, url, style) {
-  const probe = new Image();
-  probe.onload = () => {
-    const img = el(`<img src="${url}" alt="" style="${style}">`);
-    node.replaceChildren(img);
-  };
-  probe.src = url;
-}
+import { CAN, assetFor, swapCan, swapLeader } from "../assets.js";
 
 function canister(roll, withLeader) {
   const [a, b] = CAN[roll.film_id] || (roll.kind === "imported" ? ["#6b5f4c", "#3a332a"] : ["#8a7f6a", "#4a4238"]);
   const label = roll.kind === "imported" ? t("import") : (roll.film_name || t("filmFallback"));
-  const box = el(`<div style="display:flex;flex-direction:column;align-items:center">
-    <div class="can" style="width:72px;height:104px;border-radius:12px 12px 9px 9px;position:relative;
-      background:linear-gradient(105deg,${a} 0%,${a} 52%,${b} 52%,${b} 70%,${a} 70%);
-      box-shadow:3px 6px 14px rgba(0,0,0,.32), inset -10px 0 14px rgba(0,0,0,.28), inset 4px 0 8px rgba(255,255,255,.18)">
-      <div style="position:absolute;top:-6px;left:10px;right:10px;height:12px;border-radius:6px;
-        background:linear-gradient(#3a3a3a,#191919)"></div>
+  const box = el(`<div style="display:flex;flex-direction:column;align-items:center;position:relative">
+    <div class="can cn" style="width:72px;height:104px;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.30))">
+      <div class="spool"></div>
+      <div class="capm t"></div>
+      <div class="cbody" style="background:${a}">
+        <div class="band" style="background:${b}"></div>
+        <div class="dx"></div>
+        <div class="cshade"></div>
+        <div class="clabel">${label}</div>
+      </div>
+      <div class="capm b"></div>
       ${withLeader ? `
-      <div style="position:absolute;right:9px;top:12px;bottom:12px;width:5px;border-radius:2px;
+      <div style="position:absolute;right:9px;top:12px;bottom:12px;width:5px;border-radius:2px;z-index:2;
         background:linear-gradient(90deg,#0d0b09,#241f1a 55%,#0d0b09);box-shadow:inset 0 0 2px #000"></div>
       <div class="leader" style="position:absolute;left:calc(100% - 12px);top:18px;width:66px;height:64px;z-index:2;
         background:linear-gradient(180deg,#231e19,#171310 60%,#100d0a);border-radius:2px 3px 3px 2px;
@@ -46,23 +30,26 @@ function canister(roll, withLeader) {
         <div style="position:absolute;bottom:6px;left:7px;right:16px;height:8px;
           background:repeating-linear-gradient(90deg,rgba(232,226,214,.85) 0 7px,transparent 7px 13px)"></div>
       </div>` : ""}
-      <div style="position:absolute;bottom:12px;left:8px;right:8px;text-align:center;
-        font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.92);text-shadow:0 1px 2px rgba(0,0,0,.5)">${label}</div>
     </div>
-  </div>`);   // 胶卷名为 API 数据，不翻译
-  swapIfAsset(box.querySelector(".can"), `/assets/cans/${assetFor(roll)}.webp`,
-    "width:88px;height:128px;object-fit:contain;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.35))");
-  if (withLeader) swapIfAsset(box.querySelector(".leader"), "/assets/cans/leader.webp",
-    "position:absolute;left:calc(100% - 10px);top:14%;width:78px;height:auto;object-fit:contain;z-index:2");
+    <div style="position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:64px;height:9px;
+      border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.32),transparent 68%)"></div>
+  </div>`);   // 胶卷名为 API 数据，不翻译；罐底椭圆接地阴影绝对定位压板面，不抬高罐身
+  swapCan(box.querySelector(".can"), `/assets/cans/${assetFor(roll)}.webp`,
+    "width:100%;height:100%;object-fit:contain;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.35))");
+  if (withLeader) swapLeader(box.querySelector(".leader"), "/assets/cans/leader.webp",
+    "position:absolute;left:calc(100% - 16px);top:15%;width:54px;z-index:2",
+    "width:100%;height:auto;display:block;filter:drop-shadow(2px 3px 5px rgba(0,0,0,.4))");
   return box;
 }
 
 export async function renderShelf(root) {
   const { rolls } = await api.rolls();
   const latestDev = rolls.find((r) => r.status === "developed");   // 最新冲扫卷拉片头
+  const totalShots = rolls.reduce((s, r) => s + (r.shot_count || 0), 0);
   const page = el(`<div class="page shelf-wall">
     <div class="glass" style="margin:12px;padding:12px;display:flex;justify-content:space-between;align-items:center">
       <strong style="letter-spacing:.3em" data-i18n="shelf">胶卷册</strong>
+      <span class="tag">${t("rollsStat").replace("{r}", rolls.length).replace("{n}", totalShots)}</span>
       <button class="btn" id="back" data-i18n="back">返回</button>
     </div>
     <div style="flex:1;overflow-y:auto;padding:0 18px 26px" id="shelf"></div>

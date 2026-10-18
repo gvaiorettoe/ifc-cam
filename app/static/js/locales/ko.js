@@ -53,4 +53,5 @@ export default {
   peekStamp: "다크백 잠상(미현상)", fillNoteHint: "탭하여 메모 작성…",
   close: "닫기", photosCount: "{n}장", importedRoll: "가져온 롤",
   importTitle: "실제 필름 가져오기",
+  rollsStat: "{r} 롤 · {n} 장", pullHint: "‹ 좌우로 당겨 보기 ›",
 };

@@ -53,4 +53,5 @@ export default {
   peekStamp: "暗袋の潜影（未現像）", fillNoteHint: "タップしてメモを書く…",
   close: "閉じる", photosCount: "{n} 枚", importedRoll: "読み込みロール",
   importTitle: "実フィルムを読み込む",
+  rollsStat: "{r} 卷 · {n} 枚", pullHint: "‹ 左右に引いて ›",
 };

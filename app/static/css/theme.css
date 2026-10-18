@@ -35,18 +35,19 @@ button { font-family: inherit; cursor: pointer; }
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:disabled { opacity: .4; }
+.btn.mode { flex: 1; min-width: 0; padding: 10px 8px; }   /* 选卷页三模式按钮等分不溢出 */
 .tag { font-size: 12px; letter-spacing: .18em; opacity: .66; }
-/* 齿孔条：横向拉卷与底片边框共用 */
+/* 齿孔条：横向拉卷与底片边框共用（概念稿 05/07：米色孔 + 深色片基） */
 .sprocket-x {
   height: 14px;
   background: repeating-linear-gradient(90deg,
-    transparent 0 7px, rgba(0,0,0,.82) 7px 15px, transparent 15px 22px);
+    transparent 0 7px, rgba(248,244,233,.88) 7px 15px, transparent 15px 22px);
   background-color: #15120e;
 }
 .sprocket-y {
   width: 14px;
   background: repeating-linear-gradient(0deg,
-    transparent 0 7px, rgba(0,0,0,.82) 7px 15px, transparent 15px 22px);
+    transparent 0 7px, rgba(248,244,233,.88) 7px 15px, transparent 15px 22px);
   background-color: #15120e;
 }
 .filmstrip { background: #1d1915; }   /* 底片底色 */
@@ -59,6 +60,34 @@ button { font-family: inherit; cursor: pointer; }
 .chip-iso { left: 12px; color: #e8b34b; }
 .chip-ctr { right: 12px; color: #f8f4e9; }
 .smode { padding: 7px 16px; font-size: 12.5px; }
+/* 胶卷罐（概念稿 06/09 结构）：卷轴头 + 拉丝金属盖 + 纸体多段光影 + DX 码。
+   配色气质仍用各卷原创色（决策 #27），品牌占位名不进代码 */
+.cn { position: relative; }
+.cn .spool { position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+  width: 34%; height: 10px; border-radius: 3px 3px 1px 1px; z-index: 3;
+  background: linear-gradient(90deg, #8b857a 0%, #ddd6c8 30%, #f2ede2 42%, #c9c2b2 62%, #7d776c 100%); }
+.cn .capm { position: absolute; left: 0; right: 0; height: 11px; z-index: 2;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.16) 0%, rgba(255,255,255,.30) 26%, rgba(255,255,255,.42) 36%,
+      rgba(255,255,255,.10) 52%, rgba(0,0,0,.22) 88%, rgba(0,0,0,.30) 100%),
+    repeating-linear-gradient(0deg, #b7b0a2 0 1px, #cdc7ba 1px 2px); }
+.cn .capm.t { top: 3px; border-radius: 7px 7px 2px 2px; }
+.cn .capm.b { bottom: 0; border-radius: 2px 2px 7px 7px; }
+.cn .cbody { position: absolute; top: 14px; bottom: 11px; left: 1px; right: 1px;
+  border-radius: 3px; overflow: hidden; }
+.cn .cshade { position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.14) 0%, rgba(0,0,0,.05) 14%, rgba(255,255,255,.16) 30%,
+      rgba(255,255,255,.22) 38%, rgba(255,255,255,.04) 55%, rgba(0,0,0,.06) 72%,
+      rgba(0,0,0,.20) 92%, rgba(0,0,0,.26) 100%),
+    linear-gradient(0deg, rgba(255,255,255,.10) 0%, transparent 22%); }
+.cn .band { position: absolute; bottom: 0; left: 0; right: 0; height: 4px; }
+.cn .dx { position: absolute; bottom: 8px; left: 7px; width: 16px; height: 10px; opacity: .9;
+  background: repeating-conic-gradient(#2b2620 0% 25%, #c9c2b2 0% 50%) 0 0/6px 6px; border-radius: 1px; }
+.cn .clabel { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%);
+  max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 11px; letter-spacing: .08em; color: #f8f4e9;
+  background: rgba(43,38,32,.55); border-radius: 4px; padding: 1px 6px; }
 /* 拍摄页横屏：底栏转右侧竖排（§5.1） */
 @media (orientation: landscape) {
   .shoot-page { flex-direction: row; position: relative; }
@@ -117,6 +146,7 @@ button { font-family: inherit; cursor: pointer; }
 /* 胶卷架 CSS 回退态（3D 素材缺失时的场景）：整页墙面渐变 + 顶部暗角，让留白读作「墙」 */
 .shelf-wall {
   background:
+    radial-gradient(90% 34% at 50% -6%, rgba(255,246,228,.20), transparent 70%),
     radial-gradient(120% 60% at 50% 0%, transparent 60%, rgba(0,0,0,.08)),
     linear-gradient(180deg,
       color-mix(in srgb, var(--bg) 94%, #000) 0%, var(--bg) 20%,
