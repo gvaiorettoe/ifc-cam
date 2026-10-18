@@ -43,6 +43,8 @@ def create_app() -> FastAPI:
     for sub in ("originals", "rendered", "thumbs", "live", "rolls"):
         (settings.data_dir / sub).mkdir(parents=True, exist_ok=True)
         app.mount(f"/media/{sub}", StaticFiles(directory=str(settings.data_dir / sub)), name=sub)
+    # 前端静态站必须最后挂载：否则遮蔽所有 /api 与 /media 路由
+    app.mount("/", StaticFiles(directory=str(settings.static_dir), html=True), name="static")
     return app
 
 

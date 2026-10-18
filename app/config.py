@@ -19,8 +19,8 @@ def get_settings() -> Settings:
         (root / sub).mkdir(parents=True, exist_ok=True)
     films_dir = root / "films"
     films_dir.mkdir(parents=True, exist_ok=True)
-    static_dir = root / "static"
-    static_dir.mkdir(parents=True, exist_ok=True)
+    # 前端是源码不是数据：static 固定在项目内 app/static，与数据目录解耦
+    static_dir = Path(__file__).parent / "static"
     return Settings(
         data_dir=root,
         films_dir=films_dir,
