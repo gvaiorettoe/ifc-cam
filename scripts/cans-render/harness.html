@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden}canvas{display:block}</style></head>
+<body>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from './RoomEnvironment.js';
+
+const q = new URLSearchParams(location.search);
+const MODE = q.get('leader') !== null ? 'leader' : 'can';
+const FILM = q.get('can') || 'nuanyang400';
+
+// ---------- 胶卷配色与文案（决策 #27 原创命名，与 app 内 CAN 表同气质）----------
+const FILMS = {
+  nuanyang400: { base: '#e8d9b8', band: '#c96f4a', ink: '#4a3527', name: '暖阳', iso: 'ISO 400' },
+  qingri100:   { base: '#dce8dd', band: '#6f9a7a', ink: '#2f4a38', name: '晴日', iso: 'ISO 100' },
+  moji400:     { base: '#171717', band: '#8a8a8a', ink: '#e8e2d4', name: '墨纪', iso: 'ISO 400' },
+  imported:    { base: '#6b5f4c', band: '#3a332a', ink: '#e8ddc8', name: '导入', iso: '135' },
+  custom:      { base: '#8a7f6a', band: '#4a4238', ink: '#f0e8d8', name: '自定义', iso: '135' },
+};
+
+const W = MODE === 'can' ? 520 : 640, H = MODE === 'can' ? 760 : 480;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setPixelRatio(1);
+renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.06).texture;
+
+const key = new THREE.DirectionalLight(0xfff4e0, 2.2);
+key.position.set(-18, 42, 30);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.radius = 6;
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.55);
+fill.position.set(26, 12, 24);
+scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 0.9);
+rim.position.set(10, 30, -34);
+scene.add(rim);
+
+// ---------- 135 暗盒：真实比例（1 unit = 1mm；壳体 Ø25.2×43.5，含盖总高约 48.5）----------
+function labelTexture(f) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+  const g = c.getContext('2d');
+  g.fillStyle = f.base; g.fillRect(0, 0, 1024, 640);
+  // 斜向色带（呼应 CSS 回退罐的斜带气质，窄带更精致）
+  g.save(); g.translate(512, 340); g.rotate(-0.28);
+  g.fillStyle = f.band; g.fillRect(-760, -85, 1520, 170); g.restore();
+  // 上下细双线
+  g.strokeStyle = f.ink; g.globalAlpha = 0.65; g.lineWidth = 4;
+  [46, 62].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); });
+  [578, 594].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); });
+  g.globalAlpha = 1;
+  // 正面文字（画布中心 u=0.5，shell 转 π 后正对相机；三字名自适应缩小）
+  g.fillStyle = f.ink; g.textAlign = 'center';
+  const fs = f.name.length >= 3 ? 104 : 132;
+  g.font = `600 ${fs}px "Songti SC","Noto Serif SC",serif`;
+  g.fillText(f.name, 512, 292);
+  g.font = '500 56px "Songti SC",serif';
+  g.globalAlpha = 0.85; g.fillText(f.iso, 512, 398); g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+function buildCan(f) {
+  const grp = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0xcfd2d6, metalness: 0.95, roughness: 0.32 });
+  const metalDark = new THREE.MeshStandardMaterial({ color: 0x8f9296, metalness: 0.9, roughness: 0.45 });
+  // 壳体（纸标贴面）
+  const shell = new THREE.Mesh(
+    new THREE.CylinderGeometry(12.6, 12.6, 41, 72, 1, true),
+    new THREE.MeshStandardMaterial({ map: labelTexture(f), roughness: 0.82, metalness: 0.02 })
+  );
+  shell.rotation.y = Math.PI; // 标签 u=0.5（文字）正对相机
+  shell.castShadow = true;
+  grp.add(shell);
+  // 壳体上下封口（与盖同色系的内收圆盘）
+  [-20.5, 20.5].forEach(y => {
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(12.45, 12.45, 1.2, 72), metalDark);
+    disc.position.y = y; grp.add(disc);
+  });
+  // 上下金属盖（微外扩 + 一道凹槽）
+  [-1, 1].forEach(s => {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(12.95, 12.95, 3.0, 72), metal);
+    cap.position.y = s * 22.2; cap.castShadow = true; grp.add(cap);
+    const groove = new THREE.Mesh(new THREE.TorusGeometry(12.95, 0.35, 12, 90), metalDark);
+    groove.rotation.x = Math.PI / 2; groove.position.y = s * 21.2; grp.add(groove);
+  });
+  // 顶部片轴旋钮 + 轴尖（真实 135 暗盒片轴头直径约为壳体 1/3）
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.2, 2.0, 40), metalDark);
+  knob.position.y = 24.6; grp.add(knob);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 1.2, 24), metal);
+  tip.position.y = 26.0; grp.add(tip);
+  // 侧面绒布片槽（约 54° 转到侧面，不挡正面文字，与 shelf.js 片头右侧伸出一致）
+  const slotAngle = 0.95; // 弧度，绕 y 轴，正值在画面右侧
+  const slotGrp = new THREE.Group();
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xb9babe, metalness: 0.85, roughness: 0.4 });
+  [-1, 1].forEach(s => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(1.0, 36.5, 0.8), railMat);
+    rail.position.set(s * 1.9, 0, 0); slotGrp.add(rail);
+  });
+  const felt = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 35.5, 0.7),
+    new THREE.MeshStandardMaterial({ color: 0x0c0a09, roughness: 1, metalness: 0 })
+  );
+  felt.position.z = 0.3; slotGrp.add(felt);
+  slotGrp.position.set(Math.sin(slotAngle) * 12.2, 0, Math.cos(slotAngle) * 12.2);
+  slotGrp.rotation.y = slotAngle;
+  grp.add(slotGrp);
+  return grp;
+}
+
+// ---------- 片头：从片槽伸出，带齿孔与末端收窄 ----------
+function leaderTexture() {
+  const c = document.createElement('canvas'); c.width = 768; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#221810'; g.fillRect(0, 0, 768, 512);
+  // 胶片颗粒噪点
+  for (let i = 0; i < 5200; i++) {
+    g.fillStyle = `rgba(${200 + Math.random() * 55},${180 + Math.random() * 50},${150 + Math.random() * 40},${Math.random() * 0.08})`;
+    g.fillRect(Math.random() * 768, Math.random() * 512, 1.6, 1.6);
+  }
+  // 上下齿孔
+  g.fillStyle = '#d9d0bd';
+  for (let x = 26; x < 748; x += 62) {
+    [26, 486].forEach(y => {
+      g.beginPath(); g.roundRect(x, y - 15, 30, 30, 7); g.fill();
+    });
+  }
+  // 中缝暗线
+  g.globalAlpha = 0.14; g.fillStyle = '#000';
+  g.fillRect(0, 250, 768, 12); g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+function buildLeader() {
+  // 片宽 34（纵向）× 伸出 26（横向），末端收窄成舌片，轻微下垂弧度
+  const geo = new THREE.PlaneGeometry(26, 34, 26, 12);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + 13;           // 0..26，0 在片槽侧
+    const k = x / 26;
+    pos.setY(i, pos.getY(i) * (1 - 0.38 * Math.pow(k, 2.2)));   // 末端收窄
+    pos.setZ(i, -3.2 * k * k);                                    // 微下垂
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map: leaderTexture(), roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide,
+  }));
+  return mesh;
+}
+
+const camera = new THREE.PerspectiveCamera(MODE === 'can' ? 28 : 30, W / H, 1, 500);
+if (MODE === 'can') {
+  const can = buildCan(FILMS[FILM]);
+  can.position.y = 0;
+  scene.add(can);
+  // 接影平面（透明阴影，保留 alpha）
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 60), new THREE.ShadowMaterial({ opacity: 0.22 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -26.2; floor.receiveShadow = true;
+  scene.add(floor);
+  camera.position.set(0, 14, 152); camera.lookAt(0, -1, 0);
+} else {
+  const leader = buildLeader();
+  scene.add(leader);
+  camera.position.set(2, 4, 88); camera.lookAt(2, 0, 0);
+}
+
+let frames = 0;
+function loop() {
+  renderer.render(scene, camera);
+  if (++frames === 12) { document.title = 'done'; return; } // 多渲几帧等 PMREM/阴影稳定
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body></html>
