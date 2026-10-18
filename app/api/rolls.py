@@ -323,3 +323,64 @@ async def develop_roll(request: Request, roll_id: int):
     update_roll(conn, roll_id, status="developing")
     asyncio.create_task(_run_develop(request.app, task_id, roll_id))
     return {"task_id": task_id, "status": "developing"}
+
+
+# ---- 整卷导入真实胶卷（决策 #4：导入即封卷、不调色） ----
+
+import json
+
+
+@router.post("/api/rolls/import", status_code=201)
+async def import_roll(
+    request: Request,
+    files: list[UploadFile],
+    order: str | None = Form(None),
+    name: str | None = Form(None),
+    film_stock: str | None = Form(None),
+    film_info: str | None = Form(None),
+    format: str | None = Form(None),
+    camera: str | None = Form(None),
+    shoot_started_at: str | None = Form(None),
+    dev_process: str | None = Form(None),
+    dev_machine: str | None = Form(None),
+    dev_lab: str | None = Form(None),
+    developed_at: str | None = Form(None),
+):
+    if not 1 <= len(files) <= 36:
+        raise HTTPException(status_code=400, detail="一卷 1..36 张")
+    if order:
+        order_list = json.loads(order)
+        if sorted(order_list) != sorted(f.filename for f in files):
+            raise HTTPException(status_code=400, detail="order 与上传文件不一致")
+        rank = {n: i for i, n in enumerate(order_list)}
+        files = sorted(files, key=lambda f: rank[f.filename])
+    conn = request.app.state.db
+    storage = request.app.state.storage
+    rid = insert_roll(conn, {
+        "name": name or f"导入卷 · {datetime.now():%m月%d日}",
+        "kind": "imported", "film_id": None,
+        "capacity": 36, "shot_count": len(files), "status": "developed",
+        "started_at": shoot_started_at or _now(),
+        "developed_at": developed_at or _now(),
+        "film_stock": film_stock, "film_info": film_info, "format": format,
+        "camera": camera, "shoot_started_at": shoot_started_at,
+        "dev_process": dev_process, "dev_machine": dev_machine, "dev_lab": dev_lab,
+        "half_mode": "full", "pending_advance": 0,
+        "current_seq": len(files) + 1, "current_slot": "A",
+    })
+    for seq, f in enumerate(files, start=1):
+        data = await f.read()
+        rel = storage.save_original(data, (f.filename or "png").rsplit(".", 1)[-1])
+        img = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"), dtype=np.float32)
+        pid = insert_photo(conn, {
+            "file_path": rel, "rendered_path": None, "created_at": _now(),
+            "lat": None, "lng": None, "location_name": None,
+            "orientation": "landscape" if img.shape[1] >= img.shape[0] else "portrait",
+            "mode": "imported", "film_id": None, "live_video_path": None,
+            "halfframe_group_id": None, "trip_id": None, "render_status": "full",
+        })
+        insert_frame(conn, {"roll_id": rid, "seq": seq, "photo_id": pid,
+                            "half_type": "full", "half_slot": None,
+                            "note": None, "note_status": "blank",
+                            "archive_note": None, "ev": 0.0})
+    return _roll_summary(request, get_roll(conn, rid))
