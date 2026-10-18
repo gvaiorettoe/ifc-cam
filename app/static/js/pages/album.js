@@ -5,9 +5,9 @@ import { t, applyLanguage } from "../i18n.js";
 export async function renderAlbum(root) {
   const page = el(`<div class="page">
     <div class="glass" style="margin:12px;padding:10px;display:flex;gap:8px;align-items:center">
-      <button class="btn" data-tab="photos" data-i18n="photos">照片</button>
-      <button class="btn" data-tab="trips" data-i18n="trips">旅行</button>
-      <button class="btn" data-tab="map" data-i18n="map">地图</button>
+      <button class="btn" data-tab="photos" data-i18n="photos" style="padding:6px 14px;font-size:13px">照片</button>
+      <button class="btn" data-tab="trips" data-i18n="trips" style="padding:6px 14px;font-size:13px">旅行</button>
+      <button class="btn" data-tab="map" data-i18n="map" style="padding:6px 14px;font-size:13px">地图</button>
       <span style="flex:1"></span>
       <button class="btn" id="back" data-i18n="back">返回</button>
     </div>
@@ -16,8 +16,18 @@ export async function renderAlbum(root) {
   root.append(page);
   const body = page.querySelector("#body");
   page.querySelector("#back").onclick = () => go("/");
-  page.querySelectorAll("[data-tab]").forEach((b) =>
-    (b.onclick = () => { body.innerHTML = ""; tab[b.dataset.tab](); }));
+  // 概念稿 11：页签胶囊，选中深色实心
+  const tabs = [...page.querySelectorAll("[data-tab]")];
+  const paintTabs = (name) => tabs.forEach((b) => {
+    const on = b.dataset.tab === name;
+    b.style.background = on ? "var(--ink)" : "";
+    b.style.color = on ? "var(--bg)" : "";
+    b.style.borderColor = on ? "var(--ink)" : "";
+  });
+  tabs.forEach((b) => (b.onclick = () => {
+    body.innerHTML = ""; paintTabs(b.dataset.tab); tab[b.dataset.tab]();
+  }));
+  paintTabs("photos");
 
   // —— 照片详情（换滤镜 / 实况 / 下载 / 归入旅行）——
   async function detail(id) {
@@ -88,10 +98,10 @@ export async function renderAlbum(root) {
       for (const d of days) {
         body.append(el(`<p style="margin:14px 0 8px"><strong>${d.date}</strong>
           <span class="tag" style="margin-left:8px">${d.locations.join(" · ")}</span></p>`));
-        const grid = el(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>`);
+        const grid = el(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px"></div>`);
         for (const p of d.photos) {
           const img = el(`<img src="${fileURL(p.thumb_url || p.rendered_url || p.url)}" loading="lazy" alt=""
-            style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">`);
+            style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:pointer">`);
           img.onclick = () => detail(p.id);
           grid.append(img);
         }
@@ -103,7 +113,9 @@ export async function renderAlbum(root) {
     async trips() {
       const [{ suggestions }, { trips }] = await Promise.all([api.suggest(), api.trips()]);
       for (const s of suggestions) {
-        const card = el(`<div class="glass" style="padding:12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center">
+        const card = el(`<div style="padding:12px;margin:10px 0;display:flex;justify-content:space-between;
+          align-items:center;border-radius:12px;color:#6a5f47;
+          background:linear-gradient(120deg,#e8ddc2,#dfd2b0)">
           <span>${t("suggestTrip").replace("{loc}", s.location_name).replace("{n}", s.photo_count).replace("{name}", s.name)}</span>
           <button class="btn primary">${t("create")}</button></div>`);
         card.querySelector("button").onclick = async () => {
@@ -126,10 +138,10 @@ export async function renderAlbum(root) {
           const full = await api.trip(tr.id);
           body.innerHTML = "";
           body.append(el(`<p style="margin:12px 0"><strong>${full.name}</strong></p>`));
-          const grid = el(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>`);
+          const grid = el(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px"></div>`);
           for (const p of full.photos) {
             const cell = el(`<div style="position:relative">
-              <img src="${fileURL(p.thumb_url || p.rendered_url || p.url)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">
+              <img src="${fileURL(p.thumb_url || p.rendered_url || p.url)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px">
               <button style="position:absolute;top:4px;right:4px" class="btn">${t("remove")}</button></div>`);
             cell.querySelector("button").onclick = async () => {
               await api.assign(tr.id, [p.id], true); body.innerHTML = ""; tab.trips();
