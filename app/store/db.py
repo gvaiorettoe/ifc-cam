@@ -47,7 +47,8 @@ _PHOTO_FIELDS = (
 
 
 def init_db(db_path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(str(db_path))
+    # check_same_thread=False：FastAPI 端点在事件循环线程执行，与建库线程不同
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     return conn
