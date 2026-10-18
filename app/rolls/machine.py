@@ -31,7 +31,7 @@ class RollState:
     @property
     def display(self) -> str:
         base = f"第 {min(self.current_seq, self.capacity)} 格"
-        if self.half_mode == TWIN or self.current_slot == "B":
+        if self.current_slot == "B":
             base += f"·{self.current_slot}"
         return base
 

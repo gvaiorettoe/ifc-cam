@@ -1,10 +1,15 @@
+import io
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Request
+import numpy as np
+from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
+from PIL import Image
 from pydantic import BaseModel
 
+from app.rolls.machine import RollError, RollState, advance, set_mode, shoot
 from app.store.db import (
-    get_photo, get_roll, insert_roll, list_frames, list_rolls,
+    get_photo, get_roll, insert_frame, insert_photo, insert_roll,
+    latest_frame, list_frames, list_rolls, update_roll,
 )
 
 router = APIRouter()
@@ -24,7 +29,7 @@ def _display(roll: dict) -> str:
     """计数拆分（技术修正 #8）：格位显示，不含已拍张数。"""
     seq = min(roll["current_seq"], roll["capacity"])
     base = f"第 {seq} 格"
-    if roll["half_mode"] == "twin" or roll["current_slot"] == "B":
+    if roll["current_slot"] == "B":
         base += f"·{roll['current_slot']}"
     return base
 
@@ -120,3 +125,107 @@ def roll_preview(request: Request, roll_id: int):
             for f in list_frames(conn, roll_id)
         ],
     }
+
+
+def _state_from(request: Request, roll: dict) -> RollState:
+    """从 DB 行重建状态机（状态权威存 DB，机器无状态）。"""
+    conn = request.app.state.db
+    return RollState(
+        capacity=roll["capacity"],
+        half_mode=roll["half_mode"],
+        shot_count=roll["shot_count"],
+        current_seq=roll["current_seq"],
+        current_slot=roll["current_slot"],
+        pending_advance=bool(roll["pending_advance"]),
+        last_frame=latest_frame(conn, roll["id"]),
+        closed=roll["status"] != "shooting",
+    )
+
+
+def _persist_state(request: Request, roll_id: int, state: RollState) -> None:
+    update_roll(
+        request.app.state.db, roll_id,
+        shot_count=state.shot_count, current_seq=state.current_seq,
+        current_slot=state.current_slot, pending_advance=int(state.pending_advance),
+        half_mode=state.half_mode,
+    )
+
+
+def _get_shooting_roll(request: Request, roll_id: int) -> dict:
+    roll = get_roll(request.app.state.db, roll_id)
+    if roll is None:
+        raise HTTPException(status_code=404, detail="roll not found")
+    return roll
+
+
+@router.post("/api/rolls/{roll_id}/shoot", status_code=201)
+async def shoot_frame(
+    request: Request, roll_id: int, file: UploadFile, ev: float = Form(0.0)
+):
+    if abs(ev) > 3.0:
+        raise HTTPException(status_code=400, detail="ev 超出 ±3 范围")
+    conn = request.app.state.db
+    roll = _get_shooting_roll(request, roll_id)
+    state = _state_from(request, roll)
+    try:
+        frame = shoot(state)  # 先校验可拍（未过片/拍满/封卷 → 409）
+    except RollError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+
+    # 只存原图不调色（封卷冲洗时才调色，spec §3.2-7）
+    # 技术修正 #8：照片与画格先落库，成功后才持久化状态（shot_count 才真正 +1）
+    data = await file.read()
+    storage = request.app.state.storage
+    original_rel = storage.save_original(data, (file.filename or "png").rsplit(".", 1)[-1])
+    img = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"), dtype=np.float32)
+    photo_id = insert_photo(conn, {
+        "file_path": original_rel, "rendered_path": None,
+        "created_at": _now(), "lat": None, "lng": None, "location_name": None,
+        "orientation": "landscape" if img.shape[1] >= img.shape[0] else "portrait",
+        "mode": "film_raw", "film_id": roll["film_id"], "live_video_path": None,
+        "halfframe_group_id": None, "trip_id": None, "render_status": "full",
+    })
+    frame_id = insert_frame(conn, {
+        "roll_id": roll_id, "seq": frame["seq"], "photo_id": photo_id,
+        "half_type": frame["half_type"], "half_slot": frame["half_slot"],
+        "note": None, "note_status": "blank", "archive_note": None, "ev": ev,
+    })
+    _persist_state(request, roll_id, state)
+    return {
+        "frame_id": frame_id, "seq": frame["seq"], "half_slot": frame["half_slot"],
+        "half_type": frame["half_type"], "note_status": frame["note_status"],
+        "display": state.display, "shot_count": state.shot_count,
+    }
+
+
+@router.post("/api/rolls/{roll_id}/advance")
+def advance_roll(request: Request, roll_id: int):
+    conn = request.app.state.db
+    roll = _get_shooting_roll(request, roll_id)
+    state = _state_from(request, roll)
+    try:
+        travel = advance(state)
+    except RollError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    _persist_state(request, roll_id, state)
+    return {
+        "travel": travel, "display": state.display,
+        "seq": state.current_seq, "half_slot": state.current_slot,
+        "shot_count": state.shot_count, "roll_full": state.full,
+    }
+
+
+class ModeBody(BaseModel):
+    half_mode: str
+
+
+@router.patch("/api/rolls/{roll_id}/mode")
+def switch_mode(request: Request, roll_id: int, body: ModeBody):
+    roll = _get_shooting_roll(request, roll_id)
+    state = _state_from(request, roll)
+    try:
+        set_mode(state, body.half_mode)
+    except RollError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    _persist_state(request, roll_id, state)
+    return _roll_summary(request, get_roll(request.app.state.db, roll_id))
