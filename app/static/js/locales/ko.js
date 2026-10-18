@@ -2,7 +2,7 @@ export default {
   appName: "필름 카메라", slogan: "매 롤을 마지막처럼",
   normalMode: "일반 모드", filmMode: "필름 모드", album: "앨범", shelf: "필름함",
   settings: "설정", back: "뒤로", reset: "재설정",
-  appearance: "화면 스타일", followSystem: "시스템 따르기", themeCream: "크림 필름", themeDarkroom: "암실",
+  appearance: "화면 스타일", followSystem: "시스템 따르기", themeCream: "크림 필름", themeDarkroom: "한밤의 암실",
   accentColor: "강조 색", language: "언어", storage: "저장 공간",
   saveToSystem: "촬영 후 시스템 앨범에도 저장(iOS 단계에서 적용)",
   cloudNote: "클라우드 동기화: 로그인 후 자체 클라우드 선택 가능(iCloud 추후, 계획 E)",

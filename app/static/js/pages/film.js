@@ -24,6 +24,8 @@ export async function renderFilm(root, params) {
     </div>
     <div class="viewfinder" style="margin:2px 12px;border-radius:14px">
       <video autoplay playsinline muted></video>
+      <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;
+        border:1.5px solid rgba(255,255,255,.85);border-radius:6px;pointer-events:none"></div>
       <span class="chip chip-iso">ISO ${roll.iso ?? "—"}</span>
       <span class="chip chip-ctr" id="counter">${counterText(roll)}</span>
       <div id="blackout" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none"></div>

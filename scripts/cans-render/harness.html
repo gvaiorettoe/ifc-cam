@@ -12,11 +12,16 @@ const FILM = q.get('can') || 'nuanyang400';
 
 // ---------- 胶卷配色与文案（决策 #27 原创命名，与 app 内 CAN 表同气质）----------
 const FILMS = {
-  nuanyang400: { base: '#e8d9b8', band: '#c96f4a', ink: '#4a3527', name: '暖阳', iso: 'ISO 400' },
-  qingri100:   { base: '#dce8dd', band: '#6f9a7a', ink: '#2f4a38', name: '晴日', iso: 'ISO 100' },
-  moji400:     { base: '#171717', band: '#8a8a8a', ink: '#e8e2d4', name: '墨纪', iso: 'ISO 400' },
-  imported:    { base: '#6b5f4c', band: '#3a332a', ink: '#e8ddc8', name: '导入', iso: '135' },
-  custom:      { base: '#8a7f6a', band: '#4a4238', ink: '#f0e8d8', name: '自定义', iso: '135' },
+  nuanyang400: { base: '#e8d9b8', band: '#c96f4a', ink: '#4a3527', name: '暖阳', num: '400',
+    sub: 'COLOR PRINT FILM', bottom: '135 · 36 EXP · DX · C-41' },
+  qingri100:   { base: '#dce8dd', band: '#6f9a7a', ink: '#2f4a38', name: '晴日', num: '100',
+    sub: 'COLOR PRINT FILM', bottom: '135 · 36 EXP · DX · C-41' },
+  moji400:     { base: '#171717', band: '#8a8a8a', ink: '#e8e2d4', name: '墨纪', num: '400',
+    sub: 'B&W NEGATIVE', bottom: '135 · 36 EXP · DX' },
+  imported:    { base: '#6b5f4c', band: '#3a332a', ink: '#e8ddc8', name: '导入', num: '135',
+    sub: '35mm FILM', bottom: '35mm · DX' },
+  custom:      { base: '#8a7f6a', band: '#4a4238', ink: '#f0e8d8', name: '自定义', num: '135',
+    sub: '35mm FILM', bottom: '35mm · DX' },
 };
 
 const W = MODE === 'can' ? 520 : 640, H = MODE === 'can' ? 760 : 480;
@@ -60,13 +65,35 @@ function labelTexture(f) {
   [46, 62].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); });
   [578, 594].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); });
   g.globalAlpha = 1;
-  // 正面文字（画布中心 u=0.5，shell 转 π 后正对相机；三字名自适应缩小）
+  // 正面排版：仿真实胶卷标签（顶部印刷细字 / 衬线品名 / 竖排点缀 / 大号感光度 / 底边规格行）
   g.fillStyle = f.ink; g.textAlign = 'center';
-  const fs = f.name.length >= 3 ? 104 : 132;
+  try { g.letterSpacing = '2px'; } catch (e) {}
+  g.globalAlpha = 0.72; g.font = '500 20px "Helvetica Neue",Arial,sans-serif';
+  g.fillText(f.sub, 512, 120);
+  try { g.letterSpacing = '0px'; } catch (e) {}
+  g.globalAlpha = 1;
+  // 品名（画布中心 u=0.5，shell 转 π 后正对相机；三字名自适应缩小）
+  const fs = f.name.length >= 3 ? 100 : 124;
   g.font = `600 ${fs}px "Songti SC","Noto Serif SC",serif`;
-  g.fillText(f.name, 512, 292);
-  g.font = '500 56px "Songti SC",serif';
-  g.globalAlpha = 0.85; g.fillText(f.iso, 512, 398); g.globalAlpha = 1;
+  g.fillText(f.name, 512, 290);
+  // 竖排品名点缀（左三分位，仿柯达竖排品牌气质；三字名版面紧张则省略）
+  if (f.name.length < 3) {
+    g.globalAlpha = 0.68;
+    g.font = '500 56px "Songti SC",serif';
+    [...f.name].forEach((ch, i) => g.fillText(ch, 330, 232 + i * 64));
+    g.globalAlpha = 1;
+  }
+  // 大号感光度数字（真胶卷的视觉主角）
+  g.globalAlpha = 0.8; g.font = '500 30px "Helvetica Neue",Arial,sans-serif';
+  g.fillText('ISO', 512, 438);
+  g.globalAlpha = 1; g.font = '700 128px "Helvetica Neue",Arial,sans-serif';
+  g.fillText(f.num, 512, 552);
+  // 底边规格行（发丝线之下，仿暗盒底部印刷）
+  g.globalAlpha = 0.68; g.font = '500 22px "Helvetica Neue",Arial,sans-serif';
+  try { g.letterSpacing = '2px'; } catch (e) {}
+  g.fillText(f.bottom, 512, 624);
+  try { g.letterSpacing = '0px'; } catch (e) {}
+  g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;

@@ -46,15 +46,29 @@ export async function renderShelf(root) {
   const { rolls } = await api.rolls();
   const latestDev = rolls.find((r) => r.status === "developed");   // 最新冲扫卷拉片头
   const totalShots = rolls.reduce((s, r) => s + (r.shot_count || 0), 0);
+  const statText = t("rollsStat").replace("{r}", rolls.length).replace("{n}", totalShots);
+  const last = rolls[0];   // 列表首条为最新卷
+  const lastText = last ? `${last.name} · ${last.status === "shooting"
+    ? `${t("shootingAt")} ${last.display}`
+    : (last.kind === "imported" ? t("imported") : t("developed"))}` : "";
+  // 参考UI定稿：顶栏只留标题与返回；统计与最新卷并入底部毛玻璃卡 + 深色导入按钮
   const page = el(`<div class="page shelf-wall">
     <div class="glass" style="margin:12px;padding:12px;display:flex;justify-content:space-between;align-items:center">
       <strong style="letter-spacing:.3em" data-i18n="shelf">胶卷册</strong>
-      <span class="tag">${t("rollsStat").replace("{r}", rolls.length).replace("{n}", totalShots)}</span>
       <button class="btn" id="back" data-i18n="back">返回</button>
     </div>
     <div style="flex:1;overflow-y:auto;padding:0 18px 26px" id="shelf"></div>
-    <div style="padding:14px;display:flex;justify-content:center">
-      <button class="btn primary glass" id="import" data-i18n="importRoll">＋ 导入真实胶卷</button>
+    <div style="padding:10px 12px 14px">
+      <div class="glass" style="border-radius:18px;padding:13px 10px 13px 16px;display:flex;
+        align-items:center;justify-content:space-between;gap:10px">
+        <div style="min-width:0">
+          <div style="font-size:14px;letter-spacing:.05em">${statText}</div>
+          ${lastText ? `<div class="tag" style="margin-top:4px;white-space:nowrap;
+            overflow:hidden;text-overflow:ellipsis">${lastText}</div>` : ""}
+        </div>
+        <button class="btn" id="import" style="background:var(--ink);color:var(--bg);
+          border-color:var(--ink);white-space:nowrap;padding:10px 18px" data-i18n="importRoll">＋ 导入真实胶卷</button>
+      </div>
     </div>
   </div>`);
   root.append(page);

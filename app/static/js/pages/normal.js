@@ -16,6 +16,8 @@ export async function renderNormal(root) {
       <button class="btn" id="half"></button>
     </div>
     <div class="viewfinder" style="margin:2px 12px;border-radius:14px"><video autoplay playsinline muted></video>
+      <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;
+        border:1.5px solid rgba(255,255,255,.85);border-radius:6px;pointer-events:none"></div>
       <div id="flashlayer" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div>
     </div>
     <div class="glass shoot-bar" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">

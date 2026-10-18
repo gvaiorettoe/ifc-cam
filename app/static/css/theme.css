@@ -8,8 +8,9 @@
   --radius: 14px;
 }
 [data-theme="darkroom"] {
-  --bg: #191714; --ink: #e8e2d4; --accent: #e8b34b;
-  --card: #24211c; --hairline: #3a352c;
+  /* 午夜暗房：纯黑底 + 琥珀高光（奶油胶片 ↔ 午夜暗房 ↔ 跟随系统） */
+  --bg: #000000; --ink: #eae3d3; --accent: #e8b34b;
+  --card: #17140f; --hairline: #2c2721;
 }
 /* 强调色接线（决策 #9）：--user-accent 由设置页自定义色写入，缺省回落主题默认 */
 :root { --accent: var(--user-accent, #b3844a); }
