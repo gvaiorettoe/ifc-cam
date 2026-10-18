@@ -38,7 +38,15 @@ export async function renderFilm(root, params) {
     <div class="glass shoot-bar" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
       <button class="btn" id="develop" data-i18n="develop">冲洗</button>
       <button id="shutter" style="width:70px;height:70px;border-radius:50%;border:5px solid var(--ink);background:transparent"></button>
-      <button id="lever" class="btn" style="width:64px;height:64px;border-radius:50%;opacity:.45" data-i18n="lever">扳手</button>
+      <div id="lever" role="button" aria-label="${t("lever")}" style="width:64px;height:64px;position:relative;
+        touch-action:none;opacity:.45;cursor:pointer">
+        <div class="arm" style="position:absolute;left:50%;top:50%;width:32px;height:10px;margin-top:-5px;
+          border-radius:5px;transform-origin:left center;transform:rotate(-35deg);
+          background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 82%,#fff),var(--ink))"></div>
+        <div class="hub" style="position:absolute;left:50%;top:50%;width:25px;height:25px;border-radius:50%;
+          transform:translate(-50%,-50%);
+          background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--ink) 68%,#fff),var(--ink) 68%)"></div>
+      </div>
     </div>
   </div>`);
   root.append(page);
@@ -62,13 +70,21 @@ export async function renderFilm(root, params) {
       el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`)));
 
   const lever = page.querySelector("#lever");
+  const leverArm = lever.querySelector(".arm");
+  const leverHub = lever.querySelector(".hub");
+  const LEVER_REST = -35;                    // 休息角（概念稿 03：杆指右上）
   const shutterBtn = page.querySelector("#shutter");   // 不与 sound.js 的 shutter() 同名
   const setLever = (ready) => {
     lever.style.opacity = ready ? 1 : 0.45;
-    if (ready) lever.animate(
-      [{ boxShadow: "0 0 0 0 rgba(179,132,74,.7)" }, { boxShadow: "0 0 0 12px rgba(179,132,74,0)" }],
-      { duration: 900, iterations: Infinity });   // 呼吸发光待命（§5.2-2）
-    else lever.getAnimations().forEach((a) => a.cancel());
+    [leverArm, leverHub].forEach((n) => n.getAnimations().forEach((a) => a.cancel()));
+    // 呼吸发光待命（§5.2-2）：枢轴 accent 光环常亮 + 杆体亮度呼吸
+    leverHub.style.boxShadow = ready
+      ? "0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent)" : "";
+    if (ready) {
+      const opt = { duration: 1100, iterations: Infinity, direction: "alternate", easing: "ease-in-out" };
+      leverArm.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.45)" }], opt);
+      leverHub.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.45)" }], opt);
+    }
   };
   const reject = () => {   // 未过片按快门：轻晃拒绝 + 双短震（§5.2-5）
     shutterBtn.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" },
@@ -131,11 +147,16 @@ export async function renderFilm(root, params) {
     locked = false;
   };
 
-  // 过片扳手：沿弧线拖拽 ≥120°（§5.2-3/4）
+  // 过片扳手：沿弧线拖拽 ≥120°（§5.2-3/4）；拨杆绕枢轴真实转动，不到位弹回
   let dragging = false, acc = 0, lastX = 0, lastRatchet = 0;
+  const armTo = (deg, animate) => {
+    leverArm.style.transition = animate ? "transform .22s ease-out" : "none";
+    leverArm.style.transform = `rotate(${LEVER_REST + deg}deg)`;
+  };
   lever.addEventListener("pointerdown", (e) => {
     if (!needAdvance) return;
     dragging = true; acc = 0; lastX = e.clientX;
+    armTo(0, false);
     lever.setPointerCapture(e.pointerId);
   });
   lever.addEventListener("pointermove", (e) => {
@@ -143,7 +164,7 @@ export async function renderFilm(root, params) {
     acc += Math.abs(e.clientX - lastX);          // Web 近似：横向位移映射角度
     lastX = e.clientX;
     const deg = (acc / 240) * 120;
-    lever.style.transform = `rotate(${Math.min(deg, 120)}deg)`;
+    armTo(Math.min(deg, 120), false);
     if (deg - lastRatchet >= 15) {               // 每齿一次轻震 + 短促噪声
       navigator.vibrate?.(12);
       ratchet();
@@ -154,13 +175,13 @@ export async function renderFilm(root, params) {
     if (!dragging) return;
     dragging = false;
     const deg = (acc / 240) * 120;
-    if (deg < 120) { lever.style.transform = ""; return; }  // 没拖到位，弹回
+    if (deg < 120) { armTo(0, true); return; }   // 没拖到位，弹回
     navigator.vibrate?.(60);                     // 到位重震
     try {
       const r = await api.advance(rollId);
       needAdvance = false;
       setLever(false);
-      lever.style.transform = "";
+      armTo(0, true);                            // 到位弹回收尾
       page.querySelector("#counter").textContent = counterText(r);
       // 齿孔带走格动画（§5.4）：整格长、半格短
       const track = el(`<div class="sprocket-x moving"
