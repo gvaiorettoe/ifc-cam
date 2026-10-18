@@ -26,7 +26,7 @@ export default {
   noFilter: "フィルターなし（原画）", assignTrip: "旅行に追加…", remove: "外す",
   newTrip: "新しい旅行名", create: "作成", noPhotos: "写真がまだありません",
   deletePhoto: "写真を削除", deleteConfirm: "削除すると元に戻せません",
-  deleteAlsoSystem: "システムのアルバムからも写真を削除", delete: "削除",
+  deleteAlsoSystem: "システムのアルバムからも写真を削除", delete: "削除", iosPhase: "iOS 版で有効",
   saveLocal: "デバイスに保存", rollInfo: "ロール情報", shootInfo: "撮影", devInfo: "現像",
   rollName: "ロール名", filmStock: "フィルム銘柄", filmInfo: "フィルム情報", format: "フォーマット",
   camera: "撮影カメラ", shootStart: "撮影開始日時", devProcess: "現像プロセス",

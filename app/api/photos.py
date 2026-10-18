@@ -81,9 +81,10 @@ async def create_photo(request: Request, file: UploadFile,
             "render_status": render_status, "orientation": orientation}
 
 
-def _photo_dict(p: dict) -> dict:
+def _photo_dict(p: dict, thumb_url: str | None = None) -> dict:
     return {
         "id": p["id"], "url": p["file_path"], "rendered_url": p["rendered_path"],
+        "thumb_url": thumb_url,
         "created_at": p["created_at"], "lat": p["lat"], "lng": p["lng"],
         "location_name": p["location_name"], "orientation": p["orientation"],
         "mode": p["mode"], "film_id": p["film_id"],
@@ -92,19 +93,41 @@ def _photo_dict(p: dict) -> dict:
     }
 
 
+def _ensure_thumbnail(request: Request, p: dict) -> str | None:
+    """按约定路径惰性生成缩略图 thumbs/{photo_id}.jpg（首请求生成，后续直接复用）。"""
+    rel = f"thumbs/{p['id']}.jpg"
+    settings = request.app.state.settings
+    if (settings.data_dir / rel).exists():
+        return rel
+    src_rel = p["rendered_path"] or p["file_path"]
+    if not src_rel:
+        return None
+    src_path = settings.data_dir / src_rel
+    if not src_path.exists():
+        return None
+    try:
+        img = Image.open(src_path).convert("RGB")
+        img.thumbnail((384, 384))
+        (settings.data_dir / "thumbs").mkdir(parents=True, exist_ok=True)
+        img.save(settings.data_dir / rel, "JPEG", quality=82)
+        return rel
+    except Exception:  # 缩略图失败不影响主流程，回落原图
+        return None
+
+
 @router.get("/api/photos")
 def photos_index(request: Request, group_by: str | None = None,
                  mode: str | None = None, trip_id: int | None = None):
     photos = list_photos(request.app.state.db, mode=mode, trip_id=trip_id)
     if group_by != "day":
-        return {"photos": [_photo_dict(p) for p in photos]}
+        return {"photos": [_photo_dict(p, _ensure_thumbnail(request, p)) for p in photos]}
     days: dict[str, dict] = {}
     for p in photos:
         key = (p["created_at"] or "")[:10]
         d = days.setdefault(key, {"date": key, "locations": set(), "photos": []})
         if p["location_name"]:
             d["locations"].add(p["location_name"])
-        d["photos"].append(_photo_dict(p))
+        d["photos"].append(_photo_dict(p, _ensure_thumbnail(request, p)))
     for d in days.values():
         d["locations"] = sorted(d["locations"])
     return {"days": sorted(days.values(), key=lambda d: d["date"], reverse=True)}
@@ -127,7 +150,7 @@ def photo_detail(request: Request, photo_id: int):
     p = get_photo(request.app.state.db, photo_id)
     if p is None:
         raise HTTPException(status_code=404, detail="photo not found")
-    return _photo_dict(p)
+    return _photo_dict(p, _ensure_thumbnail(request, p))
 
 
 class FilmBody(BaseModel):
@@ -163,6 +186,9 @@ def regrade(request: Request, photo_id: int, body: FilmBody):
         out = img  # 去滤镜 = 原图
     rendered_rel = request.app.state.storage.save_image(out, "rendered")
     update_photo_film(conn, photo_id, body.film_id, rendered_rel)
+    thumb = settings.data_dir / f"thumbs/{photo_id}.jpg"
+    if thumb.exists():
+        thumb.unlink()   # 成片已换，缩略图下次请求按约定路径重建
     return photo_detail(request, photo_id)
 
 
@@ -177,6 +203,27 @@ def patch_photo_note(request: Request, photo_id: int, body: NoteBody):
         raise HTTPException(status_code=404, detail="photo not found")
     update_photo_note(conn, photo_id, body.note.strip())
     return photo_detail(request, photo_id)
+
+
+@router.delete("/api/photos/{photo_id}")
+def delete_photo(request: Request, photo_id: int):
+    """删除照片：原图+成片+实况视频+缩略图一起删（用户显式意图，决策 #24）。
+    「同时删除系统相册」由客户端拿响应自行处理（Web 阶段无系统相册，iOS 按 localIdentifier 删）。"""
+    conn = request.app.state.db
+    p = get_photo(conn, photo_id)
+    if p is None:
+        raise HTTPException(status_code=404, detail="photo not found")
+    settings = request.app.state.settings
+    for rel in (p["file_path"], p["rendered_path"], p["live_video_path"],
+                f"thumbs/{photo_id}.jpg"):
+        if rel:
+            path = settings.data_dir / rel
+            if path.exists():
+                path.unlink()
+    conn.execute("UPDATE frames SET photo_id = NULL WHERE photo_id = ?", (photo_id,))
+    conn.execute("DELETE FROM photos WHERE id = ?", (photo_id,))
+    conn.commit()
+    return {"ok": True}
 
 
 @router.post("/api/preview")

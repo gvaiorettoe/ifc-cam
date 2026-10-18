@@ -25,7 +25,7 @@ export default {
   noFilter: "无滤镜（原图）", assignTrip: "归入旅行…", remove: "移出",
   newTrip: "新旅行名称", create: "创建", noPhotos: "还没有照片",
   deletePhoto: "删除照片", deleteConfirm: "删除后不可恢复",
-  deleteAlsoSystem: "同时删除系统相册中的照片", delete: "删除",
+  deleteAlsoSystem: "同时删除系统相册中的照片", delete: "删除", iosPhase: "iOS 阶段生效",
   saveLocal: "保存到本地", rollInfo: "卷信息", shootInfo: "拍摄", devInfo: "冲洗",
   rollName: "卷名称", filmStock: "底片", filmInfo: "胶片信息", format: "画幅",
   camera: "拍摄相机", shootStart: "开始拍摄时间", devProcess: "冲洗工艺",

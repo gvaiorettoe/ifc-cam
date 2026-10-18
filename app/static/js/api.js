@@ -36,6 +36,7 @@ export const api = {
   uploadPhoto: (form) => postForm("/api/photos", form),
   regrade: (id, film_id) => req("POST", `/api/photos/${id}/film`, { film_id }),
   photoNote: (id, note) => req("PATCH", `/api/photos/${id}/note`, { note }),
+  deletePhoto: (id) => req("DELETE", `/api/photos/${id}`),
   rolls: () => req("GET", "/api/rolls"),
   roll: (id) => req("GET", `/api/rolls/${id}`),
   createRoll: (film_id, half_mode, name) =>

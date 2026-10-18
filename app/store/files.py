@@ -36,3 +36,12 @@ class Storage:
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8)).save(path)
         return rel
+
+    def save_thumbnail(self, arr: np.ndarray, photo_id: int, size: int = 384) -> str:
+        img = Image.fromarray((np.clip(arr, 0, 1) * 255).astype(np.uint8))
+        img.thumbnail((size, size))
+        rel = f"thumbs/{photo_id}.jpg"
+        path = self.path_for(rel)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "JPEG", quality=82)
+        return rel

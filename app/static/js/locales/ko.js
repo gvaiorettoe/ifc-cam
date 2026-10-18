@@ -26,7 +26,7 @@ export default {
   noFilter: "필터 없음(원본)", assignTrip: "여행에 넣기…", remove: "빼기",
   newTrip: "새 여행 이름", create: "만들기", noPhotos: "아직 사진이 없습니다",
   deletePhoto: "사진 삭제", deleteConfirm: "삭제하면 되돌릴 수 없습니다",
-  deleteAlsoSystem: "시스템 앨범에서도 사진 삭제", delete: "삭제",
+  deleteAlsoSystem: "시스템 앨범에서도 사진 삭제", delete: "삭제", iosPhase: "iOS 단계에서 적용",
   saveLocal: "기기에 저장", rollInfo: "롤 정보", shootInfo: "촬영", devInfo: "현상",
   rollName: "롤 이름", filmStock: "필름", filmInfo: "필름 정보", format: "포맷",
   camera: "촬영 카메라", shootStart: "촬영 시작 시간", devProcess: "현상 공정",

@@ -34,6 +34,7 @@ export async function renderAlbum(root) {
         <select id="film" class="btn"><option value="">${t("noFilter")}</option></select>
         <select id="trip" class="btn"><option value="">${t("assignTrip")}</option></select>
         <a class="btn primary" href="${src}" download>${t("download")}</a>
+        <button class="btn" id="del">${t("deletePhoto")}</button>
         <button class="btn" id="x">${t("close")}</button>
       </div></div>`);
     const sel = d.querySelector("#film");
@@ -53,6 +54,31 @@ export async function renderAlbum(root) {
     for (const tr of trips) tsel.append(el(`<option value="${tr.id}">${tr.name}</option>`));
     tsel.onchange = async () => { if (tsel.value) await api.assign(tsel.value, [p.id]); };
     d.querySelector("#x").onclick = () => d.remove();
+    // 删除确认（决策 #24）：Web 阶段无系统相册，勾选禁用并注明 iOS 生效
+    d.querySelector("#del").onclick = () => {
+      const m = el(`<div style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;
+        display:flex;align-items:center;justify-content:center">
+        <div class="glass" style="padding:22px;max-width:320px;display:flex;flex-direction:column;gap:14px">
+          <strong>${t("deletePhoto")}</strong>
+          <p style="font-size:14px;line-height:1.7">${t("deleteConfirm")}</p>
+          <label class="tag" style="display:flex;gap:8px;align-items:center;opacity:.6">
+            <input type="checkbox" disabled>
+            ${t("deleteAlsoSystem")}（${t("iosPhase")}）
+          </label>
+          <div style="display:flex;gap:10px;justify-content:flex-end">
+            <button class="btn" id="c">${t("cancel")}</button>
+            <button class="btn primary" id="ok">${t("delete")}</button>
+          </div></div></div>`);
+      document.body.append(m);
+      m.querySelector("#c").onclick = () => m.remove();
+      m.querySelector("#ok").onclick = async () => {
+        await api.deletePhoto(p.id);
+        m.remove();
+        d.remove();
+        body.innerHTML = "";
+        tab.photos();
+      };
+    };
     document.body.append(d);
   }
 
@@ -64,7 +90,7 @@ export async function renderAlbum(root) {
           <span class="tag" style="margin-left:8px">${d.locations.join(" · ")}</span></p>`));
         const grid = el(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>`);
         for (const p of d.photos) {
-          const img = el(`<img src="${fileURL(p.rendered_url || p.url)}" loading="lazy" alt=""
+          const img = el(`<img src="${fileURL(p.thumb_url || p.rendered_url || p.url)}" loading="lazy" alt=""
             style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer">`);
           img.onclick = () => detail(p.id);
           grid.append(img);
@@ -103,7 +129,7 @@ export async function renderAlbum(root) {
           const grid = el(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div>`);
           for (const p of full.photos) {
             const cell = el(`<div style="position:relative">
-              <img src="${fileURL(p.rendered_url || p.url)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">
+              <img src="${fileURL(p.thumb_url || p.rendered_url || p.url)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">
               <button style="position:absolute;top:4px;right:4px" class="btn">${t("remove")}</button></div>`);
             cell.querySelector("button").onclick = async () => {
               await api.assign(tr.id, [p.id], true); body.innerHTML = ""; tab.trips();

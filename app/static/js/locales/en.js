@@ -26,7 +26,7 @@ export default {
   noFilter: "No filter (original)", assignTrip: "Assign to trip…", remove: "Remove",
   newTrip: "New trip name", create: "Create", noPhotos: "No photos yet",
   deletePhoto: "Delete Photo", deleteConfirm: "This cannot be undone",
-  deleteAlsoSystem: "Also delete the photo from system Photos", delete: "Delete",
+  deleteAlsoSystem: "Also delete the photo from system Photos", delete: "Delete", iosPhase: "Effective in iOS phase",
   saveLocal: "Save to device", rollInfo: "Roll Info", shootInfo: "Shooting", devInfo: "Developing",
   rollName: "Roll name", filmStock: "Film stock", filmInfo: "Film info", format: "Format",
   camera: "Camera", shootStart: "Shooting started", devProcess: "Process",
