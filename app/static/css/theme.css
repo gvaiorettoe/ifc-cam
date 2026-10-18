@@ -52,6 +52,13 @@ button { font-family: inherit; cursor: pointer; }
 .filmstrip { background: #1d1915; }   /* 底片底色 */
 .viewfinder { position: relative; flex: 1; overflow: hidden; background: #000; }
 .viewfinder video { width: 100%; height: 100%; object-fit: cover; }
+/* 取景器内嵌标记（概念稿 01/02）：深色半透明胶囊，ISO 琥珀字、计数奶油字 */
+.chip { position: absolute; top: 10px; z-index: 3;
+  background: rgba(43,38,32,.75); font-size: 12px; padding: 4px 10px;
+  border-radius: 8px; letter-spacing: .1em; }
+.chip-iso { left: 12px; color: #e8b34b; }
+.chip-ctr { right: 12px; color: #f8f4e9; }
+.smode { padding: 7px 16px; font-size: 12.5px; }
 /* 拍摄页横屏：底栏转右侧竖排（§5.1） */
 @media (orientation: landscape) {
   .shoot-page { flex-direction: row; position: relative; }
@@ -73,6 +80,11 @@ button { font-family: inherit; cursor: pointer; }
     backdrop-filter: blur(12px) saturate(1.3);
     -webkit-backdrop-filter: blur(12px) saturate(1.3);
     border-radius: 999px; padding: 6px 14px !important;
+  }
+  /* 半格三模式：横屏浮在 EV 行上方 */
+  .shoot-page .shoot-modes {
+    position: absolute; z-index: 5; left: 10px; right: 110px; bottom: 54px;
+    padding: 0 !important;
   }
 }
 /* safe-area（灵动岛/刘海，iOS 阶段直接生效） */

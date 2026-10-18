@@ -19,25 +19,35 @@ export async function renderFilm(root, params) {
   const counterText = (r) => `${r.display} ｜ ${t("shotCount").replace("{n}", r.shot_count)}`;
 
   const page = el(`<div class="page shoot-page">
-    <div class="glass shoot-topbar" style="margin:10px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center">
+    <div class="shoot-topbar" style="display:flex;justify-content:center;padding:10px">
       <button class="btn" id="flash"></button>
-      <span class="tag">ISO ${roll.iso ?? "—"}</span>
-      <span id="counter" style="letter-spacing:.15em">${counterText(roll)}</span>
     </div>
-    <div class="viewfinder">
+    <div class="viewfinder" style="margin:2px 12px;border-radius:14px">
       <video autoplay playsinline muted></video>
+      <span class="chip chip-iso">ISO ${roll.iso ?? "—"}</span>
+      <span class="chip chip-ctr" id="counter">${counterText(roll)}</span>
       <div id="blackout" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none"></div>
       <div id="notefloat" style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none"
            class="glass"></div>
     </div>
     <div class="shoot-ev" style="display:flex;align-items:center;gap:10px;padding:0 18px">
-      <span class="tag">EV</span>
+      <span class="tag">−3</span>
       <input id="ev" type="range" min="-3" max="3" step="0.5" value="0" style="flex:1">
-      <span id="evv" class="tag">0</span>
+      <span class="tag">+3</span>
+      <span id="evv" class="tag" style="min-width:44px;text-align:right;opacity:1">EV 0</span>
+    </div>
+    <div class="shoot-modes" id="modes" style="display:flex;justify-content:center;gap:8px;padding:10px 0 2px">
+      <button class="btn smode" data-m="full" data-i18n="modeFull">整格</button>
+      <button class="btn smode" data-m="twin" data-i18n="modeTwin">双影</button>
+      <button class="btn smode" data-m="note" data-i18n="modeNote">随手记</button>
     </div>
     <div class="glass shoot-bar" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
       <button class="btn" id="develop" data-i18n="develop">冲洗</button>
-      <button id="shutter" style="width:70px;height:70px;border-radius:50%;border:5px solid var(--ink);background:transparent"></button>
+      <button id="shutter" style="width:70px;height:70px;border-radius:50%;border:3px solid var(--ink);
+        background:transparent;display:flex;align-items:center;justify-content:center;padding:0">
+        <i style="width:56px;height:56px;border-radius:50%;background:#fdfbf4;display:block;
+          box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></i>
+      </button>
       <div id="lever" role="button" aria-label="${t("lever")}" style="width:64px;height:64px;position:relative;
         touch-action:none;opacity:.45;cursor:pointer">
         <div class="arm" style="position:absolute;left:50%;top:50%;width:32px;height:10px;margin-top:-5px;
@@ -62,8 +72,27 @@ export async function renderFilm(root, params) {
   };
   page.querySelector("#ev").oninput = (e) => {
     ev = parseFloat(e.target.value);
-    page.querySelector("#evv").textContent = ev > 0 ? `+${ev}` : `${ev}`;
+    page.querySelector("#evv").textContent = `EV ${ev > 0 ? `+${ev}` : `${ev}`}`;
   };
+  // 半格三模式格间切换（§5.3，后端强制：待过片/双影 B 格不可切，409 兜底）
+  let halfMode = roll.half_mode || "full";
+  const smodes = [...page.querySelectorAll(".smode")];
+  const paintSmodes = () => smodes.forEach((b) => {
+    const on = b.dataset.m === halfMode;
+    b.style.background = on ? "var(--ink)" : "";
+    b.style.color = on ? "var(--bg)" : "";
+    b.style.borderColor = on ? "var(--ink)" : "";
+    b.disabled = needAdvance;
+  });
+  smodes.forEach((b) => (b.onclick = async () => {
+    if (b.dataset.m === halfMode) return;
+    try {
+      const r = await api.setMode(rollId, b.dataset.m);
+      halfMode = r.half_mode ?? b.dataset.m;
+      paintSmodes();
+    } catch (e) { alert(e.message); }
+  }));
+  paintSmodes();
   navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
     .then((s) => { video.srcObject = s; })
     .catch(() => page.querySelector(".viewfinder").prepend(
@@ -85,6 +114,7 @@ export async function renderFilm(root, params) {
       leverArm.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.45)" }], opt);
       leverHub.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.45)" }], opt);
     }
+    paintSmodes();   // 待过片期间模式不可切（§5.3）
   };
   const reject = () => {   // 未过片按快门：轻晃拒绝 + 双短震（§5.2-5）
     shutterBtn.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" },
