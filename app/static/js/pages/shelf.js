@@ -28,16 +28,23 @@ function canister(roll, withLeader) {
   const [a, b] = CAN[roll.film_id] || (roll.kind === "imported" ? ["#6b5f4c", "#3a332a"] : ["#8a7f6a", "#4a4238"]);
   const label = roll.kind === "imported" ? t("import") : (roll.film_name || t("filmFallback"));
   const box = el(`<div style="display:flex;flex-direction:column;align-items:center">
-    ${withLeader ? `<div class="leader" style="width:34px;height:52px;margin-bottom:-6px;z-index:1;position:relative;
-      background:#171310;border-radius:0 0 6px 6px;transform:rotate(4deg)">
-      <div style="position:absolute;top:6px;bottom:6px;left:4px;right:4px;
-        background:repeating-linear-gradient(0deg,transparent 0 5px,rgba(255,255,255,.16) 5px 8px,transparent 8px 13px)"></div>
-    </div>` : ""}
     <div class="can" style="width:72px;height:104px;border-radius:12px 12px 9px 9px;position:relative;
       background:linear-gradient(105deg,${a} 0%,${a} 52%,${b} 52%,${b} 70%,${a} 70%);
       box-shadow:3px 6px 14px rgba(0,0,0,.32), inset -10px 0 14px rgba(0,0,0,.28), inset 4px 0 8px rgba(255,255,255,.18)">
       <div style="position:absolute;top:-6px;left:10px;right:10px;height:12px;border-radius:6px;
         background:linear-gradient(#3a3a3a,#191919)"></div>
+      ${withLeader ? `
+      <div style="position:absolute;right:9px;top:12px;bottom:12px;width:5px;border-radius:2px;
+        background:linear-gradient(90deg,#0d0b09,#241f1a 55%,#0d0b09);box-shadow:inset 0 0 2px #000"></div>
+      <div class="leader" style="position:absolute;left:calc(100% - 16px);top:38%;width:38px;height:22px;
+        background:#171310;border-radius:2px 8px 8px 2px;transform:rotate(5deg);transform-origin:left center;
+        clip-path:polygon(0 0,82% 0,100% 28%,100% 72%,82% 100%,0 100%);
+        box-shadow:1px 2px 4px rgba(0,0,0,.35)">
+        <div style="position:absolute;top:2px;left:2px;right:2px;height:4px;
+          background:repeating-linear-gradient(90deg,transparent 0 4px,rgba(255,255,255,.2) 4px 7px,transparent 7px 11px)"></div>
+        <div style="position:absolute;bottom:2px;left:2px;right:2px;height:4px;
+          background:repeating-linear-gradient(90deg,transparent 0 4px,rgba(255,255,255,.2) 4px 7px,transparent 7px 11px)"></div>
+      </div>` : ""}
       <div style="position:absolute;bottom:12px;left:8px;right:8px;text-align:center;
         font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.92);text-shadow:0 1px 2px rgba(0,0,0,.5)">${label}</div>
     </div>
@@ -45,7 +52,7 @@ function canister(roll, withLeader) {
   swapIfAsset(box.querySelector(".can"), `/assets/cans/${assetFor(roll)}.webp`,
     "width:88px;height:128px;object-fit:contain;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.35))");
   if (withLeader) swapIfAsset(box.querySelector(".leader"), "/assets/cans/leader.webp",
-    "width:40px;height:64px;object-fit:contain;margin-bottom:-8px;z-index:1;position:relative");
+    "position:absolute;left:calc(100% - 14px);top:34%;width:44px;height:auto;object-fit:contain");
   return box;
 }
 
