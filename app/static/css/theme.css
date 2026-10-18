@@ -52,3 +52,27 @@ button { font-family: inherit; cursor: pointer; }
 .filmstrip { background: #1d1915; }   /* 底片底色 */
 .viewfinder { position: relative; flex: 1; overflow: hidden; background: #000; }
 .viewfinder video { width: 100%; height: 100%; object-fit: cover; }
+/* 拍摄页横屏：底栏转右侧竖排（§5.1） */
+@media (orientation: landscape) {
+  .shoot-page { flex-direction: row; position: relative; }
+  .shoot-page .viewfinder { order: 1; }
+  .shoot-page .shoot-bar {
+    order: 2; flex-direction: column !important; width: 96px;
+    margin: 0 10px 0 0 !important; justify-content: center !important; gap: 14px;
+  }
+  .shoot-page .shoot-topbar {
+    position: absolute; z-index: 5; top: 10px; left: 10px; right: 110px;
+    background: transparent; border: none; backdrop-filter: none;
+  }
+  /* film.js 的 EV 曝光行：横屏时浮在取景器底部，避免进入右侧竖排被挤压 */
+  .shoot-page .shoot-ev {
+    position: absolute; z-index: 5; left: 10px; right: 110px; bottom: 10px;
+    background: color-mix(in srgb, var(--card) 60%, transparent);
+    backdrop-filter: blur(12px) saturate(1.3);
+    -webkit-backdrop-filter: blur(12px) saturate(1.3);
+    border-radius: 999px; padding: 6px 14px !important;
+  }
+}
+/* safe-area（灵动岛/刘海，iOS 阶段直接生效） */
+.page { padding: env(safe-area-inset-top) env(safe-area-inset-right)
+                env(safe-area-inset-bottom) env(safe-area-inset-left); }

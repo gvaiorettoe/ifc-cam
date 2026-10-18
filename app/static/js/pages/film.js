@@ -21,8 +21,8 @@ export async function renderFilm(root, params) {
   // 计数拆分（技术修正 #8）：格位与已拍张数分开；display 为后端数据不翻译
   const counterText = (r) => `${r.display} ｜ ${t("shotCount").replace("{n}", r.shot_count)}`;
 
-  const page = el(`<div class="page">
-    <div class="glass" style="margin:10px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center">
+  const page = el(`<div class="page shoot-page">
+    <div class="glass shoot-topbar" style="margin:10px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center">
       <button class="btn" id="flash"></button>
       <span class="tag">ISO ${roll.iso ?? "—"}</span>
       <span id="counter" style="letter-spacing:.15em">${counterText(roll)}</span>
@@ -33,12 +33,12 @@ export async function renderFilm(root, params) {
       <div id="notefloat" style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none"
            class="glass"></div>
     </div>
-    <div style="display:flex;align-items:center;gap:10px;padding:0 18px">
+    <div class="shoot-ev" style="display:flex;align-items:center;gap:10px;padding:0 18px">
       <span class="tag">EV</span>
       <input id="ev" type="range" min="-3" max="3" step="0.5" value="0" style="flex:1">
       <span id="evv" class="tag">0</span>
     </div>
-    <div class="glass" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
+    <div class="glass shoot-bar" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
       <button class="btn" id="develop" data-i18n="develop">冲洗</button>
       <button id="shutter" style="width:70px;height:70px;border-radius:50%;border:5px solid var(--ink);background:transparent"></button>
       <button id="lever" class="btn" style="width:64px;height:64px;border-radius:50%;opacity:.45" data-i18n="lever">扳手</button>

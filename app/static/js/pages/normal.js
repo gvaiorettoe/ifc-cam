@@ -9,8 +9,8 @@ export async function renderNormal(root) {
   let halfMode = localStorage.getItem("normal.halfMode") || "full";
   let stream = null;
 
-  const page = el(`<div class="page">
-    <div class="glass" style="margin:10px;display:flex;justify-content:space-around;padding:10px">
+  const page = el(`<div class="page shoot-page">
+    <div class="glass shoot-topbar" style="margin:10px;display:flex;justify-content:space-around;padding:10px">
       <button class="btn" id="flash"></button>
       <button class="btn" id="live"></button>
       <button class="btn" id="half"></button>
@@ -18,7 +18,7 @@ export async function renderNormal(root) {
     <div class="viewfinder"><video autoplay playsinline muted></video>
       <div id="flashlayer" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div>
     </div>
-    <div class="glass" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
+    <div class="glass shoot-bar" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
       <img id="thumb" width="52" height="52" style="border-radius:10px;object-fit:cover;background:var(--hairline)" alt="">
       <button id="shutter" aria-label="快门" style="width:72px;height:72px;border-radius:50%;
         border:5px solid var(--ink);background:transparent"></button>
