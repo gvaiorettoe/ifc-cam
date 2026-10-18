@@ -11,8 +11,11 @@ const GROUPS = [
 export function renderImport(root) {
   let files = [];
   const page = el(`<div class="page">
-    <div class="glass" style="margin:12px;padding:12px"><strong style="letter-spacing:.08em" data-i18n="importTitle">导入真实胶卷</strong>
-      <p class="tag" style="margin-top:6px" data-i18n="allOptional">全部字段可留空 · 导入即封卷 · 不做调色</p></div>
+    <div class="glass" style="margin:12px;padding:8px 12px;display:flex;align-items:center;gap:8px">
+      <button class="bkbtn" id="backTop" aria-label="返回">‹</button>
+      <div><strong style="letter-spacing:.08em" data-i18n="importTitle">导入真实胶卷</strong>
+        <p class="tag" style="margin-top:4px" data-i18n="allOptional">全部字段可留空 · 导入即封卷 · 不做调色</p></div>
+    </div>
     <div style="flex:1;overflow-y:auto;padding:0 14px" id="form"></div>
     <div style="padding:14px;display:flex;gap:10px;justify-content:center">
       <button class="btn" id="back" data-i18n="cancel">取消</button>
@@ -69,6 +72,7 @@ export function renderImport(root) {
   form.querySelector("#files").onchange = (e) => { files = [...e.target.files]; renderList(); };
 
   page.querySelector("#back").onclick = () => go("/shelf");
+  page.querySelector("#backTop").onclick = () => go("/shelf");
   submitBtn.onclick = async () => {
     const fd = new FormData();
     for (const f of files) fd.append("files", f);

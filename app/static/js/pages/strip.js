@@ -74,9 +74,9 @@ export async function renderStrip(root, params) {
         modal.remove();
         const preview = await api.rollPreview(roll.id);   // 拍摄中唯一可见入口（仅呈现潜影）
         const page2 = el(`<div class="page">
-          <div class="glass" style="margin:12px;padding:12px;display:flex;justify-content:space-between">
-            <strong>${roll.name} · ${t("peekStamp")}</strong>
-            <button class="btn" id="back2">${t("back")}</button></div>
+          <div class="glass" style="margin:12px;padding:8px 12px;display:flex;align-items:center;gap:4px">
+            <button class="bkbtn" id="back2" aria-label="返回">‹</button>
+            <strong>${roll.name} · ${t("peekStamp")}</strong></div>
           <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
             <div class="filmstrip" style="margin:0 12px;border-radius:14px">
               <div class="sprocket-x"></div>
@@ -96,10 +96,10 @@ export async function renderStrip(root, params) {
   }
 
   const page = el(`<div class="page">
-    <div class="glass" style="margin:12px;padding:12px;display:flex;justify-content:space-between;align-items:center">
+    <div class="glass" style="margin:12px;padding:8px 12px;display:flex;align-items:center;gap:4px">
+      <button class="bkbtn" id="back" aria-label="胶卷册">‹</button>
       <div><strong>${roll.name}</strong>
         <span class="tag" style="margin-left:10px">${roll.film_name || t("importedRoll")} · ${t("photosCount").replace("{n}", roll.shot_count)}</span></div>
-      <button class="btn" id="back" data-i18n="shelf">胶卷册</button>
     </div>
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
       <div class="filmstrip" style="margin:0 12px;border-radius:14px">

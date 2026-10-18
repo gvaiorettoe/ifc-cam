@@ -10,7 +10,9 @@ export async function renderNormal(root) {
   let stream = null;
 
   const page = el(`<div class="page shoot-page">
-    <div class="shoot-topbar" style="display:flex;justify-content:center;gap:10px;padding:10px">
+    <div class="shoot-topbar" style="position:relative;display:flex;justify-content:center;gap:10px;padding:10px">
+      <button class="bkbtn" id="home" aria-label="返回"
+        style="position:absolute;left:8px;top:50%;transform:translateY(-50%)">‹</button>
       <button class="btn" id="flash"></button>
       <button class="btn" id="live"></button>
       <button class="btn" id="half"></button>
@@ -57,6 +59,11 @@ export async function renderNormal(root) {
     .then((s) => { stream = s; video.srcObject = s; })
     .catch(() => page.querySelector(".viewfinder").append(
       el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`)));
+  // 左上 ‹ 回主页：退出前停摄像头流
+  page.querySelector("#home").onclick = () => {
+    stream?.getTracks().forEach((tr) => tr.stop());
+    go("/");
+  };
 
   // 左下角缩略图 = 最近一张
   api.photos({}).then(({ photos }) => {

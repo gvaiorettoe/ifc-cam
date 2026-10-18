@@ -14,10 +14,10 @@ const header = (title) => el(`
   <div style="position:relative;display:flex;justify-content:center;align-items:center;
     padding:18px 18px 10px">
     <h1 style="font-size:20px;font-weight:600">${title}</h1>
-    <button aria-label="close" data-back style="position:absolute;right:16px;top:14px;
-      width:32px;height:32px;border-radius:50%;border:none;cursor:pointer;
+    <button aria-label="close" data-back style="position:absolute;right:16px;top:12px;
+      width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
       background:color-mix(in srgb, var(--ink) 9%, transparent);color:var(--ink);
-      font-size:15px;line-height:1">✕</button>
+      font-size:18px;line-height:1">✕</button>
   </div>`);
 
 const section = (label) => el(`

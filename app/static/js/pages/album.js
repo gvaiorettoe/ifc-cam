@@ -4,12 +4,11 @@ import { t, applyLanguage } from "../i18n.js";
 
 export async function renderAlbum(root) {
   const page = el(`<div class="page">
-    <div class="glass" style="margin:12px;padding:10px;display:flex;gap:8px;align-items:center">
+    <div class="glass" style="margin:12px;padding:8px 10px;display:flex;gap:8px;align-items:center">
+      <button class="bkbtn" id="back" aria-label="返回">‹</button>
       <button class="btn" data-tab="photos" data-i18n="photos" style="padding:6px 14px;font-size:13px">照片</button>
       <button class="btn" data-tab="trips" data-i18n="trips" style="padding:6px 14px;font-size:13px">旅行</button>
       <button class="btn" data-tab="map" data-i18n="map" style="padding:6px 14px;font-size:13px">地图</button>
-      <span style="flex:1"></span>
-      <button class="btn" id="back" data-i18n="back">返回</button>
     </div>
     <div id="body" style="flex:1;overflow-y:auto;padding:0 14px 14px"></div>
   </div>`);

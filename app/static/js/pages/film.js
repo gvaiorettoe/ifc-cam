@@ -19,7 +19,9 @@ export async function renderFilm(root, params) {
   const counterText = (r) => `${r.display} ｜ ${t("shotCount").replace("{n}", r.shot_count)}`;
 
   const page = el(`<div class="page shoot-page">
-    <div class="shoot-topbar" style="display:flex;justify-content:center;padding:10px">
+    <div class="shoot-topbar" style="position:relative;display:flex;justify-content:center;padding:10px">
+      <button class="bkbtn" id="home" aria-label="返回"
+        style="position:absolute;left:8px;top:50%;transform:translateY(-50%)">‹</button>
       <button class="btn" id="flash"></button>
     </div>
     <div class="viewfinder" style="margin:2px 12px;border-radius:14px">
@@ -102,6 +104,11 @@ export async function renderFilm(root, params) {
     .then((s) => { video.srcObject = s; })
     .catch(() => page.querySelector(".viewfinder").prepend(
       el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`)));
+  // 左上 ‹ 回主页：退出前停摄像头流
+  page.querySelector("#home").onclick = () => {
+    video.srcObject?.getTracks().forEach((tr) => tr.stop());
+    go("/");
+  };
 
   const lever = page.querySelector("#lever");
   const leverArm = lever.querySelector(".arm");

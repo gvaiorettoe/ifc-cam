@@ -44,6 +44,11 @@ button { font-family: inherit; cursor: pointer; }
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:disabled { opacity: .4; }
+/* 返回箭头：左上角 iOS 式 ‹（不写「返回」文字）；颜色继承父级，横屏取景器上自动变浅 */
+.bkbtn {
+  border: none; background: none; color: inherit; cursor: pointer;
+  font-family: inherit; font-size: 27px; line-height: 1; padding: 2px 12px 4px 4px;
+}
 /* iOS 式开关（设置页） */
 .switch {
   -webkit-appearance: none; appearance: none; width: 48px; height: 29px;
