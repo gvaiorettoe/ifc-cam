@@ -11,6 +11,9 @@
   --bg: #191714; --ink: #e8e2d4; --accent: #e8b34b;
   --card: #24211c; --hairline: #3a352c;
 }
+/* 强调色接线（决策 #9）：--user-accent 由设置页自定义色写入，缺省回落主题默认 */
+:root { --accent: var(--user-accent, #b3844a); }
+[data-theme="darkroom"] { --accent: var(--user-accent, #e8b34b); }
 * { box-sizing: border-box; margin: 0; }
 html, body, #app { height: 100%; }
 body {

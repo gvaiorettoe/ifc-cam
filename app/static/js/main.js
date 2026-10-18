@@ -1,3 +1,4 @@
+import "./theme.js";
 import { renderHome } from "./pages/home.js";
 import { renderNormal } from "./pages/normal.js";
 import { renderNote } from "./pages/note.js";
@@ -8,6 +9,7 @@ import { renderShelf } from "./pages/shelf.js";
 import { renderStrip } from "./pages/strip.js";
 import { renderAlbum } from "./pages/album.js";
 import { renderImport } from "./pages/import.js";
+import { renderSettings } from "./pages/settings.js";
 
 const routes = {
   "": renderHome,
@@ -20,6 +22,7 @@ const routes = {
   "strip": renderStrip,
   "album": renderAlbum,
   "import": renderImport,
+  "settings": renderSettings,
 };
 
 export function el(html) {

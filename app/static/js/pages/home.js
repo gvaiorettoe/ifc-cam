@@ -8,10 +8,12 @@ export function renderHome(root) {
     <button class="btn" id="film">胶片模式</button>
     <button class="btn" id="album">相册</button>
     <button class="btn" id="shelf">胶卷册</button>
+    <button class="btn" id="settings">设置</button>
   </div>`);
   page.querySelector("#normal").onclick = () => go("/shoot/normal");
   page.querySelector("#film").onclick = () => go("/films");
   page.querySelector("#album").onclick = () => go("/album");
   page.querySelector("#shelf").onclick = () => go("/shelf");
+  page.querySelector("#settings").onclick = () => go("/settings");
   root.append(page);
 }
