@@ -1,0 +1,59 @@
+<h2>胶片模式 v3 · 加闪光灯（仅此一项）</h2>
+<p class="subtitle">胶片模式的机内功能定为：闪光灯、EV 补偿、半格（整格/双影/随手记）、冲洗、过片扳手——没有实况、没有滤镜预览</p>
+
+<style>
+  .w3-wrap { display:flex; gap:22px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .w3-phone { width:212px; border-radius:30px; padding:8px; background:#efe9db; box-shadow:0 10px 30px rgba(0,0,0,.16); }
+  .w3-screen { border-radius:22px; overflow:hidden; height:400px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; position:relative; }
+  .w3-top { display:flex; justify-content:center; gap:10px; padding:10px 0 3px; }
+  .w3-top span { font-size:10px; color:#8a7d63; border:1px solid #d8cfb8; border-radius:999px; padding:4px 12px; letter-spacing:1px; }
+  .w3-top span.on { background:#3d372c; color:#f8f4e9; border-color:#3d372c; }
+  .w3-vf { flex:1; margin:4px 10px; border-radius:10px; position:relative; background:linear-gradient(180deg,#9db8cc,#c3cfc0 45%,#e2d2ac 78%,#bd9a70); }
+  .cnt3 { position:absolute; top:8px; right:9px; background:rgba(43,38,32,.75); color:#f8f4e9; font-size:10px; padding:3px 8px; border-radius:6px; }
+  .iso3 { position:absolute; top:8px; left:9px; background:rgba(43,38,32,.75); color:#e8b34b; font-size:9px; padding:3px 8px; border-radius:6px; }
+  .ev3 { display:flex; align-items:center; gap:6px; padding:6px 20px 0; font-size:9.5px; color:#8a7d63; }
+  .ev3 .track { flex:1; height:2px; background:#d8cfb8; position:relative; }
+  .ev3 .knob { position:absolute; left:55%; top:-4px; width:10px; height:10px; border-radius:50%; background:#3d372c; }
+  .hf3 { display:flex; justify-content:center; gap:6px; padding:7px 0 0; }
+  .hf3 span { font-size:9.5px; padding:4px 11px; border-radius:999px; border:1px solid #d8cfb8; color:#8a7d63; letter-spacing:1px; }
+  .hf3 span.on { background:#3d372c; color:#f8f4e9; border-color:#3d372c; }
+  .w3-bot { display:flex; align-items:center; justify-content:space-between; padding:8px 16px 12px; }
+  .dev3 { width:52px; text-align:center; font-size:10px; color:#8a7d63; border:1px solid #d8cfb8; border-radius:999px; padding:6px 0; }
+  .sh6 { width:46px; height:46px; border-radius:50%; border:2.5px solid #3d372c; display:flex; align-items:center; justify-content:center; }
+  .sh6 i { width:34px; height:34px; border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1px #ddd; }
+  .lever3 { width:52px; height:52px; position:relative; }
+  .lever3 .hub { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; background:#3d372c; }
+  .lever3 .arm { position:absolute; left:50%; top:50%; width:26px; height:8px; border-radius:4px; background:#3d372c; transform-origin:left center; transform:rotate(-35deg); }
+  .cap11 { text-align:center; font-size:11.5px; color:#8a7d63; margin-top:8px; font-family:'Songti SC',serif; max-width:230px; }
+  .fn-list { max-width:560px; margin:20px auto 0; background:#fdfbf4; border-radius:12px; padding:14px 20px; font-family:'Songti SC',serif; font-size:12.5px; line-height:2.1; color:#5c5340; }
+  .fn-list b { color:#3d372c; }
+</style>
+
+<div class="w3-wrap">
+  <div>
+    <div class="w3-phone"><div class="w3-screen">
+      <div class="w3-top"><span class="on">⚡ 闪光灯</span></div>
+      <div class="w3-vf"><div class="iso3">ISO 400</div><div class="cnt3">24 / 36</div></div>
+      <div class="ev3">−2 <div class="track"><div class="knob"></div></div> +2 <span style="color:#3d372c">EV +0.3</span></div>
+      <div class="hf3"><span>整格</span><span class="on">双影</span><span>随手记</span></div>
+      <div class="w3-bot"><div class="dev3">冲洗</div><div class="sh6"><i></i></div><div class="lever3"><div class="arm"></div><div class="hub"></div></div></div>
+    </div></div>
+    <div class="cap11">闪光灯在顶部，点开/关/自动；其余机内功能一律不做</div>
+  </div>
+</div>
+
+<div class="fn-list">
+  <b>胶片模式功能清单（最终）：</b>闪光灯（开/关/自动）· EV ±2 曝光补偿 · 半格三选一（整格/双影/随手记）· 张数计数 · ISO 标 · 冲洗（带封卷确认）· 过片扳手<br>
+  <b>明确不做：</b>实况照片、滤镜预览、对焦锁定外的其他专业控件、美颜/人像模式等
+</div>
+
+<div class="options" style="margin-top:18px">
+  <div class="option" data-choice="w3-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>定稿</h3><p>胶片模式功能清单就此锁定</p></div>
+  </div>
+  <div class="option" data-choice="w3-adjust" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>还要改</h3><p>在对话里说具体改哪里</p></div>
+  </div>
+</div>

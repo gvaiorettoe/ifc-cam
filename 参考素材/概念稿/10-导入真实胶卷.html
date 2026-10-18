@@ -1,0 +1,94 @@
+<h2>导入真实胶卷 · 界面 + 卷内浏览修正</h2>
+<p class="subtitle">左：导入界面（卷档案按「卷信息 → 拍摄 → 冲洗 → 选片」排序）；右：卷内浏览按照片原始比例显示画格</p>
+
+<style>
+  .im-wrap { display:flex; gap:40px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .im-phone { width:252px; border-radius:36px; padding:10px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.16); }
+  .im-screen { border-radius:28px; overflow:hidden; height:530px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .im-back { padding:13px 18px 2px; font-size:12px; color:#8a7d63; }
+  .im-title { padding:0 18px 6px; font-size:17px; font-weight:700; letter-spacing:2px; }
+  .im-scroll { flex:1; overflow:hidden; padding:0 14px; }
+  .grp { margin-top:10px; }
+  .grp-t { font-size:10px; letter-spacing:2px; color:#a89a7c; padding:0 4px 5px; }
+  .fld { display:flex; justify-content:space-between; align-items:center; background:#fdfbf4; padding:9px 12px; font-size:12px; border-bottom:1px solid #f0ead8; }
+  .fld:first-of-type { border-radius:10px 10px 0 0; }
+  .fld:last-of-type { border-bottom:none; border-radius:0 0 10px 10px; }
+  .fld:only-of-type { border-radius:10px; }
+  .fld .k { color:#8a7d63; }
+  .fld .v { color:#3d372c; }
+  .fld .v.dim { color:#c8bfa8; }
+  .pick { margin-top:10px; border:1.5px dashed #d8cfb8; border-radius:12px; padding:12px; text-align:center; font-size:12px; color:#8a7d63; }
+  .im-done { margin:8px 14px 14px; text-align:center; padding:12px 0; border-radius:14px; background:#3d372c; color:#f8f4e9; font-size:13px; letter-spacing:4px; }
+  /* 右侧：原始比例画格 */
+  .strip-page2 { flex:1; margin:2px 12px 12px; background:#2b2620; border-radius:14px; padding:10px 0; display:flex; gap:10px; overflow:hidden; }
+  .sp-col3 { display:flex; flex-direction:column; justify-content:space-between; padding:6px 0 6px 8px; }
+  .sp-col3.r { padding:6px 8px 6px 0; }
+  .sp-col3 i { width:7px; height:9px; background:#f8f4e9; border-radius:1.5px; opacity:.9; }
+  .frames-col2 { flex:1; display:flex; flex-direction:column; gap:14px; overflow:hidden; }
+  .frame-item2 .no { text-align:center; font-size:10px; color:#c8bfa8; margin-top:4px; font-family:Georgia,serif; letter-spacing:1px; }
+  .f-land { height:86px; border-radius:4px; }
+  .f-port { height:130px; width:92px; margin:0 auto; border-radius:4px; }
+  .f-sq { height:100px; width:100px; margin:0 auto; border-radius:4px; }
+  .cap6 { text-align:center; font-size:12.5px; color:#8a7d63; margin-top:10px; font-family:'Songti SC',serif; max-width:270px; }
+</style>
+
+<div class="im-wrap">
+  <!-- 导入界面 -->
+  <div>
+    <div class="im-phone"><div class="im-screen">
+      <div class="im-back">‹ 取消</div>
+      <div class="im-title">导入胶卷</div>
+      <div class="im-scroll">
+        <div class="grp"><div class="grp-t">卷 信 息</div>
+          <div class="fld"><span class="k">卷名称</span><span class="v">夏天的海</span></div>
+          <div class="fld"><span class="k">底片</span><span class="v">Kodak Portra 400</span></div>
+          <div class="fld"><span class="k">胶片信息</span><span class="v">彩色负片 · ISO 400</span></div>
+          <div class="fld"><span class="k">画幅</span><span class="v">135 全格</span></div>
+        </div>
+        <div class="grp"><div class="grp-t">拍 摄</div>
+          <div class="fld"><span class="k">拍摄相机</span><span class="v">Contax T2</span></div>
+          <div class="fld"><span class="k">开始拍摄时间</span><span class="v">2026.07.12</span></div>
+        </div>
+        <div class="grp"><div class="grp-t">冲 洗</div>
+          <div class="fld"><span class="k">冲洗工艺</span><span class="v">C-41</span></div>
+          <div class="fld"><span class="k">冲洗机器</span><span class="v">诺日士 HS-1800</span></div>
+          <div class="fld"><span class="k">冲洗店铺</span><span class="v">菲林公园</span></div>
+          <div class="fld"><span class="k">冲洗时间</span><span class="v">2026.09.28</span></div>
+        </div>
+        <div class="pick">＋ 选择扫描照片（≤ 36 张，可排序）</div>
+      </div>
+      <div class="im-done">装 入 胶 卷 册</div>
+    </div></div>
+    <div class="cap6">导入：按「卷信息 → 拍摄 → 冲洗 → 选片」分组排列，全部可留空</div>
+  </div>
+
+  <!-- 卷内浏览（原始比例） -->
+  <div>
+    <div class="im-phone"><div class="im-screen">
+      <div class="im-back">‹ 胶卷册</div>
+      <div class="im-title">夏天的海 <span style="font-size:10.5px;color:#8a7d63;font-weight:400">31 张 · 导入</span></div>
+      <div class="strip-page2">
+        <div class="sp-col3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="frames-col2">
+          <div class="frame-item2"><div class="f-land" style="background:linear-gradient(160deg,#a8c4d8,#c9a97e)"></div><div class="no">1</div></div>
+          <div class="frame-item2"><div class="f-port" style="background:linear-gradient(160deg,#c9a2a2,#8a9a7b)"></div><div class="no">2</div></div>
+          <div class="frame-item2"><div class="f-land" style="background:linear-gradient(160deg,#d8c39a,#9db8cc)"></div><div class="no">3</div></div>
+          <div class="frame-item2"><div class="f-sq" style="background:linear-gradient(160deg,#8fa8c0,#d8c09a)"></div><div class="no">4</div></div>
+        </div>
+        <div class="sp-col3 r"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div></div>
+    <div class="cap6">卷内浏览修正：画格跟随每张照片原始比例（横/竖/方自适应），不统一裁切</div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:24px">
+  <div class="option" data-choice="im-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>都 OK</h3><p>导入界面 + 原始比例浏览都定稿</p></div>
+  </div>
+  <div class="option" data-choice="im-adjust" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>还要改</h3><p>在对话里说具体改哪里</p></div>
+  </div>
+</div>

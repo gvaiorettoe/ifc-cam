@@ -1,0 +1,84 @@
+<h2>半格模式 · 「随拍随记」v2</h2>
+<p class="subtitle">屏幕始终竖直；底片条跟着照片方向转——横拍竖条（上图下文），竖拍横条（左图右文，齿孔在上下两边）</p>
+
+<style>
+  .hf2-wrap { display:flex; gap:40px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+  .hf2-phone { width:250px; border-radius:36px; padding:10px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.18); }
+  .hf2-screen { border-radius:28px; overflow:hidden; height:500px; background:#f8f4e9; display:flex; flex-direction:column; align-items:center; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .hf2-title { font-size:12px; letter-spacing:3px; padding:14px 0 8px; color:#8a7d63; }
+  /* 竖向底片条：横拍照片用 */
+  .strip-v { position:relative; width:200px; background:#2b2620; border-radius:8px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .sp-col { position:absolute; top:6px; bottom:6px; width:8px; display:flex; flex-direction:column; justify-content:space-between; }
+  .sp-col i { display:block; width:8px; height:10px; background:#f8f4e9; border-radius:2px; opacity:.9; }
+  .sp-l { left:4px; } .sp-r { right:4px; }
+  .ph-land { margin:0 8px; border-radius:4px; height:120px; background:linear-gradient(180deg,#a8c4d8 0%,#cdd9c9 45%,#e8d9b0 75%,#c9a97e 100%); }
+  .tx-v { margin:0 8px; border-radius:4px; height:190px; background:#fdfbf4; padding:10px 12px; font-size:12px; color:#5c5340; }
+  .ln { border-bottom:1px dashed #d8cfb8; height:22px; }
+  /* 横向底片条：竖拍照片用（整条旋转 90°） */
+  .strip-h { position:relative; width:216px; background:#2b2620; border-radius:8px; padding:16px 12px; margin-top:56px; }
+  .sp-row { position:absolute; left:8px; right:8px; height:8px; display:flex; justify-content:space-between; }
+  .sp-row i { display:block; width:10px; height:8px; background:#f8f4e9; border-radius:2px; opacity:.9; }
+  .sp-t { top:4px; } .sp-b { bottom:4px; }
+  .strip-h-inner { display:flex; gap:10px; margin:8px 0; }
+  .ph-port { width:96px; height:216px; border-radius:4px; background:linear-gradient(160deg,#8fa8c0 0%,#b8c4a8 50%,#d8c09a 100%); }
+  .tx-h { flex:1; height:216px; border-radius:4px; background:#fdfbf4; padding:10px; font-size:11px; color:#5c5340; }
+  .tx-h .ln { height:19px; }
+  .hf2-bottom { margin-top:auto; display:flex; align-items:center; gap:18px; padding:16px 0 20px; }
+  .mic-btn { width:60px; height:60px; border-radius:50%; border:3px solid #3d372c; background:#fff; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .cap2 { text-align:center; font-size:13px; color:#8a7d63; margin-top:10px; font-family:'Songti SC',serif; max-width:270px; }
+</style>
+
+<div class="hf2-wrap">
+  <div>
+    <div class="hf2-phone"><div class="hf2-screen">
+      <div class="hf2-title">横 拍 · 竖 底 片 条</div>
+      <div class="strip-v">
+        <div class="sp-col sp-l"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="sp-col sp-r"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="ph-land"></div>
+        <div class="tx-v">
+          <div class="ln"></div><div class="ln"></div><div class="ln"></div>
+          <div class="ln" style="width:55%"></div>
+          <div style="color:#b8ab8c;font-size:11px;margin-top:6px">说点什么，或写点什么…</div>
+        </div>
+      </div>
+      <div class="hf2-bottom"><span style="font-size:20px;color:#8a7d63">😊</span><div class="mic-btn">🎙</div><span style="font-size:20px;color:#8a7d63">⌨</span></div>
+    </div></div>
+    <div class="cap2">横着拍：底片条竖直，上照片下文字，齿孔在左右</div>
+  </div>
+
+  <div>
+    <div class="hf2-phone"><div class="hf2-screen">
+      <div class="hf2-title">竖 拍 · 底 片 条 转 90°</div>
+      <div class="strip-h">
+        <div class="sp-row sp-t"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="strip-h-inner">
+          <div class="ph-port"></div>
+          <div class="tx-h">
+            <div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div>
+            <div class="ln"></div><div class="ln" style="width:60%"></div>
+            <div style="color:#b8ab8c;font-size:10px;margin-top:5px">说点什么…</div>
+          </div>
+        </div>
+        <div class="sp-row sp-b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="hf2-bottom"><span style="font-size:20px;color:#8a7d63">😊</span><div class="mic-btn">🎙</div><span style="font-size:20px;color:#8a7d63">⌨</span></div>
+    </div></div>
+    <div class="cap2">竖着拍：底片条横过来，左照片右文字，齿孔转到上下两边，竖图完整显示</div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:30px">
+  <div class="option" data-choice="v2-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>这次对了</h3><p>横拍竖条上图下文，竖拍横条左图右文，齿孔跟着底片条转</p></div>
+  </div>
+  <div class="option" data-choice="v2-flip" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>竖拍时左右反过来</h3><p>竖拍改成「左文字右照片」</p></div>
+  </div>
+  <div class="option" data-choice="v2-adjust" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content"><h3>还要改</h3><p>在对话里说具体改哪里</p></div>
+  </div>
+</div>

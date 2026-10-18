@@ -1,0 +1,109 @@
+<h2>胶卷架 · 现代拟物 + 毛玻璃</h2>
+<p class="subtitle">立体胶卷盒站在架子上、片头拉出来垂着；UI 用毛玻璃圆角卡片——不是 iOS 6 那种老旧拟物</p>
+
+<style>
+  .sh-wrap { display:flex; justify-content:center; margin-top:6px; }
+  .sh-phone { width:280px; border-radius:38px; padding:10px; background:#e9e2d2; box-shadow:0 14px 44px rgba(0,0,0,.18); }
+  .sh-screen { border-radius:30px; overflow:hidden; height:540px; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; position:relative;
+    background:linear-gradient(170deg,#f6f1e4 0%,#efe7d3 55%,#e7dcc2 100%); }
+  /* 毛玻璃导航条 */
+  .glass-nav { margin:14px 16px 0; padding:12px 18px; border-radius:20px;
+    background:rgba(255,255,255,.45); backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.65); box-shadow:0 4px 16px rgba(90,78,55,.10);
+    display:flex; justify-content:space-between; align-items:center; }
+  .glass-nav b { font-size:17px; letter-spacing:2px; }
+  .glass-nav span { font-size:10.5px; color:#8a7d63; }
+  /* 架子 */
+  .shelf-zone { flex:1; display:flex; flex-direction:column; justify-content:flex-end; padding:0 18px; }
+  .shelf-row { display:flex; gap:14px; justify-content:center; align-items:flex-end; padding-bottom:6px; }
+  .plank { height:14px; margin:0 2px 22px; border-radius:4px;
+    background:linear-gradient(180deg,#c9b48c 0%,#a98f62 55%,#8a734c 100%);
+    box-shadow:0 6px 10px rgba(90,70,40,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+  /* 立体胶卷盒 */
+  .can3d { width:46px; height:96px; position:relative; transition:transform .2s; }
+  .can3d .cap3 { position:absolute; left:0; right:0; height:12px; z-index:2;
+    background:linear-gradient(90deg,#6e685c 0%,#cfc8b8 30%,#e8e2d2 42%,#b8b1a0 60%,#5f594e 100%); }
+  .can3d .cap3.t { top:0; border-radius:8px 8px 3px 3px; }
+  .can3d .cap3.b { bottom:0; border-radius:3px 3px 8px 8px; }
+  .can3d .spool3 { position:absolute; top:-7px; left:50%; transform:translateX(-50%); width:16px; height:9px; z-index:3;
+    background:linear-gradient(90deg,#6e685c,#ddd6c6 45%,#6e685c); border-radius:3px 3px 1px 1px; }
+  .can3d .body3 { position:absolute; top:10px; bottom:10px; left:1px; right:1px; border-radius:5px; overflow:hidden; }
+  .can3d .sh3d { position:absolute; inset:0;
+    background:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(255,255,255,.30) 24%,rgba(255,255,255,.36) 34%,rgba(255,255,255,.06) 55%,rgba(0,0,0,.14) 78%,rgba(0,0,0,.30) 100%); }
+  .can3d .nm3 { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .can3d .shadow3 { position:absolute; bottom:-7px; left:3px; right:3px; height:8px;
+    background:radial-gradient(ellipse at center,rgba(50,40,25,.4),transparent 70%); border-radius:50%; }
+  .gold3 .body3 { background:#f2c211; } .gold3 .nm3 { color:#c22126; font:900 9px 'Arial Black'; }
+  .portra3 .body3 { background:#f3ecdb; } .portra3 .nm3 { color:#26221b; font:700 8.5px Georgia; letter-spacing:1px; }
+  .fuji3 .body3 { background:#2e9e4f; } .fuji3 .nm3 { color:#fff; font:700 7px Verdana; }
+  .ektar3 .body3 { background:#191919; } .ektar3 .nm3 { color:#f0ede4; font:900 8px 'Arial Black'; }
+  .cine3 .body3 { background:#101418; } .cine3 .nm3 { color:#e8b34b; font:900 7.5px 'Arial Black'; }
+  /* 拉出的片头 */
+  .leader-wrap { position:relative; }
+  .leader { position:absolute; top:96px; left:50%; transform:translateX(-50%) rotate(2deg);
+    width:38px; height:88px; background:linear-gradient(180deg,#241f19,#3a332a 60%,#241f19);
+    border-radius:0 0 14px 6px; box-shadow:3px 6px 10px rgba(50,40,25,.35); z-index:1;
+    display:flex; justify-content:space-between; padding:6px 3px; }
+  .leader i { width:5px; height:7px; background:#f6f1e4; border-radius:1px; opacity:.85; margin-bottom:4px; }
+  .leader .col { display:flex; flex-direction:column; }
+  .leader::after { content:""; position:absolute; bottom:8px; left:6px; right:6px; height:26px;
+    background:linear-gradient(160deg,#8a97a5,#5d6a75); border-radius:2px; opacity:.9; }
+  /* 毛玻璃底部 */
+  .glass-foot { margin:0 16px 18px; padding:12px; border-radius:22px;
+    background:rgba(255,255,255,.45); backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.65); box-shadow:0 4px 16px rgba(90,78,55,.10);
+    display:flex; gap:10px; }
+  .glass-foot div { flex:1; text-align:center; font-size:11.5px; padding:10px 0; border-radius:16px; letter-spacing:1px; }
+  .glass-foot .imp { background:#3d372c; color:#f8f4e9; }
+  .glass-foot .cnt9 { color:#8a7d63; border:1px solid #d8cfb8; }
+  .cap12 { text-align:center; font-size:12.5px; color:#8a7d63; margin-top:10px; font-family:'Songti SC',serif; }
+</style>
+
+<div class="sh-wrap">
+  <div class="sh-phone"><div class="sh-screen">
+    <div class="glass-nav"><b>胶卷架</b><span>4 卷 · 112 张</span></div>
+    <div class="shelf-zone">
+      <div class="shelf-row">
+        <div class="leader-wrap">
+          <div class="can3d portra3"><div class="spool3"></div><div class="cap3 t"></div>
+            <div class="body3"><div class="nm3">PORTRA<br>400</div><div class="sh3d"></div></div>
+            <div class="cap3 b"></div><div class="shadow3"></div></div>
+          <div class="leader"><div class="col"><i></i><i></i><i></i><i></i></div><div class="col"><i></i><i></i><i></i><i></i></div></div>
+        </div>
+        <div class="can3d fuji3"><div class="spool3"></div><div class="cap3 t"></div>
+          <div class="body3"><div class="nm3">FUJI<br>C100</div><div class="sh3d"></div></div>
+          <div class="cap3 b"></div><div class="shadow3"></div></div>
+        <div class="can3d gold3"><div class="spool3"></div><div class="cap3 t"></div>
+          <div class="body3"><div class="nm3">GOLD<br>200</div><div class="sh3d"></div></div>
+          <div class="cap3 b"></div><div class="shadow3"></div></div>
+      </div>
+      <div class="plank"></div>
+      <div class="shelf-row">
+        <div class="can3d ektar3"><div class="spool3"></div><div class="cap3 t"></div>
+          <div class="body3"><div class="nm3">EKTAR<br>100</div><div class="sh3d"></div></div>
+          <div class="cap3 b"></div><div class="shadow3"></div></div>
+        <div class="can3d cine3"><div class="spool3"></div><div class="cap3 t"></div>
+          <div class="body3"><div class="nm3">CINE<br>800T</div><div class="sh3d"></div></div>
+          <div class="cap3 b"></div><div class="shadow3"></div></div>
+      </div>
+      <div class="plank"></div>
+    </div>
+    <div class="glass-foot"><div class="imp">＋ 导入真实胶卷</div><div class="cnt9">按时间 ↓</div></div>
+  </div></div>
+</div>
+<p class="cap12">立体胶卷盒 + 垂下来的片头 + 木质层板；导航和底部按钮是毛玻璃圆角卡片。点开一卷 → 横向拉卷浏览</p>
+
+<div class="options" style="margin-top:22px">
+  <div class="option" data-choice="sh-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>这个方向对</h3><p>现代拟物只用在胶卷架，其余界面保持清新扁平</p></div>
+  </div>
+  <div class="option" data-choice="sh-adjust" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>方向对，细节调</h3><p>在对话里说（比如片头形态、架子材质、毛玻璃程度）</p></div>
+  </div>
+  <div class="option" data-choice="sh-no" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content"><h3>还是不对味</h3><p>说说你想要的感觉，我换方案</p></div>
+  </div>
+</div>

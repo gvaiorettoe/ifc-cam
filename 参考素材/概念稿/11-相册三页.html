@@ -1,0 +1,111 @@
+<h2>相册部分 · 三个界面</h2>
+<p class="subtitle">左：时间流相册（按时间+地点分组，含旅拍入口）；中：胶卷册按卷查看（齿孔 + 序号、不可乱序）；右：地图足迹</p>
+
+<style>
+  .al-wrap { display:flex; gap:26px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .al-phone { width:238px; border-radius:36px; padding:10px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.16); }
+  .al-screen { border-radius:28px; overflow:hidden; height:500px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .al-head { padding:16px 18px 6px; font-size:19px; font-weight:700; letter-spacing:2px; }
+  .al-tabs { display:flex; gap:8px; padding:4px 16px 10px; }
+  .al-tabs span { font-size:10.5px; padding:4px 12px; border-radius:999px; border:1px solid #d8cfb8; color:#8a7d63; }
+  .al-tabs span.on { background:#3d372c; color:#f8f4e9; border-color:#3d372c; }
+  .trip-card { margin:2px 16px 10px; padding:10px 12px; border-radius:12px; background:linear-gradient(120deg,#e8ddc2,#dfd2b0); font-size:11px; color:#6a5f47; display:flex; justify-content:space-between; align-items:center; }
+  .date-lab { padding:4px 18px; font-size:11px; color:#8a7d63; letter-spacing:1px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; padding:2px 16px; }
+  .grid i { display:block; aspect-ratio:1; border-radius:6px; }
+  /* 胶卷册 */
+  .roll-row { display:flex; gap:10px; align-items:center; margin:6px 16px; padding:10px 12px; background:#fdfbf4; border-radius:12px; }
+  .mini-can { width:22px; height:38px; border-radius:4px; position:relative; flex:none; }
+  .mini-can::before { content:""; position:absolute; top:-3px; left:6px; right:6px; height:4px; background:#a29b8e; border-radius:2px 2px 0 0; }
+  .roll-row .nm { font-size:12.5px; font-weight:700; }
+  .roll-row .mt { font-size:10px; color:#8a7d63; margin-top:2px; }
+  .stripview { margin:8px 14px; background:#2b2620; border-radius:10px; padding:12px 10px; }
+  .sv-sp { display:flex; justify-content:space-between; padding:0 4px; }
+  .sv-sp i { width:9px; height:6px; background:#f8f4e9; border-radius:1.5px; opacity:.9; }
+  .sv-frames { display:flex; gap:6px; padding:6px 2px; overflow:hidden; }
+  .sv-frames .fr { flex:none; width:62px; }
+  .sv-frames .fr .img { height:56px; border-radius:3px; }
+  .sv-frames .fr .no { text-align:center; font-size:9px; color:#c8bfa8; margin-top:3px; font-family:Georgia,serif; }
+  /* 地图 */
+  .map { flex:1; margin:4px 12px 12px; border-radius:14px; position:relative; overflow:hidden;
+    background:linear-gradient(160deg,#dfe8dd 0%,#cfdccdaa 40%,#dbe4d2 60%,#c9d8c8 100%); }
+  .map .water { position:absolute; right:-30px; top:-20px; width:150px; height:220px; background:#bfd6e0; border-radius:46% 54% 60% 40%; opacity:.8; }
+  .map .road { position:absolute; background:#fff; opacity:.7; border-radius:2px; }
+  .pin { position:absolute; width:34px; height:34px; border-radius:50% 50% 50% 4px; transform:rotate(-45deg); border:2.5px solid #fff; box-shadow:0 3px 8px rgba(0,0,0,.25); overflow:hidden; }
+  .pin i { display:block; width:100%; height:100%; transform:rotate(45deg) scale(1.2); }
+  .map-foot { margin:0 16px 14px; font-size:10.5px; color:#8a7d63; text-align:center; }
+  .cap4 { text-align:center; font-size:12.5px; color:#8a7d63; margin-top:10px; font-family:'Songti SC',serif; max-width:250px; }
+</style>
+
+<div class="al-wrap">
+  <!-- 时间流相册 -->
+  <div>
+    <div class="al-phone"><div class="al-screen">
+      <div class="al-head">相册</div>
+      <div class="al-tabs"><span class="on">照片</span><span>旅行</span><span>胶卷</span></div>
+      <div class="trip-card"><span>🧳 京都 · 10.20–10.27</span><span>128 张 ›</span></div>
+      <div class="date-lab">10月24日 · 京都 清水寺</div>
+      <div class="grid">
+        <i style="background:linear-gradient(160deg,#a8c4d8,#c9a97e)"></i><i style="background:linear-gradient(160deg,#c9a2a2,#8a9a7b)"></i><i style="background:linear-gradient(160deg,#d8c39a,#9db8cc)"></i>
+        <i style="background:linear-gradient(160deg,#8fa8c0,#d8c09a)"></i><i style="background:linear-gradient(160deg,#cdd9c9,#c96f2f)"></i><i style="background:linear-gradient(160deg,#e8d9b0,#7a8a9a)"></i>
+      </div>
+      <div class="date-lab">10月23日 · 京都 鸭川</div>
+      <div class="grid">
+        <i style="background:linear-gradient(160deg,#b8c4a8,#5d6a7a)"></i><i style="background:linear-gradient(160deg,#e2d2ac,#a8c4d8)"></i><i style="background:linear-gradient(160deg,#9a8a68,#d9c4a5)"></i>
+      </div>
+    </div></div>
+    <div class="cap4">时间流：按天分组 + 地点小标；旅行中的照片自动归入旅拍卡片</div>
+  </div>
+
+  <!-- 胶卷册 -->
+  <div>
+    <div class="al-phone"><div class="al-screen">
+      <div class="al-head">胶卷册</div>
+      <div class="roll-row"><div class="mini-can" style="background:#f3ecdb"></div><div><div class="nm">Portra 400</div><div class="mt">10.20 冲洗 · 36 张</div></div></div>
+      <div class="roll-row"><div class="mini-can" style="background:#2e9e4f"></div><div><div class="nm">Fujicolor C100</div><div class="mt">10.12 冲洗 · 24 张</div></div></div>
+      <div class="roll-row"><div class="mini-can" style="background:linear-gradient(180deg,#d8d2c4,#b7b0a2)"></div><div><div class="nm">📥 导入 · 诺日士扫描</div><div class="mt">09.28 导入 · 31 张</div></div></div>
+      <div class="stripview">
+        <div class="sv-sp"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="sv-frames">
+          <div class="fr"><div class="img" style="background:linear-gradient(160deg,#a8c4d8,#c9a97e)"></div><div class="no">1</div></div>
+          <div class="fr"><div class="img" style="background:linear-gradient(160deg,#c9a2a2,#8a9a7b)"></div><div class="no">2</div></div>
+          <div class="fr"><div class="img" style="background:linear-gradient(160deg,#d8c39a,#9db8cc)"></div><div class="no">3</div></div>
+        </div>
+        <div class="sv-sp"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div style="text-align:center;font-size:10.5px;color:#8a7d63;padding:2px 0">Portra 400 · 齿孔连看 · 顺序固定</div>
+    </div></div>
+    <div class="cap4">胶卷册：一卷一行（含导入的真实扫描卷），点开后按齿孔长卷连看，序号固定</div>
+  </div>
+
+  <!-- 地图足迹 -->
+  <div>
+    <div class="al-phone"><div class="al-screen">
+      <div class="al-head">地图</div>
+      <div class="al-tabs"><span>全部</span><span class="on">京都之旅</span></div>
+      <div class="map">
+        <div class="water"></div>
+        <div class="road" style="left:0;top:90px;width:100%;height:5px;transform:rotate(-8deg)"></div>
+        <div class="road" style="left:70px;top:0;width:5px;height:100%;transform:rotate(12deg)"></div>
+        <div class="road" style="left:0;top:200px;width:100%;height:4px;transform:rotate(5deg)"></div>
+        <div class="pin" style="left:52px;top:70px"><i style="background:linear-gradient(160deg,#a8c4d8,#c9a97e)"></i></div>
+        <div class="pin" style="left:120px;top:150px"><i style="background:linear-gradient(160deg,#c9a2a2,#8a9a7b)"></i></div>
+        <div class="pin" style="left:70px;top:250px"><i style="background:linear-gradient(160deg,#d8c39a,#9db8cc)"></i></div>
+        <div class="pin" style="left:150px;top:290px"><i style="background:linear-gradient(160deg,#cdd9c9,#c96f2f)"></i></div>
+      </div>
+      <div class="map-foot">京都之旅 · 4 个拍摄点 · 128 张照片</div>
+    </div></div>
+    <div class="cap4">地图足迹：照片钉在拍摄位置上，可按某次旅行单独过滤</div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:28px">
+  <div class="option" data-choice="al-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>三个界面都 OK</h3><p>相册部分方向定稿，进入架构方案讨论</p></div>
+  </div>
+  <div class="option" data-choice="al-adjust" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>某个界面要改</h3><p>在对话里说改哪一个、怎么改</p></div>
+  </div>
+</div>

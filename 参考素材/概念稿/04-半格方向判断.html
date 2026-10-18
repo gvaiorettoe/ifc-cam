@@ -1,0 +1,77 @@
+<h2>半格·随拍随记：横握手机时怎么办？</h2>
+<p class="subtitle">前提已定：排版规则永远是「横拍照片→上图下文，竖拍照片→左图右文」。问题只剩：界面本身跟不跟手机转</p>
+
+<style>
+  .or-wrap { display:flex; gap:36px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .land-phone { width:480px; border-radius:30px; padding:9px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.16); }
+  .land-screen { border-radius:22px; overflow:hidden; height:250px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .l-title { text-align:center; font-size:10px; letter-spacing:3px; padding:8px 0 4px; color:#8a7d63; }
+  .l-body { flex:1; display:flex; align-items:center; justify-content:center; gap:14px; }
+  /* 横屏 + 横拍：竖条上图下文 */
+  .strip-vv { position:relative; width:150px; background:#2b2620; border-radius:7px; padding:10px 14px; display:flex; flex-direction:column; gap:7px; }
+  .spc { position:absolute; top:5px; bottom:5px; width:7px; display:flex; flex-direction:column; justify-content:space-between; }
+  .spc i { display:block; width:7px; height:8px; background:#f8f4e9; border-radius:1.5px; opacity:.9; }
+  .spc.l { left:3px; } .spc.r { right:3px; }
+  .ph-l2 { margin:0 6px; height:64px; border-radius:3px; background:linear-gradient(180deg,#a8c4d8,#c9a97e); }
+  .tx-l2 { margin:0 6px; height:64px; border-radius:3px; background:#fdfbf4; padding:6px 8px; }
+  .tx-l2 .ln2 { border-bottom:1px dashed #d8cfb8; height:12px; }
+  /* 横屏 + 竖拍：横条左图右文 */
+  .strip-hh { position:relative; width:320px; background:#2b2620; border-radius:7px; padding:13px 10px; }
+  .spr { position:absolute; left:6px; right:6px; height:6px; display:flex; justify-content:space-between; }
+  .spr i { display:block; width:8px; height:6px; background:#f8f4e9; border-radius:1.5px; opacity:.9; }
+  .spr.t { top:3px; } .spr.b { bottom:3px; }
+  .strip-hh-in { display:flex; gap:8px; margin:4px 0; }
+  .ph-p2 { width:82px; height:148px; border-radius:3px; background:linear-gradient(160deg,#8fa8c0,#d8c09a); }
+  .tx-h2 { flex:1; height:148px; border-radius:3px; background:#fdfbf4; padding:8px 10px; }
+  .tx-h2 .ln2 { border-bottom:1px dashed #d8cfb8; height:14px; }
+  .mic-row { display:flex; gap:14px; align-items:center; padding:6px 0 8px; justify-content:center; }
+  .mic2 { width:38px; height:38px; border-radius:50%; border:2.5px solid #3d372c; background:#fff; display:flex; align-items:center; justify-content:center; font-size:16px; }
+  .cap8 { text-align:center; font-size:12.5px; color:#8a7d63; margin-top:8px; font-family:'Songti SC',serif; }
+</style>
+
+<div class="or-wrap">
+  <div>
+    <div class="land-phone"><div class="land-screen">
+      <div class="l-title">横 握 · 拍 了 横 图 → 竖 条 上 图 下 文</div>
+      <div class="l-body">
+        <div class="strip-vv">
+          <div class="spc l"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="spc r"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="ph-l2"></div>
+          <div class="tx-l2"><div class="ln2"></div><div class="ln2"></div><div class="ln2" style="width:55%"></div></div>
+        </div>
+      </div>
+      <div class="mic-row"><span style="font-size:14px;color:#8a7d63">😊</span><div class="mic2">🎙</div><span style="font-size:14px;color:#8a7d63">⌨</span></div>
+    </div></div>
+    <div class="cap8">横握 + 横拍照片</div>
+  </div>
+
+  <div>
+    <div class="land-phone"><div class="land-screen">
+      <div class="l-title">横 握 · 拍 了 竖 图 → 横 条 左 图 右 文</div>
+      <div class="l-body">
+        <div class="strip-hh">
+          <div class="spr t"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="strip-hh-in">
+            <div class="ph-p2"></div>
+            <div class="tx-h2"><div class="ln2"></div><div class="ln2"></div><div class="ln2"></div><div class="ln2" style="width:60%"></div></div>
+          </div>
+          <div class="spr b"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="mic-row"><span style="font-size:14px;color:#8a7d63">😊</span><div class="mic2">🎙</div><span style="font-size:14px;color:#8a7d63">⌨</span></div>
+    </div></div>
+    <div class="cap8">横握 + 竖拍照片</div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:26px">
+  <div class="option" data-choice="or-lock" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>维持原方案：锁竖屏</h3><p>随拍随记永远竖屏显示，横握时提示用户转回来。最简单，但横拍完要翻转手机，打断节奏</p></div>
+  </div>
+  <div class="option" data-choice="or-follow" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>跟手机转，排版规则不变（上图两例）</h3><p>横拍永远上图下文、竖拍永远左图右文，整个界面随手机方向旋转适配。规则统一、不打断拍摄节奏</p></div>
+  </div>
+</div>

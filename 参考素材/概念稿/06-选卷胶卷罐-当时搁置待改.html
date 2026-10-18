@@ -1,0 +1,124 @@
+<h2>选卷界面 · 胶卷罐 v4（真实比例 + 自然光影）</h2>
+<p class="subtitle">修三处：光影改柔和多层过渡、轮廓圆角化、顶部卷轴头加大到真实比例；补 DX 码和金属拉丝细节</p>
+
+<style>
+  .r4-wrap { display:flex; justify-content:center; margin-top:6px; }
+  .r4-phone { width:280px; border-radius:36px; padding:10px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.16); }
+  .r4-screen { border-radius:28px; overflow:hidden; height:520px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .r4-title { text-align:center; font-size:12px; letter-spacing:3px; padding:14px 0 0; color:#8a7d63; }
+  .rolls4 { display:flex; gap:8px; padding:32px 4px 4px; align-items:flex-end; justify-content:center; }
+  .roll4 { display:flex; flex-direction:column; align-items:center; gap:9px; }
+  .roll4 small { font-size:9.5px; color:#8a7d63; }
+  .roll4.sel small { color:#3d372c; font-weight:700; }
+  .roll4.sel .cn4 { transform:scale(1.18); transform-origin:bottom; }
+  .cn4 { width:54px; height:104px; position:relative; transition:transform .25s; }
+  /* 地面软阴影 */
+  .cn4::after { content:""; position:absolute; bottom:-8px; left:6px; right:6px; height:8px;
+    background:radial-gradient(ellipse at center, rgba(61,55,44,.28), transparent 70%); border-radius:50%; }
+  /* 顶部卷轴头：真实比例约占直径 1/3 以上 */
+  .spool4 { position:absolute; top:-8px; left:50%; transform:translateX(-50%); width:19px; height:11px;
+    border-radius:3px 3px 1px 1px;
+    background:linear-gradient(90deg,#8b857a 0%,#ddd6c8 30%,#f2ede2 42%,#c9c2b2 62%,#7d776c 100%); }
+  /* 金属盖：拉丝 + 柔光 */
+  .metal4 { position:absolute; left:0; right:0; height:11px;
+    background:
+      linear-gradient(90deg, rgba(0,0,0,.16) 0%, rgba(255,255,255,.30) 26%, rgba(255,255,255,.42) 36%, rgba(255,255,255,.10) 52%, rgba(0,0,0,.22) 88%, rgba(0,0,0,.30) 100%),
+      repeating-linear-gradient(0deg, #b7b0a2 0px, #cdc7ba 1px, #b2ab9d 2px); }
+  .metal4.t { top:3px; border-radius:7px 7px 2px 2px; }
+  .metal4.b { bottom:0; border-radius:2px 2px 7px 7px;
+    background:
+      linear-gradient(90deg, rgba(0,0,0,.20) 0%, rgba(255,255,255,.26) 28%, rgba(255,255,255,.36) 38%, rgba(255,255,255,.06) 55%, rgba(0,0,0,.26) 90%),
+      repeating-linear-gradient(90deg, #a29b8e 0px, #c4bdae 2px, #a29b8e 4px); }
+  /* 标签纸体 */
+  .body4 { position:absolute; top:14px; bottom:11px; left:1px; right:1px; border-radius:3px; overflow:hidden; }
+  /* 自然光影：低对比多段过渡 + 底部环境反光 */
+  .shade4 { position:absolute; inset:0; pointer-events:none;
+    background:
+      linear-gradient(90deg,
+        rgba(0,0,0,.14) 0%, rgba(0,0,0,.05) 14%,
+        rgba(255,255,255,.16) 30%, rgba(255,255,255,.22) 38%,
+        rgba(255,255,255,.04) 55%, rgba(0,0,0,.06) 72%,
+        rgba(0,0,0,.20) 92%, rgba(0,0,0,.26) 100%),
+      linear-gradient(0deg, rgba(255,255,255,.10) 0%, transparent 22%); }
+  .lab4 { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:3px; }
+  .exp4 { position:absolute; bottom:2.5px; left:0; right:0; text-align:center; font-size:5.5px; letter-spacing:.5px; opacity:.8; }
+  /* DX 码（黑银棋盘格） */
+  .dx4 { position:absolute; bottom:8px; left:7px; width:16px; height:10px; opacity:.9;
+    background:
+      repeating-conic-gradient(#2b2620 0% 25%, #c9c2b2 0% 50%) 0 0/6px 6px;
+    border-radius:1px; }
+  /* 各胶卷配色（同 v3） */
+  .gold .body4 { background:#f2c211; }
+  .gold .lab4 { color:#c22126; font-family:'Arial Black',sans-serif; }
+  .gold .lab4 b { font-size:9px; letter-spacing:.5px; } .gold .lab4 i { font-style:normal; font-size:12px; font-weight:900; }
+  .gold .band { height:5px; background:#c22126; }
+  .portra .body4 { background:#f3ecdb; }
+  .portra .lab4 { color:#26221b; font-family:Georgia,serif; }
+  .portra .lab4 b { font-size:8.5px; letter-spacing:1.5px; } .portra .lab4 i { font-style:normal; font-size:13px; }
+  .portra .band { height:4px; background:linear-gradient(90deg,#c8a35f,#e0c088,#c8a35f); }
+  .fuji .body4 { background:#2e9e4f; }
+  .fuji .lab4 { color:#fff; font-family:Verdana,sans-serif; }
+  .fuji .lab4 b { font-size:7px; letter-spacing:.5px; } .fuji .lab4 i { font-style:normal; font-size:11px; font-weight:700; }
+  .fuji .band { height:4px; background:#d62632; }
+  .ektar .body4 { background:#191919; }
+  .ektar .lab4 { color:#f0ede4; font-family:'Arial Black',sans-serif; }
+  .ektar .lab4 b { font-size:8.5px; letter-spacing:1px; } .ektar .lab4 i { font-style:normal; font-size:11px; }
+  .ektar .band { height:6px; background:linear-gradient(90deg,#d6272e,#e87e22,#f2d11f,#3d9e4f,#2c6fc9,#7a3fa0); }
+  .velvia .body4 { background:#a1144e; }
+  .velvia .lab4 { color:#fff; font-family:Georgia,serif; }
+  .velvia .lab4 b { font-size:8px; letter-spacing:1px; font-style:italic; } .velvia .lab4 i { font-style:normal; font-size:11px; }
+  .velvia .band { height:4px; background:#e88bb0; }
+  .r4-info { margin:16px 20px 0; padding:12px 14px; background:#fdfbf4; border-radius:10px; font-size:11.5px; line-height:1.8; color:#5c5340; }
+  .r4-load { margin:auto 20px 22px; text-align:center; padding:13px 0; border-radius:14px; background:#3d372c; color:#f8f4e9; font-size:14px; letter-spacing:4px; }
+</style>
+
+<div class="r4-wrap">
+  <div class="r4-phone"><div class="r4-screen">
+    <div class="r4-title">选 择 胶 卷</div>
+    <div class="rolls4">
+      <div class="roll4">
+        <div class="cn4 gold"><div class="spool4"></div><div class="metal4 t"></div>
+          <div class="body4"><div class="band"></div><div class="lab4"><b>GOLD</b><i>200</i></div><div class="dx4"></div><div class="shade4"></div></div>
+          <div class="metal4 b"></div><div class="exp4" style="color:#8a6d00">36 EXP</div></div>
+        <small>Gold 200</small>
+      </div>
+      <div class="roll4 sel">
+        <div class="cn4 portra"><div class="spool4"></div><div class="metal4 t"></div>
+          <div class="body4"><div class="lab4"><b>PORTRA</b><i>400</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="dx4"></div><div class="shade4"></div></div>
+          <div class="metal4 b"></div><div class="exp4" style="color:#9a8a68">36 EXP</div></div>
+        <small>Portra 400</small>
+      </div>
+      <div class="roll4">
+        <div class="cn4 fuji"><div class="spool4"></div><div class="metal4 t"></div>
+          <div class="body4"><div class="lab4"><b>FUJICOLOR</b><i>C100</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="shade4"></div></div>
+          <div class="metal4 b"></div><div class="exp4" style="color:#d8ecd8">36 EXP</div></div>
+        <small>C100</small>
+      </div>
+      <div class="roll4">
+        <div class="cn4 ektar"><div class="spool4"></div><div class="metal4 t"></div>
+          <div class="body4"><div class="lab4"><b>EKTAR</b><i>100</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="dx4"></div><div class="shade4"></div></div>
+          <div class="metal4 b"></div><div class="exp4" style="color:#9a968c">36 EXP</div></div>
+        <small>Ektar 100</small>
+      </div>
+      <div class="roll4">
+        <div class="cn4 velvia"><div class="spool4"></div><div class="metal4 t"></div>
+          <div class="body4"><div class="lab4"><b>Velvia</b><i>100</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="shade4"></div></div>
+          <div class="metal4 b"></div><div class="exp4" style="color:#e8a8c2">36 EXP</div></div>
+        <small>Velvia 100</small>
+      </div>
+    </div>
+    <div class="r4-info"><b>Kodak Portra 400 · ISO 400</b><br>暖调柔和，人像肤色之王，高光宽容度大，适合过曝半档使用。</div>
+    <div class="r4-load">装 入 相 机</div>
+  </div></div>
+</div>
+
+<div class="options" style="margin-top:26px">
+  <div class="option" data-choice="r4-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>这版可以</h3><p>比例、光影、细节都到位，其余 7 款照此标准画</p></div>
+  </div>
+  <div class="option" data-choice="r4-adjust" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>还要调</h3><p>在对话里说具体哪里不对</p></div>
+  </div>
+</div>

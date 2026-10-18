@@ -1,0 +1,78 @@
+<h2>胶片模式 v2 · 加「冲洗」入口 + 封卷确认</h2>
+<p class="subtitle">左下角新增「冲洗」；点冲洗必弹确认：封卷后不能继续拍摄、不能修改。文字规则见底部加粗</p>
+
+<style>
+  .w2-wrap { display:flex; gap:22px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .w2-phone { width:212px; border-radius:30px; padding:8px; background:#efe9db; box-shadow:0 10px 30px rgba(0,0,0,.16); }
+  .w2-screen { border-radius:22px; overflow:hidden; height:400px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; position:relative; }
+  .w2-title { text-align:center; font-size:9px; letter-spacing:2px; padding:10px 0 3px; color:#8a7d63; }
+  .w2-vf { flex:1; margin:4px 10px; border-radius:10px; position:relative; background:linear-gradient(180deg,#9db8cc,#c3cfc0 45%,#e2d2ac 78%,#bd9a70); }
+  .cnt2 { position:absolute; top:8px; right:9px; background:rgba(43,38,32,.75); color:#f8f4e9; font-size:10px; padding:3px 8px; border-radius:6px; }
+  .w2-bot { display:flex; align-items:center; justify-content:space-between; padding:10px 16px 14px; }
+  .dev-btn { width:52px; text-align:center; font-size:10px; color:#8a7d63; border:1px solid #d8cfb8; border-radius:999px; padding:6px 0; letter-spacing:1px; }
+  .sh5 { width:46px; height:46px; border-radius:50%; border:2.5px solid #3d372c; display:flex; align-items:center; justify-content:center; }
+  .sh5 i { width:34px; height:34px; border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1px #ddd; }
+  .sh5.locked { opacity:.3; }
+  .lever2 { width:52px; height:52px; position:relative; }
+  .lever2 .hub { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; background:#3d372c; }
+  .lever2 .arm { position:absolute; left:50%; top:50%; width:26px; height:8px; border-radius:4px; background:#3d372c; transform-origin:left center; }
+  .lever2.rest .arm { transform:rotate(-35deg); }
+  .lever2.ready .arm { transform:rotate(-35deg); animation:bre2 1.2s ease-in-out infinite; }
+  .lever2.ready .hub { box-shadow:0 0 0 3px rgba(201,111,47,.5); animation:bre2 1.2s ease-in-out infinite; }
+  @keyframes bre2 { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.5)} }
+  /* 冲洗确认弹窗 */
+  .dim { position:absolute; inset:0; background:rgba(30,26,20,.45); display:flex; align-items:center; justify-content:center; }
+  .dlg { width:172px; background:#fdfbf4; border-radius:16px; padding:16px 14px 12px; text-align:center; }
+  .dlg .dt { font-size:13px; font-weight:700; letter-spacing:1px; }
+  .dlg .dd { font-size:10px; color:#8a7d63; line-height:1.9; padding:8px 0 10px; }
+  .dlg .dd b { color:#b05a28; }
+  .dlg .row { display:flex; gap:8px; }
+  .dlg .row span { flex:1; font-size:10.5px; padding:8px 0; border-radius:10px; }
+  .dlg .cancel { border:1px solid #d8cfb8; color:#8a7d63; }
+  .dlg .confirm { background:#3d372c; color:#f8f4e9; }
+  .cap10 { text-align:center; font-size:11.5px; color:#8a7d63; margin-top:8px; font-family:'Songti SC',serif; max-width:220px; }
+  .flowbox2 { max-width:900px; margin:22px auto 0; background:#fdfbf4; border-radius:12px; padding:16px 20px; font-family:'Songti SC',serif; font-size:13px; line-height:2.2; color:#5c5340; }
+  .flowbox2 b { color:#3d372c; }
+  .flowbox2 .hl { color:#b05a28; font-weight:700; }
+</style>
+
+<div class="w2-wrap">
+  <div>
+    <div class="w2-phone"><div class="w2-screen">
+      <div class="w2-title">① 待 拍 · 左 下 新 增「 冲 洗 」</div>
+      <div class="w2-vf"><div class="cnt2">24 / 36</div></div>
+      <div class="w2-bot"><div class="dev-btn">冲洗</div><div class="sh5"><i></i></div><div class="lever2 rest"><div class="arm"></div><div class="hub"></div></div></div>
+    </div></div>
+    <div class="cap10">「冲洗」常驻左下，随时可提前结束这卷</div>
+  </div>
+
+  <div>
+    <div class="w2-phone"><div class="w2-screen">
+      <div class="w2-title">② 冲 洗 确 认 · 不 可 逆 提 醒</div>
+      <div class="w2-vf"><div class="cnt2">24 / 36</div></div>
+      <div class="dim"><div class="dlg">
+        <div class="dt">冲洗这卷胶卷？</div>
+        <div class="dd">已拍 24 / 36 张<br><b>冲洗后这卷立即封卷<br>不能继续拍摄，也不能修改</b></div>
+        <div class="row"><span class="cancel">继续拍摄</span><span class="confirm">确认冲洗</span></div>
+      </div></div>
+      <div class="w2-bot"><div class="dev-btn">冲洗</div><div class="sh5 locked"><i></i></div><div class="lever2 rest"><div class="arm"></div><div class="hub"></div></div></div>
+    </div></div>
+    <div class="cap10">确认才封卷；取消返回继续拍；拍满 36 也会弹同样的确认</div>
+  </div>
+</div>
+
+<div class="flowbox2">
+  <b>封卷规则：</b>点「冲洗」→ 弹确认（已拍张数 + 不可逆提醒）→ 确认后播放冲扫动画 → 这卷进入胶卷册，<b>从此只读</b>；拍满 36 张自动进入同一确认流程。<br>
+  <b>半格文字规则（再次明确，后端强制）：</b>只有一张底片的<span class="hl">第一格</span>能记录文字；<span class="hl">第一格没写文字（跳过），第二格就只能是纯照片，永远不能再补字</span>。这条规则不受横竖屏、双影/随手记选择影响，由后端统一判定。
+</div>
+
+<div class="options" style="margin-top:20px">
+  <div class="option" data-choice="w2-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>现在齐了</h3><p>冲洗入口 + 封卷确认 + 文字规则，定稿</p></div>
+  </div>
+  <div class="option" data-choice="w2-adjust" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>还要改</h3><p>在对话里说具体改哪里</p></div>
+  </div>
+</div>

@@ -1,0 +1,82 @@
+<h2>普通模式 · 取景界面：三种风格走向</h2>
+<p class="subtitle">布局结构相同（顶部功能栏 / 取景器 / 底部三段栏），只看视觉气质。点击你最喜欢的一张</p>
+
+<style>
+  .phones { display:flex; gap:28px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .phone { width:250px; border-radius:36px; padding:10px; box-shadow:0 12px 40px rgba(0,0,0,.18); }
+  .screen { border-radius:28px; overflow:hidden; height:500px; display:flex; flex-direction:column; }
+  .topbar { display:flex; justify-content:center; gap:26px; padding:12px 0 10px; font-size:13px; }
+  .vf { flex:1; margin:4px 12px; border-radius:14px; position:relative; display:flex; align-items:center; justify-content:center; }
+  .focusbox { width:64px; height:64px; border:1.5px solid rgba(255,255,255,.9); border-radius:6px; }
+  .botbar { display:flex; align-items:center; justify-content:space-between; padding:14px 22px 18px; }
+  .thumb { width:42px; height:42px; border-radius:10px; }
+  .shutter { width:64px; height:64px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .film { width:42px; height:42px; display:flex; align-items:center; justify-content:center; font-size:22px; }
+  .vf-photo { position:absolute; inset:0; background:
+      linear-gradient(180deg,#a8c4d8 0%,#cdd9c9 45%,#e8d9b0 75%,#c9a97e 100%); border-radius:14px; }
+  .tag { text-align:center; margin-top:14px; }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="cream" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="phones"><div class="phone" style="background:#efe9db">
+        <div class="screen" style="background:#f8f4e9; color:#3d372c; font-family:'Songti SC','Noto Serif SC',serif">
+          <div class="topbar"><span>⚡ 闪光灯</span><span>◉ 实况</span><span>▚ 半格</span></div>
+          <div class="vf"><div class="vf-photo"></div><div class="focusbox"></div></div>
+          <div class="botbar">
+            <div class="thumb" style="background:linear-gradient(160deg,#d8c39a,#b09a72)"></div>
+            <div class="shutter" style="border:3px solid #3d372c"><div style="width:50px;height:50px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #ddd"></div></div>
+            <div class="film">🎞</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="card-body">
+      <h3>A · 奶油胶片</h3>
+      <p>米色暖调底 + 衬线字 + 圆角软控件。像一本旧相册，温柔、日常、最不"科技感"</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="magazine" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="phones"><div class="phone" style="background:#e6e6e6">
+        <div class="screen" style="background:#fdfdfc; color:#111; font-family:'Songti SC','Noto Serif SC',serif">
+          <div class="topbar" style="letter-spacing:2px; border-bottom:1px solid #e5e2d8"><span>闪光</span><span>实况</span><span>半格</span></div>
+          <div class="vf" style="border-radius:0; margin:0"><div class="vf-photo" style="border-radius:0"></div><div class="focusbox" style="border-color:rgba(255,255,255,.95)"></div></div>
+          <div class="botbar" style="border-top:1px solid #e5e2d8">
+            <div class="thumb" style="border-radius:2px; background:linear-gradient(160deg,#d8c39a,#b09a72)"></div>
+            <div class="shutter" style="border:1.5px solid #111"><div style="width:52px;height:52px;border-radius:50%;background:#c96f2f"></div></div>
+            <div class="film" style="font-size:15px; letter-spacing:1px">胶片 ▾</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="card-body">
+      <h3>B · 杂志排印</h3>
+      <p>白底 + 细分割线 + 衬线排印 + 一点胶片橙点缀。像 Kinfolk 杂志，克制、有编排感</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="darkroom" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="phones"><div class="phone" style="background:#111">
+        <div class="screen" style="background:#191714; color:#e8dcc4; font-family:'Songti SC','Noto Serif SC',serif">
+          <div class="topbar"><span>⚡</span><span>◉</span><span>▚</span></div>
+          <div class="vf" style="box-shadow:0 0 0 1px #3a352b"><div class="vf-photo" style="filter:brightness(.85)"></div><div class="focusbox" style="border-color:#e8b34b"></div></div>
+          <div class="botbar">
+            <div class="thumb" style="background:linear-gradient(160deg,#8a764f,#5d4f35); box-shadow:0 0 0 1px #3a352b"></div>
+            <div class="shutter" style="border:2.5px solid #e8b34b"><div style="width:50px;height:50px;border-radius:50%;background:#e8dcc4"></div></div>
+            <div class="film" style="color:#e8b34b">🎞</div>
+          </div>
+        </div>
+      </div></div>
+    </div>
+    <div class="card-body">
+      <h3>C · 暗房</h3>
+      <p>炭黑底 + 琥珀高光，像冲洗胶卷的暗房。最"专业胶片机"感，但偏小清醒冷</p>
+    </div>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top:26px">也可以组合，比如「A 的配色 + B 的排印」，在对话里直接说</p>
