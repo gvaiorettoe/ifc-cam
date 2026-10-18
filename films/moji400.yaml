@@ -1,0 +1,14 @@
+id: moji400
+name: 墨纪 400
+iso: 400
+kind: builtin
+lut_file: moji400.cube
+ev_bias: 0.0
+curve: [[0.0, 0.0], [0.5, 0.48], [1.0, 0.95]]
+grain_strength: 0.08
+grain_size: 4
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 高反差黑白，粗颗粒纪实取向

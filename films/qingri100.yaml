@@ -1,0 +1,14 @@
+id: qingri100
+name: 晴日 100
+iso: 100
+kind: builtin
+lut_file: qingri100.cube
+ev_bias: 0.0
+curve: [[0.0, 0.0], [0.5, 0.52], [1.0, 0.97]]
+grain_strength: 0.02
+grain_size: 2
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 清淡通透，低饱和日光取向，适合晴天户外

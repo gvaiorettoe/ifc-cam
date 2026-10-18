@@ -1,0 +1,14 @@
+id: nuanyang400
+name: 暖阳 400
+iso: 400
+kind: builtin
+lut_file: nuanyang400.cube
+ev_bias: 0.0
+curve: [[0.0, 0.0], [0.25, 0.23], [0.5, 0.5], [0.75, 0.78], [1.0, 0.96]]
+grain_strength: 0.04
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 暖调柔和，人像肤色取向，高光宽容度大，适合过曝半档使用
