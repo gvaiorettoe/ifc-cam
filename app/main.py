@@ -12,6 +12,16 @@ from app.store.files import Storage
 from app.store.seed import seed_builtin_films
 
 
+class NoCacheStaticFiles(StaticFiles):
+    """原型阶段静态站迭代频繁：禁启发式缓存，强制每次回源校验（ETag 仍保 304）。
+    否则浏览器按旧 Last-Modified 长期复用旧 JS/CSS，改动不可见。"""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 断点续冲（技术修正 #4）：重启后未完成的冲扫任务重新入队；
@@ -46,7 +56,7 @@ def create_app() -> FastAPI:
         (settings.data_dir / sub).mkdir(parents=True, exist_ok=True)
         app.mount(f"/media/{sub}", StaticFiles(directory=str(settings.data_dir / sub)), name=sub)
     # 前端静态站必须最后挂载：否则遮蔽所有 /api 与 /media 路由
-    app.mount("/", StaticFiles(directory=str(settings.static_dir), html=True), name="static")
+    app.mount("/", NoCacheStaticFiles(directory=str(settings.static_dir), html=True), name="static")
     return app
 
 
