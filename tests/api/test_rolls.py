@@ -21,3 +21,11 @@ def test_list_and_detail(client):
     detail = client.get(f"/api/rolls/{rid}").json()
     assert detail["frames"] == [] and detail["film_id"] == "testfilm"
     assert client.get("/api/rolls/999").status_code == 404
+
+
+def test_seeds_builtin_roll_on_startup(client):
+    """内置卷启动播种：空胶卷架首次启动预置一支内置拍摄卷。"""
+    rolls = client.get("/api/rolls").json()["rolls"]
+    assert len(rolls) == 1
+    assert rolls[0]["film_id"] == "testfilm"
+    assert rolls[0]["kind"] == "shooting" and rolls[0]["status"] == "shooting"

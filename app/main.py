@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager
+from datetime import datetime
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -7,8 +8,35 @@ from fastapi.staticfiles import StaticFiles
 from app.api import films, frames, photos, rolls, tasks, trips
 from app.config import get_settings
 from app.film_engine.profiles import load_profiles
-from app.store.db import init_db, insert_photo, unfinished_develop_tasks
+from app.store.db import (
+    init_db, insert_photo, insert_roll, list_rolls, unfinished_develop_tasks,
+)
 from app.store.files import Storage
+
+
+def _seed_builtin_roll(app: FastAPI) -> None:
+    """内置卷启动播种（授权小任务）：空胶卷架首次启动时，用第一支内置胶卷
+    预置一支可立即拍摄的空卷，保证样机开箱即有可演示内容。已有卷则不动。"""
+    if list_rolls(app.state.db):
+        return
+    builtin = sorted(
+        (p for p in app.state.profiles.values() if p.kind == "builtin"),
+        key=lambda p: p.id,
+    )
+    if not builtin:
+        return
+    profile = builtin[0]
+    now = datetime.now()
+    insert_roll(app.state.db, {
+        "name": f"{profile.name} · {now:%m月%d日}",
+        "kind": "shooting", "film_id": profile.id,
+        "capacity": 36, "shot_count": 0, "status": "shooting",
+        "started_at": now.isoformat(timespec="seconds"), "developed_at": None,
+        "film_stock": None, "film_info": None, "format": None, "camera": None,
+        "shoot_started_at": None, "dev_process": None, "dev_machine": None,
+        "dev_lab": None, "half_mode": "full", "pending_advance": 0,
+        "current_seq": 1, "current_slot": "A",
+    })
 
 
 @asynccontextmanager
@@ -31,6 +59,7 @@ def create_app() -> FastAPI:
     conn = init_db(settings.data_dir / "app.db")
     app.state.db = conn
     app.state.db_insert_photo = lambda record: insert_photo(conn, record)
+    _seed_builtin_roll(app)
 
     app.include_router(films.router)
     app.include_router(photos.router)
