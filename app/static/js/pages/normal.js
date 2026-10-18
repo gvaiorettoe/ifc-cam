@@ -10,19 +10,22 @@ export async function renderNormal(root) {
   let stream = null;
 
   const page = el(`<div class="page shoot-page">
-    <div class="glass shoot-topbar" style="margin:10px;display:flex;justify-content:space-around;padding:10px">
+    <div class="shoot-topbar" style="display:flex;justify-content:center;gap:10px;padding:10px">
       <button class="btn" id="flash"></button>
       <button class="btn" id="live"></button>
       <button class="btn" id="half"></button>
     </div>
-    <div class="viewfinder"><video autoplay playsinline muted></video>
+    <div class="viewfinder" style="margin:2px 12px;border-radius:14px"><video autoplay playsinline muted></video>
       <div id="flashlayer" style="position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s"></div>
     </div>
     <div class="glass shoot-bar" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
       <img id="thumb" width="52" height="52" style="border-radius:10px;object-fit:cover;background:var(--hairline)" alt="">
       <button id="shutter" aria-label="快门" style="width:72px;height:72px;border-radius:50%;
-        border:5px solid var(--ink);background:transparent"></button>
-      <button class="btn" id="filmbtn" data-i18n="filmSim">胶片模拟</button>
+        border:3px solid var(--ink);background:transparent;display:flex;align-items:center;justify-content:center;padding:0">
+        <i style="width:58px;height:58px;border-radius:50%;background:#fdfbf4;display:block;
+          box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></i>
+      </button>
+      <button class="btn" id="filmbtn" aria-label="${t("filmSim")}" style="font-size:22px;padding:8px 12px">🎞</button>
     </div>
   </div>`);
   root.append(page);
