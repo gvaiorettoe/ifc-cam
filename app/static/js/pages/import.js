@@ -11,13 +11,13 @@ const GROUPS = [
 export function renderImport(root) {
   let files = [];
   const page = el(`<div class="page">
-    <div class="glass" style="margin:12px;padding:12px"><strong style="letter-spacing:.3em" data-i18n="importTitle">导入真实胶卷</strong>
+    <div class="glass" style="margin:12px;padding:12px"><strong style="letter-spacing:.08em" data-i18n="importTitle">导入真实胶卷</strong>
       <p class="tag" style="margin-top:6px" data-i18n="allOptional">全部字段可留空 · 导入即封卷 · 不做调色</p></div>
     <div style="flex:1;overflow-y:auto;padding:0 14px" id="form"></div>
     <div style="padding:14px;display:flex;gap:10px;justify-content:center">
       <button class="btn" id="back" data-i18n="cancel">取消</button>
       <button class="btn" id="submit" disabled data-i18n="importSeal"
-        style="background:var(--ink);color:var(--bg);border-color:var(--ink);letter-spacing:.3em">导入封卷</button>
+        style="background:var(--ink);color:var(--bg);border-color:var(--ink);letter-spacing:.15em">导入封卷</button>
     </div>
   </div>`);
   root.append(page);

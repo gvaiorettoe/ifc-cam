@@ -54,7 +54,7 @@ export async function renderShelf(root) {
   // 参考UI定稿：顶栏只留标题与返回；统计与最新卷并入底部毛玻璃卡 + 深色导入按钮
   const page = el(`<div class="page shelf-wall">
     <div class="glass" style="margin:12px;padding:12px;display:flex;justify-content:space-between;align-items:center">
-      <strong style="letter-spacing:.3em" data-i18n="shelf">胶卷册</strong>
+      <strong style="letter-spacing:.08em" data-i18n="shelf">胶卷册</strong>
       <button class="btn" id="back" data-i18n="back">返回</button>
     </div>
     <div style="flex:1;overflow-y:auto;padding:0 18px 26px" id="shelf"></div>

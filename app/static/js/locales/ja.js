@@ -2,7 +2,7 @@ export default {
   appName: "フィルムカメラ", slogan: "毎ロールを最後の一本のように",
   normalMode: "ノーマル", filmMode: "フィルムモード", album: "アルバム", shelf: "フィルム棚",
   settings: "設定", back: "戻る", reset: "リセット",
-  appearance: "外観", followSystem: "システムに従う", themeCream: "クリームフィルム", themeDarkroom: "真夜中の暗房",
+  appearance: "外観", followSystem: "システムに従う", themeCream: "クリームフィルム", themeDarkroom: "真夜中の暗房", theme: "テーマ",
   accentColor: "アクセントカラー", language: "言語", storage: "ストレージ",
   saveToSystem: "撮影後にシステムのアルバムにも保存（iOS 版で有効）",
   cloudNote: "クラウド同期：ログイン後にセルフホストクラウドを選択可（iCloud は後日、計画 E）",

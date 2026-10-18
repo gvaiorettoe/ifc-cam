@@ -4,13 +4,21 @@
   --accent: #b3844a;
   --card: #fffdf6;
   --hairline: #e3dccb;
-  --serif: "Songti SC", "Noto Serif SC", "STSong", serif;
+  /* 胶卷架层板（浅色主题按参考 UI：浅色橡木） */
+  --wood: linear-gradient(#e9dcc1, #ddcda9 60%, #c9b183);
+  --wood-shadow: rgba(60,45,25,.28);
+  /* 字体统一为系统无衬线（参照 filmer/iOS 设置页的干净排印） */
+  --serif: -apple-system, BlinkMacSystemFont, "SF Pro SC", "PingFang SC",
+    "Helvetica Neue", "Segoe UI", "Noto Sans SC", sans-serif;
   --radius: 14px;
 }
 [data-theme="darkroom"] {
-  /* 午夜暗房：纯黑底 + 琥珀高光（奶油胶片 ↔ 午夜暗房 ↔ 跟随系统） */
-  --bg: #000000; --ink: #eae3d3; --accent: #e8b34b;
-  --card: #17140f; --hairline: #2c2721;
+  /* 午夜暗房：纯黑底（#000）+ 中性灰卡 + 琥珀点睛，参照 filmer 设置页的克制 */
+  --bg: #000000; --ink: #f2f0eb; --accent: #e8b34b;
+  --card: #1c1c1e; --hairline: #38383a;
+  /* 暗色主题胶卷架：黑胡桃深色层板，压入墙面；顶部暖光由 .shelf-wall 承担 */
+  --wood: linear-gradient(#4a3b29, #382d1f 60%, #2a2117);
+  --wood-shadow: rgba(0,0,0,.55);
 }
 /* 强调色接线（决策 #9）：--user-accent 由设置页自定义色写入，缺省回落主题默认 */
 :root { --accent: var(--user-accent, #b3844a); }
@@ -36,6 +44,19 @@ button { font-family: inherit; cursor: pointer; }
 }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:disabled { opacity: .4; }
+/* iOS 式开关（设置页） */
+.switch {
+  -webkit-appearance: none; appearance: none; width: 48px; height: 29px;
+  border-radius: 999px; background: var(--hairline); position: relative;
+  transition: background .2s; outline: none; cursor: pointer; flex: none;
+}
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 25px; height: 25px;
+  border-radius: 50%; background: #fff; transition: transform .2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3);
+}
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(19px); }
 .btn.mode { flex: 1; min-width: 0; padding: 10px 8px; }   /* 选卷页三模式按钮等分不溢出 */
 .tag { font-size: 12px; letter-spacing: .18em; opacity: .66; }
 /* 齿孔条：横向拉卷与底片边框共用（概念稿 05/07：米色孔 + 深色片基） */
@@ -66,12 +87,12 @@ button { font-family: inherit; cursor: pointer; }
 .cn { position: relative; }
 .cn .spool { position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
   width: 34%; height: 10px; border-radius: 3px 3px 1px 1px; z-index: 3;
-  background: linear-gradient(90deg, #8b857a 0%, #ddd6c8 30%, #f2ede2 42%, #c9c2b2 62%, #7d776c 100%); }
+  background: linear-gradient(90deg, #141416 0%, #3c3c40 30%, #4c4c52 42%, #2b2b2f 62%, #0f0f11 100%); }
 .cn .capm { position: absolute; left: 0; right: 0; height: 11px; z-index: 2;
   background:
-    linear-gradient(90deg, rgba(0,0,0,.16) 0%, rgba(255,255,255,.30) 26%, rgba(255,255,255,.42) 36%,
-      rgba(255,255,255,.10) 52%, rgba(0,0,0,.22) 88%, rgba(0,0,0,.30) 100%),
-    repeating-linear-gradient(0deg, #b7b0a2 0 1px, #cdc7ba 1px 2px); }
+    linear-gradient(90deg, rgba(0,0,0,.30) 0%, rgba(255,255,255,.14) 26%, rgba(255,255,255,.20) 36%,
+      rgba(255,255,255,.05) 52%, rgba(0,0,0,.30) 88%, rgba(0,0,0,.40) 100%),
+    #242427; }   /* 哑光塑料盖（现代暗盒），不再用拉丝金属 */
 .cn .capm.t { top: 3px; border-radius: 7px 7px 2px 2px; }
 .cn .capm.b { bottom: 0; border-radius: 2px 2px 7px 7px; }
 .cn .cbody { position: absolute; top: 14px; bottom: 11px; left: 1px; right: 1px;

@@ -6,7 +6,7 @@ import { success } from "../sound.js";
 export function renderProgress(root, params) {
   const rollId = params.get("roll"), taskId = params.get("task");
   const page = el(`<div class="page" style="align-items:center;justify-content:center;gap:18px;padding:32px">
-    <h2 style="font-weight:500;letter-spacing:.3em" data-i18n="developing">冲扫中</h2>
+    <h2 style="font-weight:500;letter-spacing:.08em" data-i18n="developing">冲扫中</h2>
     <p class="tag" id="pct">0 / 0</p>
     <div style="width:70%;height:6px;background:var(--hairline);border-radius:3px">
       <div id="bar" style="height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .3s"></div>

@@ -2,7 +2,7 @@ export default {
   appName: "Film Camera", slogan: "Shoot every roll like it's your last",
   normalMode: "Normal", filmMode: "Film Roll", album: "Album", shelf: "Rolls",
   settings: "Settings", back: "Back", reset: "Reset",
-  appearance: "Appearance", followSystem: "Follow System", themeCream: "Cream Film", themeDarkroom: "Midnight Darkroom",
+  appearance: "Appearance", followSystem: "Follow System", themeCream: "Cream Film", themeDarkroom: "Midnight Darkroom", theme: "Theme",
   accentColor: "Accent Color", language: "Language", storage: "Storage",
   saveToSystem: "Also save to system Photos after shooting (effective in iOS phase)",
   cloudNote: "Cloud sync: self-hosted cloud available after sign-in (iCloud later, Plan E)",

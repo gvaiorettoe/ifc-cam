@@ -48,7 +48,7 @@ export async function renderStrip(root, params) {
   // 决策 #30：拍摄中的卷不展示任何原片——只给「继续拍摄」与「提前看底片」（带确认）
   if (roll.status === "shooting") {
     const page = el(`<div class="page" style="align-items:center;justify-content:center;gap:16px;padding:32px">
-      <h2 style="font-weight:500;letter-spacing:.2em">${roll.name}</h2>
+      <h2 style="font-weight:500;letter-spacing:.06em">${roll.name}</h2>
       <p class="tag">${t("stillShooting")} · ${roll.display} · ${t("shotCount").replace("{n}", roll.shot_count)}</p>
       <p class="tag" style="text-align:center;line-height:1.9">${t("darkbagHint")}</p>
       <button class="btn primary" id="cont">${t("continueShooting")}</button>
@@ -108,7 +108,7 @@ export async function renderStrip(root, params) {
         <div class="sprocket-x"></div>
       </div>
     </div>
-    <p class="tag" style="text-align:center;padding:8px 0 10px;letter-spacing:.3em">${t("pullHint")}</p>
+    <p class="tag" style="text-align:center;padding:8px 0 10px;letter-spacing:.2em">${t("pullHint")}</p>
   </div>`);
   root.append(page);
   const strip = page.querySelector("#strip");

@@ -2,7 +2,7 @@ export default {
   appName: "膠片相機", slogan: "把每一卷，都當成最後一卷",
   normalMode: "普通模式", filmMode: "膠片模式", album: "相簿", shelf: "膠卷冊",
   settings: "設定", back: "返回", reset: "重置",
-  appearance: "外觀", followSystem: "跟隨系統", themeCream: "奶油膠片", themeDarkroom: "午夜暗房",
+  appearance: "外觀", followSystem: "跟隨系統", themeCream: "奶油膠片", themeDarkroom: "午夜暗房", theme: "主題",
   accentColor: "強調色", language: "語言", storage: "儲存",
   saveToSystem: "拍攝後同時寫入系統相簿（iOS 階段生效）", cloudNote: "雲同步：登入後可選自建雲（iCloud 後補，計劃 E）",
   flashAuto: "⚡ 自動", flashOn: "⚡ 開", flashOff: "⚡ 關",
