@@ -36,7 +36,7 @@ export default {
   noCamera: "无法访问摄像头（需 HTTPS 或 localhost 授权）",
   twinTitle: "再拍一张，凑成一格", shootAgain: "再拍一张", justThisOne: "就这一张",
   shoot: "拍", listening: "🔴 聆听中",
-  pickFilmHint: "点选一只胶卷",
+  pickFilmHint: "点选一只胶卷，看看它的性格",
   modeTwinDesc: "（一张底片两张照片）", modeNoteDesc: "（照片＋文字，可稍后再写）",
   importCustomTitle: "导入自定义胶卷", namePh: "名称",
   shotCount: "已拍 {n} 张", developStatCount: "已拍 {a}/{b} 张。",

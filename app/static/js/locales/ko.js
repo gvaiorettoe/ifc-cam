@@ -39,7 +39,7 @@ export default {
   twinTitle: "한 장 더 찍어 한 컷 완성", shootAgain: "한 장 더",
   justThisOne: "이 한 장만",
   shoot: "촬영", listening: "🔴 듣는 중",
-  pickFilmHint: "필름을 탭하세요",
+  pickFilmHint: "필름을 탭해 성격을 살펴보세요",
   modeTwinDesc: "(한 컷에 두 장)", modeNoteDesc: "(사진+메모, 나중에 작성 가능)",
   importCustomTitle: "사용자 필름 가져오기", namePh: "이름",
   shotCount: "{n}장 촬영됨", developStatCount: "{a}/{b}장 촬영됨.",

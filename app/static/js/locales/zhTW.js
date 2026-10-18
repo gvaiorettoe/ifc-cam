@@ -36,7 +36,7 @@ export default {
   noCamera: "無法訪問攝像頭（需 HTTPS 或 localhost 授權）",
   twinTitle: "再拍一張，湊成一格", shootAgain: "再拍一張", justThisOne: "就這一張",
   shoot: "拍", listening: "🔴 聆聽中",
-  pickFilmHint: "點選一隻膠卷",
+  pickFilmHint: "點選一隻膠卷，看看它的性格",
   modeTwinDesc: "（一張底片兩張照片）", modeNoteDesc: "（照片+文字，可稍後再寫）",
   importCustomTitle: "匯入自訂膠卷", namePh: "名稱",
   shotCount: "已拍 {n} 張", developStatCount: "已拍 {a}/{b} 張。",

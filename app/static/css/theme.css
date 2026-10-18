@@ -63,6 +63,8 @@ button { font-family: inherit; cursor: pointer; }
   .shoot-page .shoot-topbar {
     position: absolute; z-index: 5; top: 10px; left: 10px; right: 110px;
     background: transparent; border: none; backdrop-filter: none;
+    /* 横屏顶栏浮于黑色取景器上：强制浅色字，奶油主题下深墨字会不可见 */
+    color: rgba(240,236,226,.96); text-shadow: 0 1px 3px rgba(0,0,0,.65);
   }
   /* film.js 的 EV 曝光行：横屏时浮在取景器底部，避免进入右侧竖排被挤压 */
   .shoot-page .shoot-ev {
@@ -83,3 +85,28 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes stripTravel { from { background-position-x: 0; } to { background-position-x: 22px; } }
 .sprocket-x.moving { animation: stripTravel .18s linear 6; }
 @keyframes developFade { 0% { opacity: 1; } 100% { opacity: 0; filter: sepia(1); } }
+/* EV 滑杆主题化：去掉浏览器默认蓝，track 用 hairline、thumb 用 accent */
+.shoot-ev input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  height: 4px; border-radius: 2px; background: var(--hairline); outline: none;
+}
+.shoot-ev input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); border: none; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+}
+.shoot-ev input[type="range"]::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); border: none;
+}
+.shoot-ev input[type="range"]::-moz-range-track {
+  height: 4px; border-radius: 2px; background: var(--hairline);
+}
+/* 胶卷架 CSS 回退态（3D 素材缺失时的场景）：整页墙面渐变 + 顶部暗角，让留白读作「墙」 */
+.shelf-wall {
+  background:
+    radial-gradient(120% 60% at 50% 0%, transparent 60%, rgba(0,0,0,.08)),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--bg) 94%, #000) 0%, var(--bg) 20%,
+      var(--bg) 80%, color-mix(in srgb, var(--bg) 92%, #000) 100%);
+}

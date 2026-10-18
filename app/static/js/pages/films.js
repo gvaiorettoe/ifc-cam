@@ -27,9 +27,9 @@ export async function renderFilms(root) {
 
   const page = el(`<div class="page" style="padding:16px;gap:14px;overflow-y:auto">
     <h2 style="letter-spacing:.3em;font-weight:500" data-i18n="chooseFilm">选择胶卷</h2>
-    <div id="groups" style="flex:1"></div>
+    <div id="groups"></div>
     <div id="card" class="glass" style="padding:14px;min-height:86px">
-      <p class="tag" data-i18n="pickFilmHint">点选一只胶卷</p>
+      <p class="tag" style="text-align:center;padding:22px 0" data-i18n="pickFilmHint">点选一只胶卷</p>
     </div>
     <div style="display:flex;gap:8px" id="modes">
       <button class="btn mode" data-m="full" data-i18n="modeFull">整格</button>

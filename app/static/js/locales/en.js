@@ -39,7 +39,7 @@ export default {
   twinTitle: "Take one more to complete the frame", shootAgain: "Take another",
   justThisOne: "Just this one",
   shoot: "Shoot", listening: "🔴 Listening",
-  pickFilmHint: "Tap a film",
+  pickFilmHint: "Tap a film to see its character",
   modeTwinDesc: "(two photos on one frame)", modeNoteDesc: "(photo + note, can write later)",
   importCustomTitle: "Import custom film", namePh: "Name",
   shotCount: "{n} shot", developStatCount: "{a}/{b} shots taken.",
