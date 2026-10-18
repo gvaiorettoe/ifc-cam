@@ -36,14 +36,15 @@ function canister(roll, withLeader) {
       ${withLeader ? `
       <div style="position:absolute;right:9px;top:12px;bottom:12px;width:5px;border-radius:2px;
         background:linear-gradient(90deg,#0d0b09,#241f1a 55%,#0d0b09);box-shadow:inset 0 0 2px #000"></div>
-      <div class="leader" style="position:absolute;left:calc(100% - 16px);top:38%;width:38px;height:22px;
-        background:#171310;border-radius:2px 8px 8px 2px;transform:rotate(5deg);transform-origin:left center;
-        clip-path:polygon(0 0,82% 0,100% 28%,100% 72%,82% 100%,0 100%);
-        box-shadow:1px 2px 4px rgba(0,0,0,.35)">
-        <div style="position:absolute;top:2px;left:2px;right:2px;height:4px;
-          background:repeating-linear-gradient(90deg,transparent 0 4px,rgba(255,255,255,.2) 4px 7px,transparent 7px 11px)"></div>
-        <div style="position:absolute;bottom:2px;left:2px;right:2px;height:4px;
-          background:repeating-linear-gradient(90deg,transparent 0 4px,rgba(255,255,255,.2) 4px 7px,transparent 7px 11px)"></div>
+      <div class="leader" style="position:absolute;left:calc(100% - 12px);top:18px;width:66px;height:64px;z-index:2;
+        background:linear-gradient(180deg,#231e19,#171310 60%,#100d0a);border-radius:2px 3px 3px 2px;
+        transform:rotate(6deg);transform-origin:left center;
+        clip-path:polygon(0 0,78% 0,100% 26%,100% 74%,78% 100%,0 100%);
+        box-shadow:2px 3px 6px rgba(0,0,0,.4)">
+        <div style="position:absolute;top:6px;left:7px;right:16px;height:8px;
+          background:repeating-linear-gradient(90deg,rgba(232,226,214,.85) 0 7px,transparent 7px 13px)"></div>
+        <div style="position:absolute;bottom:6px;left:7px;right:16px;height:8px;
+          background:repeating-linear-gradient(90deg,rgba(232,226,214,.85) 0 7px,transparent 7px 13px)"></div>
       </div>` : ""}
       <div style="position:absolute;bottom:12px;left:8px;right:8px;text-align:center;
         font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.92);text-shadow:0 1px 2px rgba(0,0,0,.5)">${label}</div>
@@ -52,7 +53,7 @@ function canister(roll, withLeader) {
   swapIfAsset(box.querySelector(".can"), `/assets/cans/${assetFor(roll)}.webp`,
     "width:88px;height:128px;object-fit:contain;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.35))");
   if (withLeader) swapIfAsset(box.querySelector(".leader"), "/assets/cans/leader.webp",
-    "position:absolute;left:calc(100% - 14px);top:34%;width:44px;height:auto;object-fit:contain");
+    "position:absolute;left:calc(100% - 10px);top:14%;width:78px;height:auto;object-fit:contain;z-index:2");
   return box;
 }
 
