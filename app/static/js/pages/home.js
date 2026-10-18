@@ -1,3 +1,4 @@
+import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { applyLanguage } from "../i18n.js";
 
@@ -12,7 +13,11 @@ export function renderHome(root) {
     <button class="btn" id="settings" data-i18n="settings">设置</button>
   </div>`);
   page.querySelector("#normal").onclick = () => go("/shoot/normal");
-  page.querySelector("#film").onclick = () => go("/films");
+  page.querySelector("#film").onclick = async () => {
+    // 有在拍卷直接回拍摄页（技术修正 #9），没有才进选卷页
+    const shooting = (await api.rolls()).rolls.find((r) => r.status === "shooting");
+    go(shooting ? `/shoot/film?roll=${shooting.id}` : "/films");
+  };
   page.querySelector("#album").onclick = () => go("/album");
   page.querySelector("#shelf").onclick = () => go("/shelf");
   page.querySelector("#settings").onclick = () => go("/settings");

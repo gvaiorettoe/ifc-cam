@@ -5,7 +5,13 @@ import { shutter, ratchet } from "../sound.js";
 
 export async function renderFilm(root, params) {
   const rollId = params.get("roll");
-  let roll = await api.roll(rollId);
+  // 无 roll 参数或卷不存在：有在拍卷自动恢复该卷（技术修正 #9 状态恢复闭环），否则回选卷页
+  let roll = rollId ? await api.roll(rollId).catch(() => null) : null;
+  if (!roll) {
+    const shooting = (await api.rolls()).rolls.find((r) => r.status === "shooting");
+    go(shooting ? `/shoot/film?roll=${shooting.id}` : "/films");
+    return;
+  }
   let ev = 0, flash = "auto", locked = false;
   // 状态恢复（GPT 评审修正）：刷新/重进时从后端恢复过片状态，不丢进度
   let needAdvance = !!roll.pending_advance;
