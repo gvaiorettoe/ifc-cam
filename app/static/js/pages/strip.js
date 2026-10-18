@@ -5,12 +5,18 @@ import { t, applyLanguage } from "../i18n.js";
 function frameEl(f, editable = false) {
   const label = f.half_slot ? `${f.seq}${f.half_slot}` : `${f.seq}`;
   const src = fileURL(f.rendered_url || f.photo_url);
-  const box = el(`<div style="position:relative;height:100%;flex:0 0 auto;background:#000;
-    margin:0 5px;display:flex;align-items:stretch">`);
+  // 概念稿 07B：画格暗框（#141210 + 内描边）装照片，序号在格下衬线居中，固定不可乱序
+  const box = el(`<div style="height:100%;flex:0 0 auto;display:flex;flex-direction:column;margin:0 5px">
+    <div class="cell" style="flex:1;min-height:0;background:#141210;border-radius:3px;padding:3px;
+      box-shadow:inset 0 0 0 1px #000;display:flex;align-items:stretch"></div>
+    <div style="text-align:center;font-size:10px;color:#c8bfa8;margin-top:3px;
+      font-family:Georgia,serif;letter-spacing:1px">${label}</div>
+  </div>`);
+  const cell = box.querySelector(".cell");
   if (f.half_type === "note") {
     // 随手记帧：照片+文字 1:1，照片比例不可破坏（决策 #10）
     const noteBox = el(`<div style="width:150px;background:#f3ead6;color:#3a3126;padding:10px;font-size:13px;
-      line-height:1.8;overflow:auto">${f.note || (editable ? `<i style='opacity:.55'>${t("fillNoteHint")}</i>` : "")}</div>`);
+      line-height:1.8;overflow:auto;border-radius:2px">${f.note || (editable ? `<i style='opacity:.55'>${t("fillNoteHint")}</i>` : "")}</div>`);
     // 决策 #29：封卷前空白文字可随时补写（偷看版里 editable=true）
     if (editable) noteBox.onclick = async (e) => {
       e.stopPropagation();
@@ -20,12 +26,10 @@ function frameEl(f, editable = false) {
         noteBox.textContent = updated.note || "";
       }
     };
-    box.append(el(`<img src="${src}" alt="" style="height:100%;object-fit:contain;background:#000">`), noteBox);
+    cell.append(el(`<img src="${src}" alt="" style="height:100%;object-fit:contain">`), noteBox);
   } else {
-    box.append(el(`<img src="${src}" alt="" style="height:100%;object-fit:contain">`));
+    cell.append(el(`<img src="${src}" alt="" style="height:100%;object-fit:contain">`));
   }
-  box.append(el(`<span style="position:absolute;top:4px;left:6px;color:#e8b34b;font-size:12px;
-    letter-spacing:.1em;text-shadow:0 1px 2px #000">${label}</span>`));
   box.onclick = () => {
     const big = el(`<div style="position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:40;
       display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px">
@@ -73,10 +77,13 @@ export async function renderStrip(root, params) {
           <div class="glass" style="margin:12px;padding:12px;display:flex;justify-content:space-between">
             <strong>${roll.name} · ${t("peekStamp")}</strong>
             <button class="btn" id="back2">${t("back")}</button></div>
-          <div class="filmstrip" style="flex:1;display:flex;flex-direction:column;margin:0 0 14px">
-            <div class="sprocket-x"></div>
-            <div id="strip" style="flex:1;display:flex;align-items:stretch;overflow-x:auto;padding:6px 4px;min-height:0"></div>
-            <div class="sprocket-x"></div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
+            <div class="filmstrip" style="margin:0 12px;border-radius:14px">
+              <div class="sprocket-x"></div>
+              <div id="strip" style="display:flex;align-items:stretch;overflow-x:auto;
+                padding:8px 10px;height:220px"></div>
+              <div class="sprocket-x"></div>
+            </div>
           </div></div>`);
         root.innerHTML = "";
         root.append(page2);
@@ -94,11 +101,14 @@ export async function renderStrip(root, params) {
         <span class="tag" style="margin-left:10px">${roll.film_name || t("importedRoll")} · ${t("photosCount").replace("{n}", roll.shot_count)}</span></div>
       <button class="btn" id="back" data-i18n="shelf">胶卷册</button>
     </div>
-    <div class="filmstrip" style="flex:1;display:flex;flex-direction:column;margin:0 0 14px">
-      <div class="sprocket-x"></div>
-      <div id="strip" style="flex:1;display:flex;align-items:stretch;overflow-x:auto;padding:6px 4px;min-height:0"></div>
-      <div class="sprocket-x"></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
+      <div class="filmstrip" style="margin:0 12px;border-radius:14px">
+        <div class="sprocket-x"></div>
+        <div id="strip" style="display:flex;align-items:stretch;overflow-x:auto;padding:8px 10px;height:220px"></div>
+        <div class="sprocket-x"></div>
+      </div>
     </div>
+    <p class="tag" style="text-align:center;padding:8px 0 10px;letter-spacing:.3em">${t("pullHint")}</p>
   </div>`);
   root.append(page);
   const strip = page.querySelector("#strip");
