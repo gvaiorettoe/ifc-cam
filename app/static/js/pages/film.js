@@ -50,6 +50,9 @@ export async function renderFilm(root, params) {
       </button>
       <div id="lever" role="button" aria-label="${t("lever")}" style="width:64px;height:64px;position:relative;
         touch-action:none;opacity:.45;cursor:pointer">
+        <div class="arc" style="position:absolute;inset:-7px;border-radius:50%;border:1.5px dashed var(--accent);
+          border-bottom-color:transparent;border-left-color:transparent;transform:rotate(-10deg);
+          opacity:0;transition:opacity .15s"></div>
         <div class="arm" style="position:absolute;left:50%;top:50%;width:32px;height:10px;margin-top:-5px;
           border-radius:5px;transform-origin:left center;transform:rotate(-35deg);
           background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 82%,#fff),var(--ink))"></div>
@@ -129,7 +132,7 @@ export async function renderFilm(root, params) {
     box.style.display = "flex";
     box.innerHTML = "";
     box.append(el(`<div style="display:flex;gap:8px;align-items:center;padding:8px 12px">
-      <input id="nf" placeholder="${t("notePlaceholder")}" style="border:none;background:transparent;outline:none;font-family:inherit;width:150px">
+      <input id="nf" placeholder="${t("notePlaceholder")}" style="border:none;border-bottom:1px dashed var(--hairline);background:transparent;outline:none;font-family:inherit;width:150px">
       <button class="btn" id="nfmic" style="padding:6px 10px">🎙</button>
       <button class="btn primary" id="nfok" style="padding:6px 14px">${t("done")}</button>
       <button class="btn" id="nflater" style="padding:6px 10px">${t("later")}</button>
@@ -187,6 +190,7 @@ export async function renderFilm(root, params) {
     if (!needAdvance) return;
     dragging = true; acc = 0; lastX = e.clientX;
     armTo(0, false);
+    lever.querySelector(".arc").style.opacity = 1;   // 拖拽弧线引导（备选稿 v1 状态④）
     lever.setPointerCapture(e.pointerId);
   });
   lever.addEventListener("pointermove", (e) => {
@@ -204,6 +208,7 @@ export async function renderFilm(root, params) {
   lever.addEventListener("pointerup", async () => {
     if (!dragging) return;
     dragging = false;
+    lever.querySelector(".arc").style.opacity = 0;
     const deg = (acc / 240) * 120;
     if (deg < 120) { armTo(0, true); return; }   // 没拖到位，弹回
     navigator.vibrate?.(60);                     // 到位重震
