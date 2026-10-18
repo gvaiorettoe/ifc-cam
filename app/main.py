@@ -1,16 +1,28 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api import films, frames, photos, rolls
+from app.api import films, frames, photos, rolls, tasks
 from app.config import get_settings
 from app.film_engine.profiles import load_profiles
-from app.store.db import init_db, insert_photo
+from app.store.db import init_db, insert_photo, unfinished_develop_tasks
 from app.store.files import Storage
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 断点续冲（技术修正 #4）：重启后未完成的冲扫任务重新入队；
+    # running 视为中断，重试语义会跳过已渲染帧，不覆盖已验证成片
+    for task in unfinished_develop_tasks(app.state.db):
+        asyncio.create_task(rolls._run_develop(app, task["id"], task["roll_id"]))
+    yield
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="film-camera")
+    app = FastAPI(title="film-camera", lifespan=lifespan)
 
     app.state.settings = settings
     app.state.storage = Storage(settings.data_dir)
@@ -24,6 +36,7 @@ def create_app() -> FastAPI:
     app.include_router(photos.router)
     app.include_router(rolls.router)
     app.include_router(frames.router)
+    app.include_router(tasks.router)
     # 技术修正 #7：不整目录挂载 data（会暴露 app.db 数据库与 LUT 等全部文件）。
     # 只按媒体子目录受限开放；公网多用户阶段须再改为按用户鉴权的媒体接口（见计划 E）。
     for sub in ("originals", "rendered", "thumbs", "live", "rolls"):

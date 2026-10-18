@@ -13,10 +13,10 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _load_lut(request: Request, lut_file: str) -> np.ndarray | None:
-    cache = request.app.state.lut_cache
+def _load_lut(app, lut_file: str) -> np.ndarray | None:
+    cache = app.state.lut_cache
     if lut_file not in cache:
-        path = request.app.state.settings.luts_dir / lut_file
+        path = app.state.settings.luts_dir / lut_file
         if not path.exists():
             # 占位策略：缺 LUT 时按无 LUT 处理（恒等），真实 LUT 后续校色补齐
             cache[lut_file] = None
@@ -41,7 +41,7 @@ async def create_photo(request: Request, file: UploadFile, film_id: str | None =
             raise HTTPException(status_code=400, detail=f"unknown film_id: {film_id}")
 
     if profile is not None:
-        lut = _load_lut(request, profile.lut_file) if profile.lut_file else None
+        lut = _load_lut(request.app, profile.lut_file) if profile.lut_file else None
         result = process(img, profile, lut=lut)
         out, render_status = result.image, result.status
         if render_status != "full":

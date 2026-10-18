@@ -229,3 +229,97 @@ def switch_mode(request: Request, roll_id: int, body: ModeBody):
         raise HTTPException(status_code=409, detail=str(e)) from e
     _persist_state(request, roll_id, state)
     return _roll_summary(request, get_roll(request.app.state.db, roll_id))
+
+
+# ---- 冲洗封卷（任务入库 + 逐张提交 + 断点续冲，技术修正 #4） ----
+
+import asyncio
+
+from app.api.photos import _load_lut
+from app.film_engine.pipeline import process
+from app.store.db import (
+    create_develop_task, latest_develop_task, update_develop_task,
+    update_photo_render_status, update_photo_rendered,
+)
+
+
+def _develop_one(app, src_path, profile, lut, ev: float):
+    """在线程里跑：读原图 → 调色（ProcessResult 含分级回退）→ 返回结果。"""
+    settings = app.state.settings
+    img = np.asarray(
+        Image.open(settings.data_dir / src_path).convert("RGB"), dtype=np.float32
+    ) / 255.0
+    if profile is None:
+        return img, "full", []  # 无 profile（理论上不发生）：原样成片
+    result = process(img, profile, lut=lut, ev=ev)
+    if result.status == "unprocessed":
+        # 全部回退失败：保留原图、明确标记「处理未完成」，不产出成片
+        return None, "unprocessed", result.qc_reasons
+    return result.image, result.status, result.qc_reasons
+
+
+async def _run_develop(app, task_id: int, roll_id: int) -> None:
+    conn = app.state.db
+    try:
+        roll = get_roll(conn, roll_id)
+        profile = app.state.profiles.get(roll["film_id"] or "")
+        lut = _load_lut(app, profile.lut_file) if profile and profile.lut_file else None
+        frames = list_frames(conn, roll_id)
+        # 重试语义：跳过已有成片的帧（不覆盖已验证成片），只处理未渲染帧
+        todo = []
+        for fr in frames:
+            if fr["photo_id"] is None:
+                continue
+            photo = get_photo(conn, fr["photo_id"])
+            if photo["rendered_path"]:
+                continue
+            todo.append((fr, photo))
+        update_develop_task(conn, task_id, status="running",
+                            total=len(todo), done_count=0, failed_count=0,
+                            updated_at=_now())
+        done = failed = 0
+        for fr, photo in todo:
+            image, status, reasons = await asyncio.to_thread(
+                _develop_one, app, photo["file_path"], profile, lut, fr["ev"]
+            )
+            if image is None:
+                update_photo_render_status(conn, fr["photo_id"], "unprocessed")
+                failed += 1
+            else:
+                rendered_rel = app.state.storage.save_image(image, "rendered")
+                update_photo_rendered(conn, fr["photo_id"], rendered_rel)
+                update_photo_render_status(conn, fr["photo_id"], status)
+                done += 1
+            # 逐张提交进度：中断时已冲洗的不丢
+            update_develop_task(conn, task_id, done_count=done,
+                                failed_count=failed, updated_at=_now())
+        update_roll(conn, roll_id, status="developed", developed_at=_now(),
+                    pending_advance=0)
+        update_develop_task(conn, task_id, status="done", updated_at=_now())
+    except Exception as e:  # 不丢片：原图都在，可重试
+        update_develop_task(conn, task_id, status="failed", error=str(e),
+                            updated_at=_now())
+
+
+@router.post("/api/rolls/{roll_id}/develop")
+async def develop_roll(request: Request, roll_id: int):
+    conn = request.app.state.db
+    roll = _get_shooting_roll(request, roll_id)
+    if roll["status"] == "developed":
+        return {"task_id": None, "status": "developed"}  # 幂等
+    existing = latest_develop_task(conn, roll_id)
+    if roll["status"] == "developing" and existing and existing["status"] in (
+        "queued", "running",
+    ):
+        return {"task_id": existing["id"], "status": "developing"}  # 幂等
+    if roll["shot_count"] == 0:
+        raise HTTPException(status_code=409, detail="空卷不能冲洗")
+    # 决策 #29：随手记空白 / 孤 A 格都不阻塞冲洗
+    task_id = create_develop_task(conn, {
+        "roll_id": roll_id, "status": "queued", "total": 0,
+        "done_count": 0, "failed_count": 0, "error": None,
+        "created_at": _now(), "updated_at": _now(),
+    })
+    update_roll(conn, roll_id, status="developing")
+    asyncio.create_task(_run_develop(request.app, task_id, roll_id))
+    return {"task_id": task_id, "status": "developing"}

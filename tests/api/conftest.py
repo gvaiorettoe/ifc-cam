@@ -28,7 +28,9 @@ def client(tmp_path, monkeypatch):
     settings = get_settings()
     (settings.films_dir / "testfilm.yaml").write_text(TESTFILM_YAML, encoding="utf-8")
     app = create_app()
-    return TestClient(app)
+    # with 形式：portal 常驻驱动事件循环，冲扫后台协程（asyncio.create_task）才能推进
+    with TestClient(app) as c:
+        yield c
 
 
 def make_png(color=(200, 120, 80), size=(32, 24)) -> bytes:
