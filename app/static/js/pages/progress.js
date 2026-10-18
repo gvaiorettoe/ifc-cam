@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
+import { success } from "../sound.js";
 
 export function renderProgress(root, params) {
   const rollId = params.get("roll"), taskId = params.get("task");
@@ -21,6 +22,7 @@ export function renderProgress(root, params) {
       if (t2.status === "done") {
         clearInterval(timer);
         navigator.vibrate?.([50, 60, 90]);       // 成功震动（§5.4）
+        success();                               // 双音上扬
         go(`/strip?roll=${rollId}`);
       } else if (t2.status === "failed") {
         clearInterval(timer);

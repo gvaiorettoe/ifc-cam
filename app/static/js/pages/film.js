@@ -1,16 +1,7 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
-
-function shutterSound() {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = "square"; o.frequency.value = 2400;
-  g.gain.setValueAtTime(0.18, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
-  o.connect(g).connect(ctx.destination);
-  o.start(); o.stop(ctx.currentTime + 0.08);
-}
+import { shutter, ratchet } from "../sound.js";
 
 export async function renderFilm(root, params) {
   const rollId = params.get("roll");
@@ -113,7 +104,7 @@ export async function renderFilm(root, params) {
     locked = true;
     const bo = page.querySelector("#blackout");
     bo.style.opacity = 1;                        // 黑屏 ~0.2s 模拟反光板（§5.2-1）
-    shutterSound();
+    shutter();
     const c = document.createElement("canvas");
     c.width = video.videoWidth; c.height = video.videoHeight;
     c.getContext("2d").drawImage(video, 0, 0);
@@ -148,8 +139,9 @@ export async function renderFilm(root, params) {
     lastX = e.clientX;
     const deg = (acc / 240) * 120;
     lever.style.transform = `rotate(${Math.min(deg, 120)}deg)`;
-    if (deg - lastRatchet >= 15) {               // 每齿一次轻震
+    if (deg - lastRatchet >= 15) {               // 每齿一次轻震 + 短促噪声
       navigator.vibrate?.(12);
+      ratchet();
       lastRatchet = deg;
     }
   });
@@ -165,6 +157,12 @@ export async function renderFilm(root, params) {
       setLever(false);
       lever.style.transform = "";
       page.querySelector("#counter").textContent = counterText(r);
+      // 齿孔带走格动画（§5.4）：整格长、半格短
+      const track = el(`<div class="sprocket-x moving"
+        style="position:absolute;left:0;right:0;bottom:0"></div>`);
+      page.querySelector(".viewfinder").append(track);
+      if (r.travel === "half") track.style.animationIterationCount = 3;
+      track.addEventListener("animationend", () => track.remove());
       if (r.roll_full) confirmDevelop(true);     // 拍满自动弹冲洗确认（§3.2-5）
     } catch (e) { alert(e.message); }
   });
