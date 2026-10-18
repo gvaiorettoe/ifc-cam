@@ -43,13 +43,8 @@ export async function renderFilm(root, params) {
   </div>`);
   root.append(page);
 
+  // 文案同步就绪，摄像头并行初始化（权限未决期间顶栏不留空）
   const video = page.querySelector("video");
-  try {
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-  } catch {
-    page.querySelector(".viewfinder").prepend(el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`));
-  }
-
   const flashBtn = page.querySelector("#flash");
   const flashLabel = () => ({ off: t("flashOff"), on: t("flashOn"), auto: t("flashAuto") })[flash];
   flashBtn.textContent = flashLabel();
@@ -61,9 +56,13 @@ export async function renderFilm(root, params) {
     ev = parseFloat(e.target.value);
     page.querySelector("#evv").textContent = ev > 0 ? `+${ev}` : `${ev}`;
   };
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+    .then((s) => { video.srcObject = s; })
+    .catch(() => page.querySelector(".viewfinder").prepend(
+      el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`)));
 
   const lever = page.querySelector("#lever");
-  const shutter = page.querySelector("#shutter");
+  const shutterBtn = page.querySelector("#shutter");   // 不与 sound.js 的 shutter() 同名
   const setLever = (ready) => {
     lever.style.opacity = ready ? 1 : 0.45;
     if (ready) lever.animate(
@@ -72,7 +71,7 @@ export async function renderFilm(root, params) {
     else lever.getAnimations().forEach((a) => a.cancel());
   };
   const reject = () => {   // 未过片按快门：轻晃拒绝 + 双短震（§5.2-5）
-    shutter.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" },
+    shutterBtn.animate([{ transform: "translateX(0)" }, { transform: "translateX(-5px)" },
       { transform: "translateX(5px)" }, { transform: "translateX(0)" }], { duration: 180 });
     navigator.vibrate?.([40, 60, 40]);
   };
@@ -104,13 +103,13 @@ export async function renderFilm(root, params) {
     };
   }
 
-  shutter.onclick = async () => {
+  shutterBtn.onclick = async () => {
     if (locked) return;
     if (needAdvance) { reject(); return; }
     locked = true;
     const bo = page.querySelector("#blackout");
     bo.style.opacity = 1;                        // 黑屏 ~0.2s 模拟反光板（§5.2-1）
-    shutter();
+    shutter();                                   // 快门音（sound.js）
     const c = document.createElement("canvas");
     c.width = video.videoWidth; c.height = video.videoHeight;
     c.getContext("2d").drawImage(video, 0, 0);

@@ -27,15 +27,8 @@ export async function renderNormal(root) {
   </div>`);
   root.append(page);
 
+  // 文案同步就绪，摄像头并行初始化（权限未决期间顶栏按钮不留空）
   const video = page.querySelector("video");
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    video.srcObject = stream;
-  } catch {
-    page.querySelector(".viewfinder").append(
-      el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`));
-  }
-
   const flashLabel = () => ({ off: t("flashOff"), on: t("flashOn"), auto: t("flashAuto") })[flash];
   const flashBtn = page.querySelector("#flash");
   flashBtn.textContent = flashLabel();
@@ -55,6 +48,10 @@ export async function renderNormal(root) {
     localStorage.setItem("normal.halfMode", halfMode);
     halfBtn.textContent = halfLabel();
   };
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+    .then((s) => { stream = s; video.srcObject = s; })
+    .catch(() => page.querySelector(".viewfinder").append(
+      el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`)));
 
   // 左下角缩略图 = 最近一张
   api.photos({}).then(({ photos }) => {
