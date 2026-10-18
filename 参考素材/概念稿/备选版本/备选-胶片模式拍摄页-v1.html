@@ -1,0 +1,81 @@
+<h2>胶片模式 · 选卷 + 拍摄界面</h2>
+<p class="subtitle">左边：选卷界面（胶卷罐横滑）；右边：拍摄界面（无滤镜取景 + 张数计数器 + 半格选择 + 曝光补偿）</p>
+
+<style>
+  .fm-wrap { display:flex; gap:40px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+  .fm-phone { width:250px; border-radius:36px; padding:10px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.18); }
+  .fm-screen { border-radius:28px; overflow:hidden; height:500px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .fm-title { text-align:center; font-size:12px; letter-spacing:3px; padding:14px 0 4px; color:#8a7d63; }
+  .rolls { display:flex; gap:14px; overflow:hidden; padding:26px 0 10px 34px; align-items:flex-end; }
+  .roll { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .can { width:56px; height:92px; border-radius:8px 8px 6px 6px; position:relative; box-shadow:0 4px 10px rgba(0,0,0,.18); }
+  .can::before { content:""; position:absolute; top:-7px; left:14px; right:14px; height:8px; background:#8a8378; border-radius:3px 3px 0 0; }
+  .can .lbl { position:absolute; inset:16px 6px 8px; border-radius:3px; display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:700; text-align:center; letter-spacing:.5px; }
+  .roll small { font-size:10px; color:#8a7d63; }
+  .roll.sel .can { transform:scale(1.28); transform-origin:bottom; box-shadow:0 8px 20px rgba(0,0,0,.28); }
+  .roll.sel small { color:#3d372c; font-weight:700; }
+  .roll-info { margin:18px 22px 0; padding:12px 14px; background:#fdfbf4; border-radius:10px; font-size:11.5px; line-height:1.8; color:#5c5340; }
+  .load-btn { margin:auto 22px 24px; text-align:center; padding:13px 0; border-radius:14px; background:#3d372c; color:#f8f4e9; font-size:14px; letter-spacing:4px; }
+  .vf2 { flex:1; margin:6px 12px; border-radius:14px; position:relative; background:linear-gradient(180deg,#9db8cc 0%,#c3cfc0 45%,#e2d2ac 78%,#bd9a70 100%); display:flex; align-items:center; justify-content:center; }
+  .vf2 .fb { width:60px; height:60px; border:1.5px solid rgba(255,255,255,.9); border-radius:6px; }
+  .counter { position:absolute; top:10px; right:12px; background:rgba(43,38,32,.75); color:#f8f4e9; font-size:12px; padding:4px 10px; border-radius:8px; letter-spacing:1px; }
+  .iso-tag { position:absolute; top:10px; left:12px; background:rgba(43,38,32,.75); color:#e8b34b; font-size:11px; padding:4px 10px; border-radius:8px; }
+  .ev { display:flex; align-items:center; gap:8px; padding:8px 24px 0; font-size:11px; color:#8a7d63; }
+  .ev .track { flex:1; height:2px; background:#d8cfb8; position:relative; }
+  .ev .knob { position:absolute; left:55%; top:-5px; width:12px; height:12px; border-radius:50%; background:#3d372c; }
+  .hf-sel { display:flex; justify-content:center; gap:8px; padding:10px 0 0; }
+  .hf-sel span { font-size:10.5px; padding:5px 12px; border-radius:999px; border:1px solid #d8cfb8; color:#8a7d63; }
+  .hf-sel span.on { background:#3d372c; color:#f8f4e9; border-color:#3d372c; }
+  .fm-bot { display:flex; align-items:center; justify-content:center; padding:12px 0 18px; }
+  .sh2 { width:62px; height:62px; border-radius:50%; border:3px solid #3d372c; display:flex; align-items:center; justify-content:center; }
+  .cap3 { text-align:center; font-size:13px; color:#8a7d63; margin-top:10px; font-family:'Songti SC',serif; max-width:270px; }
+</style>
+
+<div class="fm-wrap">
+  <div>
+    <div class="fm-phone"><div class="fm-screen">
+      <div class="fm-title">选 择 胶 卷</div>
+      <div class="rolls">
+        <div class="roll"><div class="can" style="background:#d8d2c4"><div class="lbl" style="background:#e8e2d2;color:#7a6f56">GOLD<br>200</div></div><small>Gold 200</small></div>
+        <div class="roll sel"><div class="can" style="background:#e5e0d5"><div class="lbl" style="background:#f2ede0;color:#3d372c">PORTRA<br>400</div></div><small>Portra 400</small></div>
+        <div class="roll"><div class="can" style="background:#c8d8c4"><div class="lbl" style="background:#dce8d8;color:#4a6a4f">FUJI<br>C100</div></div><small>C100</small></div>
+      </div>
+      <div class="roll-info">
+        <b>Kodak Portra 400 · ISO 400</b><br>
+        暖调柔和，人像肤色之王，高光宽容度大，适合过曝半档使用。
+      </div>
+      <div class="load-btn">装 入 相 机</div>
+    </div></div>
+    <div class="cap3">选卷：胶卷罐横滑，选中放大 + 特性说明，点「装入相机」开拍</div>
+  </div>
+
+  <div>
+    <div class="fm-phone"><div class="fm-screen">
+      <div class="fm-title">PORTRA 400 · 拍 摄 中</div>
+      <div class="vf2">
+        <div class="iso-tag">ISO 400</div>
+        <div class="counter">12 / 36</div>
+        <div class="fb"></div>
+      </div>
+      <div class="ev">−2 <div class="track"><div class="knob"></div></div> +2 <span style="color:#3d372c">EV +0.3</span></div>
+      <div class="hf-sel"><span>半格·关</span><span class="on">双拼</span><span>图+文</span></div>
+      <div class="fm-bot"><div class="sh2"><div style="width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #ddd"></div></div></div>
+    </div></div>
+    <div class="cap3">拍摄：取景画面<b>不加滤镜</b>，右上剩余张数；拍完或点「冲洗」即封卷</div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:30px">
+  <div class="option" data-choice="fm-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>两个界面都 OK</h3><p>胶卷罐横滑选卷 + 无滤镜取景带计数器</p></div>
+  </div>
+  <div class="option" data-choice="fm-list" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>选卷改成列表式</h3><p>不用胶卷罐，改成竖向列表：名字 + 样片缩略图 + 特性描述</p></div>
+  </div>
+  <div class="option" data-choice="fm-adjust" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content"><h3>细节要改</h3><p>在对话里说具体改哪里</p></div>
+  </div>
+</div>

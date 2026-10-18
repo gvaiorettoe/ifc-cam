@@ -1,0 +1,86 @@
+<h2>半格模式 · 「随拍随记」界面</h2>
+<p class="subtitle">拍完后进入：底片框内上半是照片、下半写字；两侧是胶片齿孔。竖拍与横拍两种排版同时展示（以奶油胶片主题示意，暗房主题同构）</p>
+
+<style>
+  .hf-wrap { display:flex; gap:44px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+  .hf-phone { width:250px; border-radius:36px; padding:10px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.18); }
+  .hf-screen { border-radius:28px; overflow:hidden; height:500px; background:#f8f4e9; display:flex; flex-direction:column; align-items:center; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .hf-title { font-size:12px; letter-spacing:3px; padding:14px 0 8px; color:#8a7d63; }
+  .filmstrip { position:relative; width:200px; background:#2b2620; border-radius:8px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .sprockets { position:absolute; top:6px; bottom:6px; width:8px; display:flex; flex-direction:column; justify-content:space-between; }
+  .sprockets i { display:block; width:8px; height:10px; background:#f8f4e9; border-radius:2px; opacity:.9; }
+  .sp-l { left:4px; } .sp-r { right:4px; }
+  .frame-photo { margin:0 8px; border-radius:4px; height:170px; background:linear-gradient(180deg,#a8c4d8 0%,#cdd9c9 45%,#e8d9b0 75%,#c9a97e 100%); }
+  .frame-text { margin:0 8px; border-radius:4px; height:150px; background:#fdfbf4; padding:10px 12px; font-size:12px; line-height:1.9; color:#5c5340; }
+  .frame-text .placeholder-line { border-bottom:1px dashed #d8cfb8; height:22px; }
+  .hf-bottom { margin-top:auto; display:flex; align-items:center; gap:18px; padding:16px 0 20px; }
+  .mic-btn { width:60px; height:60px; border-radius:50%; border:3px solid #3d372c; background:#fff; display:flex; align-items:center; justify-content:center; font-size:24px; }
+  .emoji-btn, .kb-btn { font-size:20px; color:#8a7d63; }
+  .hf-phone-land { width:420px; }
+  .filmstrip-land { position:relative; width:380px; background:#2b2620; border-radius:8px; padding:14px 18px; }
+  .two-frames { display:flex; gap:10px; margin:0 8px; }
+  .two-frames .half { flex:1; height:150px; border-radius:4px; background:linear-gradient(180deg,#a8c4d8 0%,#cdd9c9 45%,#e8d9b0 75%,#c9a97e 100%); }
+  .two-frames .half.second { background:linear-gradient(200deg,#c9a2a2,#d9c4a5 60%,#8a9a7b); }
+  .cap { text-align:center; font-size:13px; color:#8a7d63; margin-top:10px; font-family:'Songti SC',serif; }
+</style>
+
+<div class="hf-wrap">
+  <div>
+    <div class="hf-phone"><div class="hf-screen">
+      <div class="hf-title">随 拍 随 记</div>
+      <div class="filmstrip">
+        <div class="sprockets sp-l"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="sprockets sp-r"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="frame-photo"></div>
+        <div class="frame-text">
+          <div class="placeholder-line"></div>
+          <div class="placeholder-line"></div>
+          <div class="placeholder-line" style="width:60%"></div>
+          <div style="color:#b8ab8c; font-size:11px; margin-top:6px">说点什么，或写点什么…</div>
+        </div>
+      </div>
+      <div class="hf-bottom">
+        <span class="emoji-btn">😊</span>
+        <div class="mic-btn">🎙</div>
+        <span class="kb-btn">⌨</span>
+      </div>
+    </div></div>
+    <div class="cap">竖拍：上照片 · 下文字（快门键变成录音键）</div>
+  </div>
+
+  <div>
+    <div class="hf-phone hf-phone-land" style="padding:10px"><div class="hf-screen" style="height:280px">
+      <div class="hf-title">横 拍 · 一 张 底 片 两 格</div>
+      <div class="filmstrip-land">
+        <div class="sprockets sp-l"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="sprockets sp-r"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="two-frames"><div class="half"></div><div class="half second"></div></div>
+      </div>
+    </div></div>
+    <div class="cap">横拍：一张底片左右两格照片（设备横置时自动切换）</div>
+  </div>
+</div>
+
+<div class="options" style="margin-top:30px">
+  <div class="option" data-choice="as-is" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>就按这个方向</h3>
+      <p>黑底齿孔框 + 上照片下文字 + 录音/emoji/键盘三种输入</p>
+    </div>
+  </div>
+  <div class="option" data-choice="soft-sprocket" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>齿孔再收敛一点</h3>
+      <p>齿孔改成米色浅浮雕、不压黑边，整体更"小清新"，胶片感弱一些</p>
+    </div>
+  </div>
+  <div class="option" data-choice="adjust" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>大方向对，细节要改</h3>
+      <p>在对话里告诉我要改哪里（比如文字区高度、按钮位置、过场动画）</p>
+    </div>
+  </div>
+</div>

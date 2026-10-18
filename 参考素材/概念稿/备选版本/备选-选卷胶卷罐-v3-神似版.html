@@ -1,0 +1,106 @@
+<h2>选卷界面 · 胶卷罐重画（神似版）</h2>
+<p class="subtitle">保留每款胶卷的标志性配色与气质，不使用真实商标图形——安全且一眼认得出来</p>
+
+<style>
+  .rv-wrap { display:flex; justify-content:center; margin-top:6px; }
+  .rv-phone { width:270px; border-radius:36px; padding:10px; background:#efe9db; box-shadow:0 12px 40px rgba(0,0,0,.18); }
+  .rv-screen { border-radius:28px; overflow:hidden; height:520px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; }
+  .rv-title { text-align:center; font-size:12px; letter-spacing:3px; padding:14px 0 0; color:#8a7d63; }
+  .rolls3 { display:flex; gap:10px; padding:30px 6px 6px; align-items:flex-end; justify-content:center; }
+  .roll3 { display:flex; flex-direction:column; align-items:center; gap:9px; }
+  .roll3 small { font-size:9.5px; color:#8a7d63; }
+  .roll3.sel small { color:#3d372c; font-weight:700; }
+  .roll3.sel .cn { transform:scale(1.22); transform-origin:bottom; }
+  .cn { width:52px; height:104px; position:relative; transition:transform .2s; filter:drop-shadow(0 5px 8px rgba(0,0,0,.25)); }
+  .cn .nip { position:absolute; top:-6px; left:50%; transform:translateX(-50%); width:10px; height:8px; background:linear-gradient(90deg,#6f6a60,#b5afa2 40%,#6f6a60); border-radius:2px 2px 0 0; }
+  .cn .cap { position:absolute; left:0; right:0; height:10px; background:linear-gradient(90deg,#7a7468,#cfc9bb 35%,#8d877a 60%,#6f6a60); }
+  .cn .cap.t { top:2px; border-radius:5px 5px 0 0; }
+  .cn .cap.b { bottom:0; border-radius:0 0 5px 5px; }
+  .cn .body { position:absolute; top:12px; bottom:10px; left:0; right:0; overflow:hidden; }
+  .cn .shade { position:absolute; inset:0; background:linear-gradient(90deg,rgba(0,0,0,.32),rgba(255,255,255,.28) 28%,rgba(255,255,255,.05) 50%,rgba(0,0,0,.38) 100%); }
+  .cn .lab { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:3px; }
+  .cn .exp { position:absolute; bottom:2px; left:0; right:0; text-align:center; font-size:5.5px; letter-spacing:.5px; opacity:.85; }
+  /* 各胶卷配色 */
+  .gold .body { background:#f2c211; }
+  .gold .lab { color:#c22126; font-family:'Arial Black',sans-serif; }
+  .gold .lab b { font-size:9px; letter-spacing:.5px; }
+  .gold .lab i { font-style:normal; font-size:12px; font-weight:900; }
+  .gold .band { height:5px; background:#c22126; }
+  .portra .body { background:#f3ecdb; }
+  .portra .lab { color:#26221b; font-family:Georgia,serif; }
+  .portra .lab b { font-size:8.5px; letter-spacing:1.5px; }
+  .portra .lab i { font-style:normal; font-size:13px; }
+  .portra .band { height:4px; background:linear-gradient(90deg,#c8a35f,#e0c088,#c8a35f); }
+  .fuji .body { background:#2e9e4f; }
+  .fuji .lab { color:#fff; font-family:Verdana,sans-serif; }
+  .fuji .lab b { font-size:7px; letter-spacing:.5px; }
+  .fuji .lab i { font-style:normal; font-size:11px; font-weight:700; }
+  .fuji .band { height:4px; background:#d62632; }
+  .ektar .body { background:#191919; }
+  .ektar .lab { color:#f0ede4; font-family:'Arial Black',sans-serif; }
+  .ektar .lab b { font-size:8.5px; letter-spacing:1px; }
+  .ektar .lab i { font-style:normal; font-size:11px; }
+  .ektar .band { height:6px; background:linear-gradient(90deg,#d6272e,#e87e22,#f2d11f,#3d9e4f,#2c6fc9,#7a3fa0); }
+  .velvia .body { background:#a1144e; }
+  .velvia .lab { color:#fff; font-family:Georgia,serif; }
+  .velvia .lab b { font-size:8px; letter-spacing:1px; font-style:italic; }
+  .velvia .lab i { font-style:normal; font-size:11px; }
+  .velvia .band { height:4px; background:#e88bb0; }
+  .rv-info { margin:16px 20px 0; padding:12px 14px; background:#fdfbf4; border-radius:10px; font-size:11.5px; line-height:1.8; color:#5c5340; }
+  .rv-load { margin:auto 20px 22px; text-align:center; padding:13px 0; border-radius:14px; background:#3d372c; color:#f8f4e9; font-size:14px; letter-spacing:4px; }
+</style>
+
+<div class="rv-wrap">
+  <div class="rv-phone"><div class="rv-screen">
+    <div class="rv-title">选 择 胶 卷</div>
+    <div class="rolls3">
+      <div class="roll3">
+        <div class="cn gold"><div class="nip"></div><div class="cap t"></div>
+          <div class="body"><div class="band"></div><div class="lab"><b>GOLD</b><i>200</i></div><div class="shade"></div></div>
+          <div class="cap b"></div><div class="exp" style="color:#8a6d00">36 EXP</div></div>
+        <small>Gold 200</small>
+      </div>
+      <div class="roll3 sel">
+        <div class="cn portra"><div class="nip"></div><div class="cap t"></div>
+          <div class="body"><div class="lab"><b>PORTRA</b><i>400</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="shade"></div></div>
+          <div class="cap b"></div><div class="exp" style="color:#9a8a68">36 EXP</div></div>
+        <small>Portra 400</small>
+      </div>
+      <div class="roll3">
+        <div class="cn fuji"><div class="nip"></div><div class="cap t"></div>
+          <div class="body"><div class="lab"><b>FUJICOLOR</b><i>C100</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="shade"></div></div>
+          <div class="cap b"></div><div class="exp" style="color:#cfe8d2">36 EXP</div></div>
+        <small>C100</small>
+      </div>
+      <div class="roll3">
+        <div class="cn ektar"><div class="nip"></div><div class="cap t"></div>
+          <div class="body"><div class="lab"><b>EKTAR</b><i>100</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="shade"></div></div>
+          <div class="cap b"></div><div class="exp" style="color:#9a968c">36 EXP</div></div>
+        <small>Ektar 100</small>
+      </div>
+      <div class="roll3">
+        <div class="cn velvia"><div class="nip"></div><div class="cap t"></div>
+          <div class="body"><div class="lab"><b>Velvia</b><i>100</i></div><div class="band" style="position:absolute;bottom:0;left:0;right:0"></div><div class="shade"></div></div>
+          <div class="cap b"></div><div class="exp" style="color:#e8a8c2">36 EXP</div></div>
+        <small>Velvia 100</small>
+      </div>
+    </div>
+    <div class="rv-info"><b>Kodak Portra 400 · ISO 400</b><br>暖调柔和，人像肤色之王，高光宽容度大，适合过曝半档使用。</div>
+    <div class="rv-load">装 入 相 机</div>
+  </div></div>
+</div>
+
+<div class="options" style="margin-top:26px">
+  <div class="option" data-choice="rv-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>这个感觉对了</h3><p>其余 7 款也按各自真实配色画</p></div>
+  </div>
+  <div class="option" data-choice="rv-more" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>还要更像一点</h3><p>加更多细节：DX 码、暗盒卡纸边缘、金属拉丝质感</p></div>
+  </div>
+  <div class="option" data-choice="rv-adjust" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content"><h3>某一款颜色不对</h3><p>在对话里指出哪一款</p></div>
+  </div>
+</div>

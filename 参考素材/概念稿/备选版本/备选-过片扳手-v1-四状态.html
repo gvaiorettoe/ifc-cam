@@ -1,0 +1,117 @@
+<h2>胶片模式 · 过片扳手 + 随手记流程</h2>
+<p class="subtitle">四个状态：①可拍 → ②按下快门（黑屏+锁定）→ ③随手记弹文字浮层 → ④拖拽扳手过片</p>
+
+<style>
+  .lv-wrap { display:flex; gap:22px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .lv-phone { width:212px; border-radius:30px; padding:8px; background:#efe9db; box-shadow:0 10px 30px rgba(0,0,0,.16); }
+  .lv-screen { border-radius:22px; overflow:hidden; height:400px; background:#f8f4e9; display:flex; flex-direction:column; font-family:'Songti SC','Noto Serif SC',serif; color:#3d372c; position:relative; }
+  .lv-title { text-align:center; font-size:9px; letter-spacing:2px; padding:10px 0 3px; color:#8a7d63; }
+  .lv-vf { flex:1; margin:4px 10px; border-radius:10px; position:relative; background:linear-gradient(180deg,#9db8cc,#c3cfc0 45%,#e2d2ac 78%,#bd9a70); display:flex; align-items:center; justify-content:center; }
+  .lv-vf.black { background:#0d0c0a; }
+  .lv-vf.black::after { content:""; }
+  .cnt { position:absolute; top:8px; right:9px; background:rgba(43,38,32,.75); color:#f8f4e9; font-size:10px; padding:3px 8px; border-radius:6px; }
+  .lv-bot { display:flex; align-items:center; justify-content:space-between; padding:10px 18px 14px; }
+  .sh4 { width:46px; height:46px; border-radius:50%; border:2.5px solid #3d372c; display:flex; align-items:center; justify-content:center; }
+  .sh4.locked { opacity:.3; }
+  .sh4 i { width:34px; height:34px; border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1px #ddd; }
+  /* 扳手 */
+  .lever { width:52px; height:52px; position:relative; }
+  .lever .hub { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:22px; height:22px; border-radius:50%; background:#3d372c; }
+  .lever .arm { position:absolute; left:50%; top:50%; width:26px; height:8px; border-radius:4px; background:#3d372c; transform-origin:left center; }
+  .lever.rest .arm { transform:rotate(-35deg); }
+  .lever.ready .arm { transform:rotate(-35deg); animation:breathe 1.2s ease-in-out infinite; }
+  .lever.mid .arm { transform:rotate(60deg); }
+  .lever.ready .hub { box-shadow:0 0 0 3px rgba(201,111,47,.5); animation:breathe 1.2s ease-in-out infinite; }
+  @keyframes breathe { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.5)} }
+  .lever .arc { position:absolute; inset:-6px; border-radius:50%; border:1.5px dashed #c96f2f; border-bottom-color:transparent; border-left-color:transparent; transform:rotate(-10deg); }
+  .lv-lab { text-align:center; font-size:9.5px; color:#8a7d63; padding:0 0 8px; }
+  /* 文字浮层 */
+  .txt-pop { position:absolute; left:14px; right:14px; bottom:78px; background:#fdfbf4; border-radius:14px; padding:12px 14px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+  .txt-pop .t { font-size:11px; color:#3d372c; padding-bottom:8px; }
+  .txt-pop .ln3 { border-bottom:1px dashed #d8cfb8; height:16px; }
+  .txt-pop .row { display:flex; justify-content:space-between; align-items:center; padding-top:9px; font-size:13px; color:#8a7d63; }
+  .txt-pop .ok { background:#3d372c; color:#f8f4e9; font-size:10px; padding:4px 14px; border-radius:999px; }
+  .txt-pop .skip { position:absolute; top:8px; right:12px; font-size:10px; color:#c8bfa8; }
+  /* 走格动画条 */
+  .advance { position:absolute; left:10px; right:10px; bottom:72px; background:#2b2620; border-radius:8px; padding:5px 8px; overflow:hidden; }
+  .advance .sprow { display:flex; gap:5px; }
+  .advance .sprow i { width:7px; height:4px; background:#f8f4e9; border-radius:1px; flex:none; opacity:.9; }
+  .advance .frow { display:flex; gap:6px; padding:4px 0; }
+  .advance .frow b { width:34px; height:24px; border-radius:2px; flex:none; background:linear-gradient(160deg,#a8c4d8,#c9a97e); }
+  .advance .frow b.new { background:#3a352b; box-shadow:inset 0 0 0 1px #57503f; }
+  .cap9 { text-align:center; font-size:11.5px; color:#8a7d63; margin-top:8px; font-family:'Songti SC',serif; max-width:220px; }
+  .flowbox { max-width:900px; margin:22px auto 0; background:#fdfbf4; border-radius:12px; padding:16px 20px; font-family:'Songti SC',serif; font-size:13px; line-height:2.2; color:#5c5340; }
+  .flowbox b { color:#3d372c; }
+</style>
+
+<div class="lv-wrap">
+  <div>
+    <div class="lv-phone"><div class="lv-screen">
+      <div class="lv-title">① 待 拍</div>
+      <div class="lv-vf"><div class="cnt">12 / 36</div></div>
+      <div class="lv-lab">快门可用</div>
+      <div class="lv-bot"><div style="width:52px"></div><div class="sh4"><i></i></div><div class="lever rest"><div class="arm"></div><div class="hub"></div></div></div>
+    </div></div>
+    <div class="cap9">待拍：快门亮，扳手静置右下</div>
+  </div>
+
+  <div>
+    <div class="lv-phone"><div class="lv-screen">
+      <div class="lv-title">② 按 下 快 门</div>
+      <div class="lv-vf black"><div class="cnt">12 / 36</div></div>
+      <div class="lv-lab">黑屏 0.2s + 快门声 · 快门锁死</div>
+      <div class="lv-bot"><div style="width:52px"></div><div class="sh4 locked"><i></i></div><div class="lever ready"><div class="arm"></div><div class="hub"></div></div></div>
+    </div></div>
+    <div class="cap9">黑屏模拟反光板；扳手呼吸发光待命；不预览照片</div>
+  </div>
+
+  <div>
+    <div class="lv-phone"><div class="lv-screen">
+      <div class="lv-title">③ 随 手 记 · 弹 文 字 层</div>
+      <div class="lv-vf"><div class="cnt">12 / 36</div></div>
+      <div class="txt-pop">
+        <div class="skip">跳过 ›</div>
+        <div class="t">这一格，写点什么？</div>
+        <div class="ln3"></div>
+        <div class="row"><span>🎙</span><span>😊</span><span>⌨</span><span class="ok">好了</span></div>
+      </div>
+      <div class="lv-bot"><div style="width:52px"></div><div class="sh4 locked"><i></i></div><div class="lever ready"><div class="arm"></div><div class="hub"></div></div></div>
+    </div></div>
+    <div class="cap9">仅底片第一格弹出；写=随手记，跳过=锁定双影；小浮层不遮取景器</div>
+  </div>
+
+  <div>
+    <div class="lv-phone"><div class="lv-screen">
+      <div class="lv-title">④ 拖 拽 扳 手 过 片</div>
+      <div class="lv-vf"><div class="cnt">12 / 36</div></div>
+      <div class="advance">
+        <div class="sprow"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="frow"><b></b><b></b><b class="new"></b></div>
+        <div class="sprow"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="lv-lab">棘轮声 · 拖到位自动弹回</div>
+      <div class="lv-bot"><div style="width:52px"></div><div class="sh4 locked"><i></i></div><div class="lever mid"><div class="arc"></div><div class="arm"></div><div class="hub"></div></div></div>
+    </div></div>
+    <div class="cap9">沿弧线拖 120°：齿孔带走一格，弹回后计数 12→13，快门解锁</div>
+  </div>
+</div>
+
+<div class="flowbox">
+  <b>半格流程逻辑（每拍一格都由后端判定）：</b><br>
+  · 拍底片<b>第一格</b> → 弹文字浮层：<b>写了</b> → 此底片=随手记（一照片一文字），扳手走<b>整格</b>，计数 +1<br>
+  · <b>跳过</b> → 此底片锁定为<b>双影</b>，扳手走<b>半格</b>，计数显示 12A → 准备拍 12B<br>
+  · 拍<b>第二格</b>（仅双影）→ 不弹文字（规则：第一格没写，第二格就不能写）→ 扳手走半格，计数 12B → 13A<br>
+  · 36 张卷：整格 36 次快门 / 随手记 36 次 / 双影 72 次，混排时按实际占格计算<br>
+  · 未过片按快门 → 快门键轻晃拒绝（没上弦）；拍完 36 格或点「冲洗」→ 封卷冲扫动画
+</div>
+
+<div class="options" style="margin-top:20px">
+  <div class="option" data-choice="lv-ok" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>交互和流程都对</h3><p>过片扳手 + 随手记规则按这个定稿</p></div>
+  </div>
+  <div class="option" data-choice="lv-adjust" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>有地方要改</h3><p>在对话里说具体改哪里</p></div>
+  </div>
+</div>
