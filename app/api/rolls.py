@@ -19,6 +19,7 @@ class CreateRoll(BaseModel):
     film_id: str
     name: str | None = None
     half_mode: str = "full"  # 新卷 UI: full(135) | twin(半格相机); note 仅兼容旧卷
+    trial: bool = False
 
 
 def _now() -> str:
@@ -42,6 +43,7 @@ def _roll_summary(request: Request, roll: dict) -> dict:
         "film_name": profile.name if profile else None,
         "iso": profile.iso if profile else None,
         "capacity": roll["capacity"], "shot_count": roll["shot_count"],
+        "virtual": roll["kind"] == "shooting" and roll["capacity"] == 12,
         "status": roll["status"], "half_mode": roll["half_mode"],
         "display": _display(roll),
         "current_seq": roll["current_seq"], "current_slot": roll["current_slot"],
@@ -59,18 +61,21 @@ def _roll_summary(request: Request, roll: dict) -> dict:
     return summary
 
 
-def _frame_out(conn, f: dict, expose_photo: bool) -> dict:
+def _frame_out(request: Request, conn, f: dict, expose_photo: bool) -> dict:
     photo = get_photo(conn, f["photo_id"]) if f["photo_id"] else None
     out = {
         "id": f["id"], "seq": f["seq"], "half_slot": f["half_slot"],
         "half_type": f["half_type"], "note": f["note"],
         "note_status": f["note_status"], "archive_note": f["archive_note"],
         "ev": f["ev"],
-        "photo_url": None, "rendered_url": None,
+        "photo_url": None, "rendered_url": None, "thumb_url": None,
     }
     if expose_photo and photo:
+        from app.api.photos import _ensure_thumbnail
         out["photo_url"] = photo["file_path"]
         out["rendered_url"] = photo["rendered_path"]
+        # W4：画格带后端缩略图（惰性生成 thumbs/{photo_id}.jpg），拉卷缩略导航直接用
+        out["thumb_url"] = _ensure_thumbnail(request, photo)
     return out
 
 
@@ -84,7 +89,7 @@ def create_roll(request: Request, body: CreateRoll):
     name = body.name or f"{profile.name} · {datetime.now():%m月%d日}"
     rid = insert_roll(request.app.state.db, {
         "name": name, "kind": "shooting", "film_id": body.film_id,
-        "capacity": 36, "shot_count": 0, "status": "shooting",
+        "capacity": 12 if body.trial else 36, "shot_count": 0, "status": "shooting",
         "started_at": _now(), "developed_at": None,
         "film_stock": None, "film_info": None, "format": None, "camera": None,
         "shoot_started_at": None, "dev_process": None, "dev_machine": None,
@@ -115,7 +120,7 @@ def roll_detail(request: Request, roll_id: int):
     # 决策 #30：拍摄中的卷不暴露任何照片 URL，只给版式与文字状态
     expose = roll["status"] != "shooting"
     out["frames"] = [
-        _frame_out(conn, f, expose_photo=expose) for f in list_frames(conn, roll_id)
+        _frame_out(request, conn, f, expose_photo=expose) for f in list_frames(conn, roll_id)
     ]
     return out
 
@@ -132,7 +137,7 @@ def roll_preview(request: Request, roll_id: int):
     return {
         "id": roll["id"], "name": roll["name"],
         "frames": [
-            _frame_out(conn, f, expose_photo=True)
+            _frame_out(request, conn, f, expose_photo=True)
             for f in list_frames(conn, roll_id)
         ],
     }

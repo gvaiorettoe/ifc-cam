@@ -1,7 +1,7 @@
 export default {
   appName: "필름 카메라", slogan: "매 롤을 마지막처럼",
   normalMode: "일반 모드", filmMode: "필름 모드", album: "앨범", shelf: "필름함",
-  settings: "설정", back: "뒤로", reset: "재설정",
+  settings: "설정", back: "뒤로", reset: "재설정", webPrototype: "웹 프로토타입", framePosition: "{n}컷{slot}",
   appearance: "화면 스타일", followSystem: "시스템 따르기", themeCream: "크림 필름", themeDarkroom: "한밤의 암실", theme: "테마",
   accentColor: "강조 색", accentHint: "버튼과 선택 표시 색", language: "언어", storage: "저장 공간",
   glassEffect: "유리 효과", glassManual: "직접 조절", glassOff: "끔", glassClear: "투명",
@@ -18,6 +18,8 @@ export default {
   modeFullDesc: "한 프레임에 사진 한 장", frameNoteAction: "이 순간 기록", frameNoteEdit: "이 순간 편집",
   frameNoteShared: "A/B 두 사진이 이 메모를 함께 사용하며 사진 칸을 차지하지 않습니다.",
   filmSim: "필름 시뮬", loadFilm: "카메라에 장전", chooseFilm: "필름 선택",
+  trialRoll: "12컷 체험 롤", virtualRoll: "가상 롤 · 12컷",
+  lightAdvance: "간편 필름 감기(레버 탭)", lightAdvanceAction: "탭하여 필름 감기",
   builtin: "기본", mine: "내 필름", importCube: "＋ 내 .cube 가져오기",
   direct: "그대로 사용(LUT 원본 적용)", optimized: "최적화(보호 곡선으로 암부·고광량 붕괴 방지)",
   grain: "그레인 추가", halation: "할레이션 추가", import: "가져오기", cancel: "취소",
@@ -87,4 +89,5 @@ export default {
   searchRollsPh: "롤·필름 이름 검색", listView: "목록", shelfView: "선반",
   noShootingRolls: "촬영 중인 롤 없음——필름 모드에서 새 롤을", noDevelopedRolls: "현상된 롤 없음",
   noImportedRolls: "가져온 롤 없음", noSearchResult: "일치하는 롤 없음",
+  jumpTo: "이동",
 };

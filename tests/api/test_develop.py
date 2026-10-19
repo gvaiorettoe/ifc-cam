@@ -129,3 +129,15 @@ def test_develop_progress_exposed_on_roll_summary(client):
     assert result["status"] == "done"
     after = client.get("/api/rolls").json()["rolls"][0]
     assert after["status"] == "developed"
+
+
+def test_frames_carry_thumbnails_after_develop(client):
+    """W4：成片卷的画格带后端缩略图（拉卷缩略导航直接用它，前端不现算大图）。"""
+    rid = open_roll(client)
+    _shoot_advance(client, rid, (150, 110, 70))
+    task_id = client.post(f"/api/rolls/{rid}/develop").json()["task_id"]
+    assert _wait_task(client, task_id)["status"] == "done"
+    frames = client.get(f"/api/rolls/{rid}").json()["frames"]
+    assert frames and all(f["thumb_url"] for f in frames)
+    got = client.get(f"/media/{frames[0]['thumb_url']}")
+    assert got.status_code == 200 and len(got.content) > 100

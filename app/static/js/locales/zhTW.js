@@ -1,7 +1,7 @@
 export default {
   appName: "膠片相機", slogan: "把每一卷，都當成最後一卷",
   normalMode: "普通模式", filmMode: "膠片模式", album: "相簿", shelf: "膠卷冊",
-  settings: "設定", back: "返回", reset: "重置",
+  settings: "設定", back: "返回", reset: "重置", webPrototype: "網頁原型", framePosition: "第 {n} 格{slot}",
   appearance: "外觀", followSystem: "跟隨系統", themeCream: "奶油膠片", themeDarkroom: "午夜暗房", theme: "主題",
   accentColor: "強調色", accentHint: "按鈕與選取標記的顏色", language: "語言", storage: "儲存",
   glassEffect: "毛玻璃", glassManual: "手動調整", glassOff: "關閉", glassClear: "清透",
@@ -17,6 +17,8 @@ export default {
   modeFullDesc: "一格一張照片", frameNoteAction: "記錄這一刻", frameNoteEdit: "編輯這一刻",
   frameNoteShared: "A/B 兩張照片共用這條旁註，不佔照片位置",
   filmSim: "膠片模擬", loadFilm: "裝入相機", chooseFilm: "選擇膠卷",
+  trialRoll: "12 格體驗卷", virtualRoll: "虛擬卷 · 12 格",
+  lightAdvance: "輕量過片（點按扳手）", lightAdvanceAction: "點按過片",
   builtin: "自帶", mine: "我的", importCube: "＋ 匯入我的 .cube",
   direct: "直接使用（原樣套 LUT）", optimized: "適配優化（保護曲線防死黑死白）",
   grain: "疊加顆粒", halation: "疊加光暈", import: "匯入", cancel: "取消",
@@ -84,4 +86,5 @@ export default {
   searchRollsPh: "搜尋卷名或膠卷名", listView: "列表", shelfView: "膠卷架",
   noShootingRolls: "沒有在拍的卷——去膠片模式開一卷", noDevelopedRolls: "還沒有成片膠卷",
   noImportedRolls: "還沒有匯入卷", noSearchResult: "沒有符合的卷",
+  jumpTo: "跳至",
 };

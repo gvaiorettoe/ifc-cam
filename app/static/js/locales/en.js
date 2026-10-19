@@ -1,7 +1,7 @@
 export default {
   appName: "Film Camera", slogan: "Shoot every roll like it's your last",
   normalMode: "Normal", filmMode: "Film Roll", album: "Album", shelf: "Rolls",
-  settings: "Settings", back: "Back", reset: "Reset",
+  settings: "Settings", back: "Back", reset: "Reset", webPrototype: "Web prototype", framePosition: "Frame {n}{slot}",
   appearance: "Appearance", followSystem: "Follow System", themeCream: "Cream Film", themeDarkroom: "Midnight Darkroom", theme: "Theme",
   accentColor: "Accent Color", accentHint: "Buttons and selection marks", language: "Language", storage: "Storage",
   glassEffect: "Glass", glassManual: "Adjust manually", glassOff: "Off", glassClear: "Clear",
@@ -18,6 +18,8 @@ export default {
   modeFullDesc: "One photo per frame", frameNoteAction: "Capture this moment", frameNoteEdit: "Edit this moment",
   frameNoteShared: "A and B share this note. It does not replace either photo.",
   filmSim: "Film Sim", loadFilm: "Load Film", chooseFilm: "Choose Film",
+  trialRoll: "12-frame trial roll", virtualRoll: "Virtual roll · 12 frames",
+  lightAdvance: "Easy advance (tap lever)", lightAdvanceAction: "Tap to advance",
   builtin: "Built-in", mine: "Mine", importCube: "＋ Import my .cube",
   direct: "Direct (apply LUT as-is)", optimized: "Optimized (protective curve against clipping)",
   grain: "Add grain", halation: "Add halation", import: "Import", cancel: "Cancel",
@@ -87,4 +89,5 @@ export default {
   searchRollsPh: "Search rolls or films", listView: "List", shelfView: "Shelf",
   noShootingRolls: "No roll in progress — start one in Film mode", noDevelopedRolls: "No developed rolls yet",
   noImportedRolls: "No imported rolls", noSearchResult: "No matching rolls",
+  jumpTo: "Go to",
 };

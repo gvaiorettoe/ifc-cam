@@ -1,7 +1,7 @@
 export default {
   appName: "フィルムカメラ", slogan: "毎ロールを最後の一本のように",
   normalMode: "ノーマル", filmMode: "フィルムモード", album: "アルバム", shelf: "フィルム棚",
-  settings: "設定", back: "戻る", reset: "リセット",
+  settings: "設定", back: "戻る", reset: "リセット", webPrototype: "Web プロトタイプ", framePosition: "{n} コマ{slot}",
   appearance: "外観", followSystem: "システムに従う", themeCream: "クリームフィルム", themeDarkroom: "真夜中の暗房", theme: "テーマ",
   accentColor: "アクセントカラー", accentHint: "ボタンと選択マークの色", language: "言語", storage: "ストレージ",
   glassEffect: "ガラス効果", glassManual: "手動調整", glassOff: "オフ", glassClear: "クリア",
@@ -18,6 +18,8 @@ export default {
   modeFullDesc: "1コマに1枚", frameNoteAction: "この瞬間を記録", frameNoteEdit: "この瞬間を編集",
   frameNoteShared: "A/B の2枚で共有するメモです。写真の枠は使いません。",
   filmSim: "フィルムシミュ", loadFilm: "カメラに装填", chooseFilm: "フィルムを選ぶ",
+  trialRoll: "12 コマお試しロール", virtualRoll: "仮想ロール · 12 コマ",
+  lightAdvance: "簡単巻き上げ（レバーをタップ）", lightAdvanceAction: "タップで巻き上げ",
   builtin: "内蔵", mine: "マイ", importCube: "＋ 自分の .cube を読み込む",
   direct: "そのまま使用（LUT をそのまま適用）", optimized: "最適化（保護カーブで白飛び黒つぶれ防止）",
   grain: "粒子を追加", halation: "ハレーションを追加", import: "読み込む", cancel: "キャンセル",
@@ -87,4 +89,5 @@ export default {
   searchRollsPh: "巻名・フィルム名で検索", listView: "リスト", shelfView: "棚",
   noShootingRolls: "撮影中の巻なし——フィルムモードで新巻を", noDevelopedRolls: "現像済みの巻なし",
   noImportedRolls: "読み込んだ巻なし", noSearchResult: "一致する巻なし",
+  jumpTo: "移動",
 };
