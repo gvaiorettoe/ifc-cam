@@ -195,9 +195,11 @@
 }
 #blackout,#flashlayer { z-index: 5; }
 #notefloat { z-index: 6; }
-.camera-frame-note-entry { position: absolute; z-index: 4; right: 13px; bottom: 13px;
-  padding: 8px 12px; border: 1px solid rgba(245,203,96,.65); border-radius: 999px;
-  background: rgba(23,22,21,.8); color: #f5cb60; font-size: 11px; }
+/* 随手记格记录入口：内联在模式行「半格相机」右侧，不再压变焦条 */
+.camera-frame-note-entry {
+  padding: 7px 12px; border: 1px solid rgba(245,203,96,.65); border-radius: 999px;
+  background: rgba(23,22,21,.8); color: #f5cb60; font-size: 11px;
+}
 .camera-frame-note-entry[hidden] { display: none; }
 .camera-note-float { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
   width: min(340px,calc(100% - 20px)); max-width: calc(100% - 16px);

@@ -35,7 +35,6 @@ export async function renderFilm(root, params) {
       <div class="camera-meta"><span class="camera-iso">ISO ${roll.iso ?? "—"}</span>
         <span id="counter">${counterText(roll)}</span></div>
       <span class="camera-gesture-hint"></span>
-      <button id="frame-note" class="camera-frame-note-entry" hidden></button>
       <div id="blackout" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none"></div>
       <div id="notefloat" class="camera-note-float" style="display:none"></div>
     </div>
@@ -43,6 +42,7 @@ export async function renderFilm(root, params) {
       <button class="smode" data-m="full" data-i18n="modeFull">135画幅</button>
       <button class="smode" data-m="twin" data-i18n="modeTwin">半格相机</button>
       ${roll.half_mode === "note" ? `<button class="smode" data-m="note" data-i18n="modeNote">随手记</button>` : ""}
+      <button id="frame-note" class="camera-frame-note-entry" hidden></button>
     </div>
     <div class="shoot-bar">
       <div class="camera-side"><button class="camera-side-button" id="develop">
