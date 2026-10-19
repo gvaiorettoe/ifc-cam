@@ -33,6 +33,23 @@ def client(tmp_path, monkeypatch):
         yield c
 
 
+@pytest.fixture()
+def client_factory(tmp_path, monkeypatch):
+    """同一数据目录可重复重建应用的工厂（验收用：模拟退出再进入）。"""
+    monkeypatch.setenv("APP_DATA_DIR", str(tmp_path / "data"))
+    from app.config import get_settings
+    from app.main import create_app
+
+    settings = get_settings()
+    (settings.films_dir / "testfilm.yaml").write_text(TESTFILM_YAML, encoding="utf-8")
+
+    def make():
+        app = create_app()
+        return TestClient(app)
+
+    return make
+
+
 def make_png(color=(200, 120, 80), size=(32, 24)) -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", size, color).save(buf, format="PNG")
