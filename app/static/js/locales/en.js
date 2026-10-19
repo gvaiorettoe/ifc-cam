@@ -83,4 +83,8 @@ export default {
   addDescription: "Add a description", adjust: "Adjust", webCamera: "Web camera",
   cameraMetadataUnavailable: "Lens details unavailable from camera", noLocationRecorded: "No location recorded",
   locationMissingHint: "Enable location while shooting to see a map here", photoMap: "Photo location map",
+  tabShooting: "Shooting", tabDeveloped: "Developed", tabImported: "Imported",
+  searchRollsPh: "Search rolls or films", listView: "List", shelfView: "Shelf",
+  noShootingRolls: "No roll in progress — start one in Film mode", noDevelopedRolls: "No developed rolls yet",
+  noImportedRolls: "No imported rolls", noSearchResult: "No matching rolls",
 };

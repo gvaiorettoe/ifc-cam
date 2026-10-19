@@ -80,4 +80,8 @@ export default {
   addDescription: "添加说明", adjust: "调整", webCamera: "网页相机",
   cameraMetadataUnavailable: "相机未提供镜头参数", noLocationRecorded: "未记录拍摄地点",
   locationMissingHint: "拍摄时开启定位后，这里会显示地图", photoMap: "拍摄地点地图",
+  tabShooting: "拍摄中", tabDeveloped: "已成片", tabImported: "导入卷",
+  searchRollsPh: "搜索卷名或胶卷名", listView: "列表", shelfView: "胶卷架",
+  noShootingRolls: "没有在拍的卷——去胶片模式开一卷", noDevelopedRolls: "还没有成片胶卷",
+  noImportedRolls: "还没有导入卷", noSearchResult: "没有匹配的卷",
 };

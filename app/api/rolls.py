@@ -18,7 +18,7 @@ router = APIRouter()
 class CreateRoll(BaseModel):
     film_id: str
     name: str | None = None
-    half_mode: str = "full"  # "full" | "twin" | "note"（决策 #29）
+    half_mode: str = "full"  # 新卷 UI: full(135) | twin(半格相机); note 仅兼容旧卷
 
 
 def _now() -> str:
@@ -36,7 +36,7 @@ def _display(roll: dict) -> str:
 
 def _roll_summary(request: Request, roll: dict) -> dict:
     profile = request.app.state.profiles.get(roll["film_id"] or "")
-    return {
+    summary = {
         "id": roll["id"], "name": roll["name"], "kind": roll["kind"],
         "film_id": roll["film_id"],
         "film_name": profile.name if profile else None,
@@ -44,9 +44,19 @@ def _roll_summary(request: Request, roll: dict) -> dict:
         "capacity": roll["capacity"], "shot_count": roll["shot_count"],
         "status": roll["status"], "half_mode": roll["half_mode"],
         "display": _display(roll),
+        "current_seq": roll["current_seq"], "current_slot": roll["current_slot"],
         "pending_advance": bool(roll["pending_advance"]),  # 前端刷新/重进恢复扳手状态
         "started_at": roll["started_at"], "developed_at": roll["developed_at"],
     }
+    # W3：冲洗中的卷随摘要带出冲扫进度（胶卷架置灰 + 进度条直接读它）
+    if roll["status"] == "developing":
+        task = latest_develop_task(request.app.state.db, roll["id"])
+        if task:
+            summary["develop_progress"] = {
+                "done": task["done_count"], "total": task["total"],
+                "task_status": task["status"],
+            }
+    return summary
 
 
 def _frame_out(conn, f: dict, expose_photo: bool) -> dict:
@@ -161,10 +171,18 @@ def _get_shooting_roll(request: Request, roll_id: int) -> dict:
 
 @router.post("/api/rolls/{roll_id}/shoot", status_code=201)
 async def shoot_frame(
-    request: Request, roll_id: int, file: UploadFile, ev: float = Form(0.0)
+    request: Request, roll_id: int, file: UploadFile, ev: float = Form(0.0),
+    lat: float | None = Form(None), lng: float | None = Form(None),
+    location_name: str | None = Form(None), camera_model: str | None = Form(None),
 ):
     if abs(ev) > 3.0:
         raise HTTPException(status_code=400, detail="ev 超出 ±3 范围")
+    if (lat is None) != (lng is None) or (lat is not None and not (-90 <= lat <= 90 and -180 <= lng <= 180)):
+        raise HTTPException(status_code=400, detail="定位坐标无效")
+    if location_name and len(location_name) > 120:
+        raise HTTPException(status_code=400, detail="地点名称过长")
+    if camera_model and len(camera_model) > 100:
+        raise HTTPException(status_code=400, detail="设备名称过长")
     conn = request.app.state.db
     roll = _get_shooting_roll(request, roll_id)
     state = _state_from(request, roll)
@@ -178,23 +196,44 @@ async def shoot_frame(
     data = await file.read()
     storage = request.app.state.storage
     original_rel = storage.save_original(data, (file.filename or "png").rsplit(".", 1)[-1])
-    img = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"), dtype=np.float32)
+    source = Image.open(io.BytesIO(data))
+    from app.api.photos import _image_metadata
+    metadata = _image_metadata(source)
+    img = np.asarray(source.convert("RGB"), dtype=np.float32)
     photo_id = insert_photo(conn, {
         "file_path": original_rel, "rendered_path": None,
-        "created_at": _now(), "lat": None, "lng": None, "location_name": None,
+        "created_at": _now(), "lat": lat, "lng": lng, "location_name": location_name,
         "orientation": "landscape" if img.shape[1] >= img.shape[0] else "portrait",
         "mode": "film_raw", "film_id": roll["film_id"], "live_video_path": None,
         "halfframe_group_id": None, "trip_id": None, "render_status": "full",
+        **metadata, "camera_model": metadata["camera_model"] or camera_model,
+        "iso": metadata["iso"] or (
+            request.app.state.profiles[roll["film_id"]].iso
+            if roll["film_id"] in request.app.state.profiles else None),
+        "capture_ev": ev, "file_size": len(data),
     })
     frame_id = insert_frame(conn, {
         "roll_id": roll_id, "seq": frame["seq"], "photo_id": photo_id,
         "half_type": frame["half_type"], "half_slot": frame["half_slot"],
         "note": None, "note_status": "blank", "archive_note": None, "ev": ev,
     })
+    note_frame_id = None
+    note_text = None
+    if frame["half_type"] == "twin":
+        if frame["half_slot"] == "A":
+            note_frame_id = frame_id
+        else:
+            first = next((f for f in list_frames(conn, roll_id)
+                          if f["seq"] == frame["seq"] and f["half_slot"] == "A"), None)
+            if first:
+                note_frame_id, note_text = first["id"], first["note"]
+    elif frame["half_type"] == "note":  # 旧版画幅兼容
+        note_frame_id = frame_id
     _persist_state(request, roll_id, state)
     return {
         "frame_id": frame_id, "seq": frame["seq"], "half_slot": frame["half_slot"],
         "half_type": frame["half_type"], "note_status": frame["note_status"],
+        "note_frame_id": note_frame_id, "note_text": note_text,
         "display": state.display, "shot_count": state.shot_count,
     }
 

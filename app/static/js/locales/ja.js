@@ -83,4 +83,8 @@ export default {
   addDescription: "説明を追加", adjust: "調整", webCamera: "ウェブカメラ",
   cameraMetadataUnavailable: "レンズ情報を取得できません", noLocationRecorded: "撮影場所がありません",
   locationMissingHint: "撮影時に位置情報を有効にすると地図が表示されます", photoMap: "撮影場所の地図",
+  tabShooting: "撮影中", tabDeveloped: "現像済み", tabImported: "読込卷",
+  searchRollsPh: "巻名・フィルム名で検索", listView: "リスト", shelfView: "棚",
+  noShootingRolls: "撮影中の巻なし——フィルムモードで新巻を", noDevelopedRolls: "現像済みの巻なし",
+  noImportedRolls: "読み込んだ巻なし", noSearchResult: "一致する巻なし",
 };

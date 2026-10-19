@@ -78,6 +78,23 @@ def test_develop_allows_lone_a_slot(client):
     assert _wait_task(client, resp.json()["task_id"])["status"] == "done"
 
 
+def test_develop_preserves_two_half_photos_and_shared_note(client):
+    rid = open_roll(client, half_mode="twin")
+    first = client.post(f"/api/rolls/{rid}/shoot",
+                        files={"file": ("a.png", make_png((200, 80, 80)), "image/png")}).json()
+    client.patch(f"/api/frames/{first['frame_id']}/note", json={"note": "同一格的旁注"})
+    client.post(f"/api/rolls/{rid}/advance")
+    client.post(f"/api/rolls/{rid}/shoot",
+                files={"file": ("b.png", make_png((80, 80, 200)), "image/png")})
+    task = client.post(f"/api/rolls/{rid}/develop").json()["task_id"]
+    assert _wait_task(client, task)["status"] == "done"
+    frames = client.get(f"/api/rolls/{rid}").json()["frames"]
+    assert [(f["seq"], f["half_slot"], f["note"]) for f in frames] == [
+        (1, "A", "同一格的旁注"), (1, "B", None),
+    ]
+    assert all(f["rendered_url"] for f in frames)
+
+
 def test_task_persisted_and_404(client):
     rid = open_roll(client)
     _shoot_advance(client, rid, (7, 7, 7))
@@ -85,3 +102,30 @@ def test_task_persisted_and_404(client):
     body = _wait_task(client, task_id)
     assert body["status"] == "done"  # 从 DB 读到，非内存字典
     assert client.get("/api/tasks/nope").status_code == 404
+
+
+def test_develop_progress_exposed_on_roll_summary(client):
+    """W3：冲洗中的卷在列表/详情里带冲扫进度，前端不再另查任务。"""
+    rid = open_roll(client)
+    for color in ((120, 90, 60), (60, 90, 120), (90, 120, 60)):
+        _shoot_advance(client, rid, color)
+    resp = client.post(f"/api/rolls/{rid}/develop")
+    task_id = resp.json()["task_id"]
+    # 任务很快，冲洗中窗口是竞态：轮询到进度出现为止（而不是断言单次时序）
+    progress = None
+    deadline = time.time() + 10
+    while time.time() < deadline and progress is None:
+        roll = client.get("/api/rolls").json()["rolls"][0]
+        if roll["status"] == "developing" and roll.get("develop_progress"):
+            progress = roll["develop_progress"]
+        else:
+            time.sleep(0.02)
+    assert progress is not None, "developing 期间应能在卷摘要里读到冲扫进度"
+    assert progress["total"] >= 1 and progress["done"] <= progress["total"]
+    detail = client.get(f"/api/rolls/{rid}").json()
+    if detail["status"] == "developing":
+        assert detail["develop_progress"]["total"] == progress["total"]
+    result = _wait_task(client, task_id)
+    assert result["status"] == "done"
+    after = client.get("/api/rolls").json()["rolls"][0]
+    assert after["status"] == "developed"

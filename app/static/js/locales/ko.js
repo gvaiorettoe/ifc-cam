@@ -83,4 +83,8 @@ export default {
   addDescription: "설명 추가", adjust: "조정", webCamera: "웹 카메라",
   cameraMetadataUnavailable: "렌즈 정보를 사용할 수 없음", noLocationRecorded: "촬영 위치 없음",
   locationMissingHint: "촬영 중 위치를 켜면 여기에 지도가 표시됩니다", photoMap: "촬영 위치 지도",
+  tabShooting: "촬영 중", tabDeveloped: "현상 완료", tabImported: "가져온 롤",
+  searchRollsPh: "롤·필름 이름 검색", listView: "목록", shelfView: "선반",
+  noShootingRolls: "촬영 중인 롤 없음——필름 모드에서 새 롤을", noDevelopedRolls: "현상된 롤 없음",
+  noImportedRolls: "가져온 롤 없음", noSearchResult: "일치하는 롤 없음",
 };

@@ -80,4 +80,8 @@ export default {
   addDescription: "加入說明", adjust: "調整", webCamera: "網頁相機",
   cameraMetadataUnavailable: "相機未提供鏡頭參數", noLocationRecorded: "未記錄拍攝地點",
   locationMissingHint: "拍攝時開啟定位後，這裡會顯示地圖", photoMap: "拍攝地點地圖",
+  tabShooting: "拍攝中", tabDeveloped: "已成片", tabImported: "匯入卷",
+  searchRollsPh: "搜尋卷名或膠卷名", listView: "列表", shelfView: "膠卷架",
+  noShootingRolls: "沒有在拍的卷——去膠片模式開一卷", noDevelopedRolls: "還沒有成片膠卷",
+  noImportedRolls: "還沒有匯入卷", noSearchResult: "沒有符合的卷",
 };
