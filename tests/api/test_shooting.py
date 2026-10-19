@@ -26,6 +26,20 @@ def test_shoot_advance_cycle_no_preview(client):
     assert _shoot(client, rid).status_code == 201
 
 
+def test_trial_roll_has_twelve_frames_and_is_marked_virtual(client):
+    opened = client.post("/api/rolls", json={"film_id": "qingri100", "trial": True})
+    assert opened.status_code == 201
+    roll = opened.json()
+    assert roll["capacity"] == 12 and roll["virtual"] is True
+    rid = roll["id"]
+    for frame in range(12):
+        assert _shoot(client, rid).status_code == 201
+        advanced = client.post(f"/api/rolls/{rid}/advance")
+        assert advanced.status_code == 200
+        assert advanced.json()["roll_full"] is (frame == 11)
+    assert _shoot(client, rid).status_code == 409
+
+
 def test_shooting_roll_hides_photos_preview_reveals(client):
     """决策 #30：拍摄中卷 detail 不带照片 URL；preview 显式入口可见。"""
     rid = open_roll(client)
@@ -62,17 +76,28 @@ def test_note_mode_blank_not_blocking_then_write(client):
     assert resp.status_code == 409
 
 
-def test_twin_path_and_no_note_on_twin(client):
-    """双影：A 拍完必须拍 B；双影格不能写字（决策 #29）。"""
+def test_twin_pair_shares_note_on_a(client):
+    """半格相机两张照片共用 A 上的旁注，B 不另存文字。"""
     rid = open_roll(client, half_mode="twin")
     ra = _shoot(client, rid).json()
-    assert ra["half_slot"] == "A"
+    assert ra["half_slot"] == "A" and ra["note_frame_id"] == ra["frame_id"]
+    written = client.patch(f"/api/frames/{ra['frame_id']}/note",
+                           json={"note": "海边的一格"})
+    assert written.status_code == 200 and written.json()["note"] == "海边的一格"
     adv = client.post(f"/api/rolls/{rid}/advance").json()
     assert adv["travel"] == "half" and adv["display"] == "第 1 格·B"
     rb = _shoot(client, rid).json()
-    assert rb["half_slot"] == "B"
+    assert rb["half_slot"] == "B" and rb["note_frame_id"] == ra["frame_id"]
+    assert rb["note_text"] == "海边的一格"
     resp = client.patch(f"/api/frames/{rb['frame_id']}/note", json={"note": "补"})
-    assert resp.status_code == 409  # 双影格永远无文字
+    assert resp.status_code == 409
+    edited = client.patch(f"/api/frames/{ra['frame_id']}/note",
+                          json={"note": "第二张拍完后补记"})
+    assert edited.status_code == 200
+    detail = client.get(f"/api/rolls/{rid}").json()
+    assert [(f["half_slot"], f["note"]) for f in detail["frames"]] == [
+        ("A", "第二张拍完后补记"), ("B", None),
+    ]
     adv2 = client.post(f"/api/rolls/{rid}/advance").json()
     assert adv2["travel"] == "half" and adv2["display"] == "第 2 格"
 
@@ -111,3 +136,21 @@ def test_twin_36a_then_36b(client):
     adv = client.post(f"/api/rolls/{rid}/advance").json()
     assert adv["roll_full"] is True
     assert _shoot(client, rid).status_code == 409
+
+
+def test_trial_roll_twin_boundary_12a_then_12b(client):
+    """12 格体验卷双影边界：12A 后仍可拍 12B，12B 过片即拍满。"""
+    opened = client.post("/api/rolls",
+                         json={"film_id": "qingri100", "half_mode": "twin", "trial": True})
+    assert opened.status_code == 201
+    rid = opened.json()["id"]
+    for _ in range(22):   # 11 对 A/B → 推进到第 12 格 A 位
+        assert _shoot(client, rid).status_code == 201
+        assert client.post(f"/api/rolls/{rid}/advance").status_code == 200
+    r = _shoot(client, rid)   # 12A
+    assert r.status_code == 201 and r.json()["half_slot"] == "A" and r.json()["seq"] == 12
+    assert client.post(f"/api/rolls/{rid}/advance").json()["travel"] == "half"
+    r = _shoot(client, rid)   # 12B 仍可拍（同 seq 12，不超容量）
+    assert r.status_code == 201 and r.json()["half_slot"] == "B" and r.json()["seq"] == 12
+    assert client.post(f"/api/rolls/{rid}/advance").json()["roll_full"] is True
+    assert _shoot(client, rid).status_code == 409   # 拍满

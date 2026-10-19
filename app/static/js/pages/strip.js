@@ -1,6 +1,6 @@
 import { api, fileURL } from "../api.js";
 import { el, go } from "../main.js";
-import { t, applyLanguage, formatFramePosition } from "../i18n.js";
+import { t, applyLanguage, formatFramePosition, formatCount } from "../i18n.js";
 
 function openPhoto(src) {
   const big = el(`<div style="position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:40;
@@ -215,7 +215,7 @@ export async function renderStrip(root, params) {
   if (roll.status === "shooting") {
     const page = el(`<div class="page" style="align-items:center;justify-content:center;gap:16px;padding:32px">
       <h2 style="font-weight:500;letter-spacing:.06em">${roll.name}</h2>
-      <p class="tag">${t("stillShooting")} · ${formatFramePosition(roll)} · ${t("shotCount").replace("{n}", roll.shot_count)}</p>
+      <p class="tag">${t("stillShooting")} · ${formatFramePosition(roll)} · ${formatCount("shotCount", roll.shot_count)}</p>
       <p class="tag" style="text-align:center;line-height:1.9">${t("darkbagHint")}</p>
       <button class="btn primary" id="cont">${t("continueShooting")}</button>
       <button class="btn" id="peek">${t("peekEntry")}</button>
@@ -265,7 +265,7 @@ export async function renderStrip(root, params) {
     <div class="page-topbar">
       <button class="page-back" id="back" aria-label="${t("shelf")}">‹</button>
       <div class="page-topbar-copy"><strong class="page-topbar-title">${roll.name}</strong>
-        <span class="tag">${roll.film_name || t("importedRoll")} · ${t("photosCount").replace("{n}", roll.shot_count)}</span></div>
+        <span class="tag">${roll.film_name || t("importedRoll")}${roll.virtual ? ` · ${t("trialRoll")}` : ""} · ${formatCount("photosCount", roll.shot_count)}</span></div>
     </div>
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
       <div class="filmstrip" style="margin:0 12px;border-radius:14px">
