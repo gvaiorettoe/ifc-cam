@@ -2,6 +2,11 @@ import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
 import { shutter, ratchet } from "../sound.js";
+import { mountCameraFocus } from "../camera-focus.js";
+import { mountCameraZoom } from "../camera-zoom.js";
+import { captureLocation, appendCaptureLocation } from "../capture-location.js";
+
+const BACK_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg>`;
 
 export async function renderFilm(root, params) {
   const rollId = params.get("roll");
@@ -12,103 +17,120 @@ export async function renderFilm(root, params) {
     go(shooting ? `/shoot/film?roll=${shooting.id}` : "/films");
     return;
   }
-  let ev = 0, flash = "auto", locked = false;
+  let flash = "off", locked = false;
   // 状态恢复（GPT 评审修正）：刷新/重进时从后端恢复过片状态，不丢进度
   let needAdvance = !!roll.pending_advance;
   // 计数拆分（技术修正 #8）：格位与已拍张数分开；display 为后端数据不翻译
   const counterText = (r) => `${r.display} ｜ ${t("shotCount").replace("{n}", r.shot_count)}`;
 
-  const page = el(`<div class="page shoot-page">
-    <div class="shoot-topbar" style="position:relative;display:flex;justify-content:center;padding:10px">
-      <button class="bkbtn" id="home" aria-label="返回"
-        style="position:absolute;left:8px;top:50%;transform:translateY(-50%)">‹</button>
-      <button class="btn" id="flash"></button>
+  const page = el(`<div class="page shoot-page film-camera">
+    <div class="shoot-topbar">
+      <button class="camera-icon-button" id="home" aria-label="${t("back")}">${BACK_ICON}</button>
+      <div class="shoot-title"></div>
+      <button class="camera-icon-button camera-flash" id="flash" aria-label="${t("flashAuto")}"></button>
     </div>
-    <div class="viewfinder" style="margin:2px 12px;border-radius:14px">
+    <div class="viewfinder">
       <video autoplay playsinline muted></video>
-      <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;
-        border:1.5px solid rgba(255,255,255,.85);border-radius:6px;pointer-events:none"></div>
-      <span class="chip chip-iso">ISO ${roll.iso ?? "—"}</span>
-      <span class="chip chip-ctr" id="counter">${counterText(roll)}</span>
+      <div class="viewfinder-shade"></div>
+      <div class="camera-meta"><span class="camera-iso">ISO ${roll.iso ?? "—"}</span>
+        <span id="counter">${counterText(roll)}</span></div>
+      <span class="camera-gesture-hint"></span>
+      <button id="frame-note" class="camera-frame-note-entry" hidden></button>
       <div id="blackout" style="position:absolute;inset:0;background:#000;opacity:0;pointer-events:none"></div>
-      <div id="notefloat" style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none"
-           class="glass"></div>
+      <div id="notefloat" class="camera-note-float" style="display:none"></div>
     </div>
-    <div class="shoot-ev" style="display:flex;align-items:center;gap:10px;padding:0 18px">
-      <span class="tag">−3</span>
-      <input id="ev" type="range" min="-3" max="3" step="0.5" value="0" style="flex:1">
-      <span class="tag">+3</span>
-      <span id="evv" class="tag" style="min-width:44px;text-align:right;opacity:1">EV 0</span>
+    <div class="shoot-modes" id="modes">
+      <button class="smode" data-m="full" data-i18n="modeFull">135画幅</button>
+      <button class="smode" data-m="twin" data-i18n="modeTwin">半格相机</button>
+      ${roll.half_mode === "note" ? `<button class="smode" data-m="note" data-i18n="modeNote">随手记</button>` : ""}
     </div>
-    <div class="shoot-modes" id="modes" style="display:flex;justify-content:center;gap:8px;padding:10px 0 2px">
-      <button class="btn smode" data-m="full" data-i18n="modeFull">整格</button>
-      <button class="btn smode" data-m="twin" data-i18n="modeTwin">双影</button>
-      <button class="btn smode" data-m="note" data-i18n="modeNote">随手记</button>
-    </div>
-    <div class="glass shoot-bar" style="margin:10px;display:flex;align-items:center;justify-content:space-between;padding:12px">
-      <button class="btn" id="develop" data-i18n="develop">冲洗</button>
-      <button id="shutter" style="width:70px;height:70px;border-radius:50%;border:3px solid var(--ink);
-        background:transparent;display:flex;align-items:center;justify-content:center;padding:0">
-        <i style="width:56px;height:56px;border-radius:50%;background:#fdfbf4;display:block;
-          box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)"></i>
-      </button>
-      <div id="lever" role="button" aria-label="${t("lever")}" style="width:64px;height:64px;position:relative;
-        touch-action:none;opacity:.45;cursor:pointer">
-        <div class="arc" style="position:absolute;inset:-7px;border-radius:50%;border:1.5px dashed var(--accent);
-          border-bottom-color:transparent;border-left-color:transparent;transform:rotate(-10deg);
-          opacity:0;transition:opacity .15s"></div>
-        <div class="arm" style="position:absolute;left:50%;top:50%;width:32px;height:10px;margin-top:-5px;
-          border-radius:5px;transform-origin:left center;transform:rotate(-35deg);
-          background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 82%,#fff),var(--ink))"></div>
-        <div class="hub" style="position:absolute;left:50%;top:50%;width:25px;height:25px;border-radius:50%;
-          transform:translate(-50%,-50%);
-          background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--ink) 68%,#fff),var(--ink) 68%)"></div>
-      </div>
+    <div class="shoot-bar">
+      <div class="camera-side"><button class="camera-side-button" id="develop">
+        <span class="camera-side-icon">◌</span><span data-i18n="develop">冲洗</span></button></div>
+      <button id="shutter" class="shutter-button" aria-label="${t("shoot")}" disabled><i></i></button>
+      <div class="camera-side camera-side-lever"><div id="lever" class="camera-lever" role="button" tabindex="0" aria-label="${t("lever")}">
+        <div class="arc"></div><div class="arm"></div><div class="hub"></div>
+      </div><span class="lever-label">${t("lever")}</span></div>
     </div>
   </div>`);
   root.append(page);
+  page.querySelector(".shoot-title").textContent = roll.name || t("filmMode");
 
   // 文案同步就绪，摄像头并行初始化（权限未决期间顶栏不留空）
   const video = page.querySelector("video");
+  const focus = mountCameraFocus(page.querySelector(".viewfinder"), video);
+  // 双指变焦与单指对焦共存：第二指落下时对焦手势让位（对焦框与锁定保留）
+  mountCameraZoom(page.querySelector(".viewfinder"), video,
+    { onConflict: () => focus.cancelGesture() });
+  const noteEntry = page.querySelector("#frame-note");
+  let activeNoteFrameId = null;
+  let activeNoteSeq = null;
+  let activeNoteText = "";
+  const showNoteEntry = (frameId, seq, text = "") => {
+    activeNoteFrameId = frameId;
+    activeNoteSeq = seq;
+    activeNoteText = text || "";
+    noteEntry.hidden = !frameId;
+    noteEntry.textContent = activeNoteText ? t("frameNoteEdit") : t("frameNoteAction");
+    if (frameId) page.querySelector(".camera-gesture-hint")?.classList.add("dismissed");
+  };
+  if (roll.half_mode === "twin") {
+    const first = roll.frames?.find((f) => f.seq === roll.current_seq
+      && f.half_slot === "A" && f.half_type === "twin");
+    if (first) showNoteEntry(first.id, first.seq, first.note);
+  }
   const flashBtn = page.querySelector("#flash");
   const flashLabel = () => ({ off: t("flashOff"), on: t("flashOn"), auto: t("flashAuto") })[flash];
-  flashBtn.textContent = flashLabel();
+  const paintFlash = () => {
+    flashBtn.innerHTML = `ϟ<span class="camera-flash-state">${flash === "auto" ? "A" : flash === "off" ? "×" : ""}</span>`;
+    flashBtn.setAttribute("aria-label", flashLabel());
+    flashBtn.style.color = flash === "off" ? "#aaa" : "#f3c46b";
+  };
+  paintFlash();
   flashBtn.onclick = () => {
     flash = { off: "on", on: "auto", auto: "off" }[flash];
-    flashBtn.textContent = flashLabel();
+    paintFlash();
   };
-  page.querySelector("#ev").oninput = (e) => {
-    ev = parseFloat(e.target.value);
-    page.querySelector("#evv").textContent = `EV ${ev > 0 ? `+${ev}` : `${ev}`}`;
-  };
-  // 半格三模式格间切换（§5.3，后端强制：待过片/双影 B 格不可切，409 兜底）
+  // 两种画幅可在完整画格之间切换；半格 B 尚未拍完时锁定。
   let halfMode = roll.half_mode || "full";
+  let currentSlot = roll.current_slot;
   const smodes = [...page.querySelectorAll(".smode")];
   const paintSmodes = () => smodes.forEach((b) => {
     const on = b.dataset.m === halfMode;
-    b.style.background = on ? "var(--ink)" : "";
-    b.style.color = on ? "var(--bg)" : "";
-    b.style.borderColor = on ? "var(--ink)" : "";
-    b.disabled = needAdvance;
+    b.classList.toggle("selected", on);
+    b.disabled = needAdvance || currentSlot === "B";
   });
   smodes.forEach((b) => (b.onclick = async () => {
     if (b.dataset.m === halfMode) return;
     try {
       const r = await api.setMode(rollId, b.dataset.m);
       halfMode = r.half_mode ?? b.dataset.m;
+      showNoteEntry(null, null);
       paintSmodes();
     } catch (e) { alert(e.message); }
   }));
   paintSmodes();
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
-    .then((s) => { video.srcObject = s; })
-    .catch(() => page.querySelector(".viewfinder").prepend(
-      el(`<p style="color:#fff;padding:24px">${t("noCamera")}</p>`)));
+  const cameraRequest = navigator.mediaDevices?.getUserMedia
+    ? navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+    : Promise.reject(new Error("camera unavailable"));
+  cameraRequest
+    .then((s) => {
+      if (!page.isConnected) { s.getTracks().forEach((tr) => tr.stop()); return; }
+      video.srcObject = s;
+      video.onloadedmetadata = () => (page.querySelector("#shutter").disabled = false);
+    })
+    .catch(() => page.querySelector(".viewfinder").append(
+      el(`<p class="camera-error">${t("noCamera")}</p>`)));
   // 左上 ‹ 回主页：退出前停摄像头流
   page.querySelector("#home").onclick = () => {
     video.srcObject?.getTracks().forEach((tr) => tr.stop());
     go("/");
   };
+  const stopOnLeave = () => {
+    video.srcObject?.getTracks().forEach((tr) => tr.stop());
+    window.removeEventListener("hashchange", stopOnLeave);
+  };
+  window.addEventListener("hashchange", stopOnLeave);
 
   const lever = page.querySelector("#lever");
   const leverArm = lever.querySelector(".arm");
@@ -134,22 +156,29 @@ export async function renderFilm(root, params) {
     navigator.vibrate?.([40, 60, 40]);
   };
 
-  // 随手记小浮层：拍 A 格后弹出，不遮挡取景器（§5.3）；
-  // 决策 #29：「稍后再写」直接收起，不阻塞过片，封卷前可在拉卷页补写
-  function noteFloat(frameId) {
+  // 半格 A/B 共用一条旁注，存于 A；旧版 note 画幅仍可编辑。
+  function noteFloat(frameId, initialText = "", shared = false) {
     const box = page.querySelector("#notefloat");
     box.style.display = "flex";
     box.innerHTML = "";
-    box.append(el(`<div style="display:flex;gap:8px;align-items:center;padding:8px 12px">
-      <input id="nf" placeholder="${t("notePlaceholder")}" style="border:none;border-bottom:1px dashed var(--hairline);background:transparent;outline:none;font-family:inherit;width:150px">
-      <button class="btn" id="nfmic" style="padding:6px 10px">🎙</button>
-      <button class="btn primary" id="nfok" style="padding:6px 14px">${t("done")}</button>
-      <button class="btn" id="nflater" style="padding:6px 10px">${t("later")}</button>
+    box.append(el(`<div class="camera-note-form">
+      <strong>${shared ? t("frameNoteAction") : t("noteTitle")}</strong>
+      ${shared ? `<p>${t("frameNoteShared")}</p>` : ""}
+      <textarea id="nf" rows="2" placeholder="${t("notePlaceholder")}"></textarea>
+      <div class="camera-note-actions">
+        <button class="btn" id="nfmic" aria-label="🎙">🎙</button>
+        <button class="btn" id="nflater">${t("later")}</button>
+        <button class="btn primary" id="nfok">${t("done")}</button>
+      </div>
     </div>`));
+    box.querySelector("#nf").value = initialText;
     const hide = () => (box.style.display = "none");
     box.querySelector("#nfok").onclick = async () => {
-      await api.frameNote(frameId, { note: box.querySelector("#nf").value.trim() });
-      hide();
+      try {
+        const updated = await api.frameNote(frameId, { note: box.querySelector("#nf").value.trim() });
+        if (shared && activeNoteFrameId === frameId) showNoteEntry(frameId, activeNoteSeq, updated.note);
+        hide();
+      } catch (error) { alert(error.message); }
     };
     box.querySelector("#nflater").onclick = hide;   // 留白是合法结果，随时可补
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -160,10 +189,15 @@ export async function renderFilm(root, params) {
       rec.start();
     };
   }
+  noteEntry.onclick = () => {
+    if (activeNoteFrameId) noteFloat(activeNoteFrameId, activeNoteText, true);
+  };
 
   shutterBtn.onclick = async () => {
     if (locked) return;
+    if (!video.videoWidth) return;
     if (needAdvance) { reject(); return; }
+    page.querySelector("#notefloat").style.display = "none";
     locked = true;
     const bo = page.querySelector("#blackout");
     bo.style.opacity = 1;                        // 黑屏 ~0.2s 模拟反光板（§5.2-1）
@@ -174,13 +208,17 @@ export async function renderFilm(root, params) {
     const blob = await new Promise((r) => c.toBlob(r, "image/png"));
     const form = new FormData();
     form.append("file", blob, "frame.png");
-    form.append("ev", String(ev));
+    form.append("ev", String(focus.getEv()));
+    const cameraModel = video.srcObject?.getVideoTracks()[0]?.label;
+    if (cameraModel) form.append("camera_model", cameraModel.slice(0, 100));
+    appendCaptureLocation(form, await captureLocation());
     try {
       const r = await api.shoot(rollId, form);
       needAdvance = true;
       setLever(true);
       page.querySelector("#counter").textContent = counterText(r);
-      if (r.half_type === "note") noteFloat(r.frame_id);   // 随手记卷拍 A 格弹浮层
+      if (r.half_type === "twin") showNoteEntry(r.note_frame_id, r.seq, r.note_text);
+      else if (r.half_type === "note") noteFloat(r.frame_id); // 已有旧卷兼容
     } catch (e) {
       if (!/未过片/.test(e.message)) alert(e.message);
       else reject();
@@ -220,13 +258,16 @@ export async function renderFilm(root, params) {
     lever.querySelector(".arc").style.opacity = 0;
     const deg = (acc / 240) * 120;
     if (deg < 120) { armTo(0, true); return; }   // 没拖到位，弹回
+    page.querySelector("#notefloat").style.display = "none";
     navigator.vibrate?.(60);                     // 到位重震
     try {
       const r = await api.advance(rollId);
       needAdvance = false;
+      currentSlot = r.half_slot;
       setLever(false);
       armTo(0, true);                            // 到位弹回收尾
       page.querySelector("#counter").textContent = counterText(r);
+      if (activeNoteSeq !== r.seq) showNoteEntry(null, null);
       // 齿孔带走格动画（§5.4）：整格长、半格短
       const track = el(`<div class="sprocket-x moving"
         style="position:absolute;left:0;right:0;bottom:0"></div>`);
@@ -244,7 +285,7 @@ export async function renderFilm(root, params) {
     // 从帧数据估算（拍摄中卷可见帧元数据，不暴露原片，决策 #30）
     const frames = r.frames || [];
     const seqsWithB = new Set(frames.filter((f) => f.half_slot === "B").map((f) => f.seq));
-    const blankB = frames.filter((f) => f.half_slot === "A" && f.half_type !== "full"
+    const blankB = frames.filter((f) => f.half_slot === "A" && f.half_type === "twin"
       && !seqsWithB.has(f.seq)).length;   // 孤 A：B 位将留白
     const unwritten = frames.filter((f) => f.note_status === "blank"
       && f.half_type === "note").length;

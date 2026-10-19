@@ -157,5 +157,14 @@ export function mountCameraFocus(viewfinder, video) {
     if (!event.target.closest("button, input, textarea, a, [role='button']")) event.preventDefault();
   });
   paintExposure();
-  return { getEv: () => ev, isLocked: () => locked };
+  return {
+    getEv: () => ev,
+    isLocked: () => locked,
+    cancelGesture() {
+      // 双指变焦接管（职责分清）：取消本次单指手势；对焦框与已锁定状态保留
+      clearTimeout(holdTimer);
+      gesture = null;
+      focus.classList.remove("show-exposure");
+    },
+  };
 }

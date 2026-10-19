@@ -43,12 +43,38 @@
   background: linear-gradient(180deg,rgba(0,0,0,.24),transparent 19%,transparent 76%,rgba(0,0,0,.33));
 }
 .camera-gesture-hint {
-  position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+  position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%);
   white-space: nowrap; padding: 7px 11px; border-radius: 999px;
   color: #f1f1ef; background: rgba(0,0,0,.43); font-size: 11px;
   letter-spacing: .02em; pointer-events: none; transition: opacity .25s;
 }
 .camera-gesture-hint.dismissed { opacity: 0; }
+/* 焦段分组胶囊（决策 D3，参考飓风相机）：底部三档，当前档高亮；捏合时读数跟随 */
+.camera-zoom {
+  position: absolute; z-index: 5; left: 50%; bottom: 12px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 7px; pointer-events: none;
+}
+.camera-zoom-readout {
+  padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,.5);
+  color: #f5cb60; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  opacity: 0; transition: opacity .2s ease;
+}
+.camera-zoom-readout.show { opacity: 1; }
+.camera-zoom-pills {
+  display: flex; gap: 6px; padding: 4px; border-radius: 999px;
+  background: rgba(0,0,0,.42); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+.camera-zoom-pill {
+  display: flex; gap: 8px; align-items: center; border: none; border-radius: 999px;
+  padding: 6px 13px; background: transparent; color: #d7d8d8;
+  font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.camera-zoom-pill b { font-weight: 500; opacity: .75; transition: opacity .16s ease; }
+.camera-zoom-pill.active { background: rgba(245,203,96,.18); color: #f5cb60; }
+.camera-zoom-pill.active b { opacity: 1; }
+.camera-zoom-pill b.on { font-weight: 700; opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 .camera-focus {
   position: absolute; z-index: 4; left: 0; top: 0; width: 142px; height: 132px;
   opacity: 0; pointer-events: none; color: #f5cb60;
@@ -206,7 +232,8 @@
   .shoot-page .viewfinder { order: 1; margin: 6px 0 6px 6px; }
   .shoot-modes { position: absolute; bottom: 16px; left: 10px; right: 115px; z-index: 6; }
   .film-camera .camera-meta { top: 69px; }
-  .film-camera .camera-gesture-hint { bottom: 61px; }
+  .film-camera .camera-zoom { bottom: 62px; }
+  .film-camera .camera-gesture-hint { bottom: 104px; }
   .shoot-bar { order: 2; width: 110px; height: 100%; grid-template-columns: 1fr;
     grid-template-rows: 1fr 96px 1fr; padding: 8px; }
   .camera-side:first-child,.camera-side:last-child { justify-content: center; }
