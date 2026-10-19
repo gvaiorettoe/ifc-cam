@@ -15,7 +15,7 @@ export default {
   live: "라이브", half: "하프", on: "켬", off: "끔",
   focusHint: "탭하여 초점 · 길게 눌러 고정 · 위아래로 밀어 노출 · 두 손가락으로 줌", zoomWide: "광각", zoomStandard: "표준", zoomTele: "망원", focusLocked: "AE/AF 고정",
   modeFull: "135 포맷", modeTwin: "하프프레임 카메라", modeNote: "메모",
-  modeFullDesc: "한 프레임에 사진 한 장", frameNoteAction: "이 프레임 기록", frameNoteEdit: "프레임 기록 수정",
+  modeFullDesc: "한 프레임에 사진 한 장", frameNoteAction: "이 순간 기록", frameNoteEdit: "이 순간 편집",
   frameNoteShared: "A/B 두 사진이 이 메모를 함께 사용하며 사진 칸을 차지하지 않습니다.",
   filmSim: "필름 시뮬", loadFilm: "카메라에 장전", chooseFilm: "필름 선택",
   builtin: "기본", mine: "내 필름", importCube: "＋ 내 .cube 가져오기",

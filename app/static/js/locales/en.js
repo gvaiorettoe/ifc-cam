@@ -15,7 +15,7 @@ export default {
   live: "Live", half: "Half", on: "On", off: "Off",
   focusHint: "Tap to focus · Hold to lock · Swipe vertically for exposure · Pinch to zoom", zoomWide: "Wide", zoomStandard: "Std", zoomTele: "Tele", focusLocked: "AE/AF LOCK",
   modeFull: "135 format", modeTwin: "Half-frame camera", modeNote: "Note",
-  modeFullDesc: "One photo per frame", frameNoteAction: "Add a frame note", frameNoteEdit: "Edit frame note",
+  modeFullDesc: "One photo per frame", frameNoteAction: "Capture this moment", frameNoteEdit: "Edit this moment",
   frameNoteShared: "A and B share this note. It does not replace either photo.",
   filmSim: "Film Sim", loadFilm: "Load Film", chooseFilm: "Choose Film",
   builtin: "Built-in", mine: "Mine", importCube: "＋ Import my .cube",

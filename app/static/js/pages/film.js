@@ -162,7 +162,12 @@ export async function renderFilm(root, params) {
     box.style.display = "flex";
     box.innerHTML = "";
     box.append(el(`<div class="camera-note-form">
-      <strong>${shared ? t("frameNoteAction") : t("noteTitle")}</strong>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <strong>${shared ? t("frameNoteAction") : t("noteTitle")}</strong>
+        <button id="nfclose" aria-label="${t("back")}" style="width:30px;height:30px;flex:none;
+          border-radius:50%;border:none;cursor:pointer;padding:0 2px 2px 0;
+          background:rgba(255,255,255,.09);color:#f4f2ec;font-size:16px;line-height:1">‹</button>
+      </div>
       ${shared ? `<p>${t("frameNoteShared")}</p>` : ""}
       <textarea id="nf" rows="2" placeholder="${t("notePlaceholder")}"></textarea>
       <div class="camera-note-actions">
@@ -173,6 +178,7 @@ export async function renderFilm(root, params) {
     </div>`));
     box.querySelector("#nf").value = initialText;
     const hide = () => (box.style.display = "none");
+    box.querySelector("#nfclose").onclick = hide;   // 方案一：小号 ‹ 返回
     box.querySelector("#nfok").onclick = async () => {
       try {
         const updated = await api.frameNote(frameId, { note: box.querySelector("#nf").value.trim() });
@@ -190,7 +196,11 @@ export async function renderFilm(root, params) {
     };
   }
   noteEntry.onclick = () => {
-    if (activeNoteFrameId) noteFloat(activeNoteFrameId, activeNoteText, true);
+    // 方案二：再点一次「记录这一刻」= 收起浮层（开关式）
+    if (!activeNoteFrameId) return;
+    const box = page.querySelector("#notefloat");
+    if (box.style.display !== "none") { box.style.display = "none"; return; }
+    noteFloat(activeNoteFrameId, activeNoteText, true);
   };
 
   shutterBtn.onclick = async () => {

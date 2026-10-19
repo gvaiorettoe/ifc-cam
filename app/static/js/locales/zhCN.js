@@ -14,7 +14,7 @@ export default {
   live: "实况", half: "半格", on: "开", off: "关",
   focusHint: "轻触对焦 · 长按锁定 · 上下滑动调曝光 · 双指变焦", zoomWide: "广角", zoomStandard: "标准", zoomTele: "长焦", focusLocked: "AE/AF 锁定",
   modeFull: "135画幅", modeTwin: "半格相机", modeNote: "随手记",
-  modeFullDesc: "一格一张照片", frameNoteAction: "记录这一格", frameNoteEdit: "编辑这一格",
+  modeFullDesc: "一格一张照片", frameNoteAction: "记录这一刻", frameNoteEdit: "编辑这一刻",
   frameNoteShared: "A/B 两张照片共用这条旁注，不占照片位置",
   filmSim: "胶片模拟", loadFilm: "装入相机", chooseFilm: "选择胶卷",
   builtin: "自带", mine: "我的", importCube: "＋ 导入我的 .cube",

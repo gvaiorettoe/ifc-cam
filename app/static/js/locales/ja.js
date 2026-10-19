@@ -15,7 +15,7 @@ export default {
   live: "ライブ", half: "ハーフ", on: "オン", off: "オフ",
   focusHint: "タップでピント · 長押しで固定 · 上下スワイプで露出 · ピンチでズーム", zoomWide: "広角", zoomStandard: "標準", zoomTele: "望遠", focusLocked: "AE/AFロック",
   modeFull: "135判", modeTwin: "ハーフカメラ", modeNote: "メモ",
-  modeFullDesc: "1コマに1枚", frameNoteAction: "このコマに記録", frameNoteEdit: "コマの記録を編集",
+  modeFullDesc: "1コマに1枚", frameNoteAction: "この瞬間を記録", frameNoteEdit: "この瞬間を編集",
   frameNoteShared: "A/B の2枚で共有するメモです。写真の枠は使いません。",
   filmSim: "フィルムシミュ", loadFilm: "カメラに装填", chooseFilm: "フィルムを選ぶ",
   builtin: "内蔵", mine: "マイ", importCube: "＋ 自分の .cube を読み込む",
