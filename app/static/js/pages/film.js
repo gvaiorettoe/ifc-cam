@@ -178,12 +178,17 @@ export async function renderFilm(root, params) {
         <button class="btn primary" id="nfok">${t("done")}</button>
       </div>
     </div>`));
-    box.querySelector("#nf").value = initialText;
+    box.querySelector("#nf").value = localStorage.getItem(`filmNoteDraft.${frameId}`)
+      ?? initialText;   // 未保存草稿优先于已存文字（草稿更新，技术修正 #9）
+    const ta = box.querySelector("#nf");
+    ta.oninput = () =>
+      localStorage.setItem(`filmNoteDraft.${frameId}`, ta.value);   // 逐字暂存
     const hide = () => (box.style.display = "none");
     box.querySelector("#nfclose").onclick = hide;   // 方案一：小号 ‹ 返回
     box.querySelector("#nfok").onclick = async () => {
       try {
         const updated = await api.frameNote(frameId, { note: box.querySelector("#nf").value.trim() });
+        localStorage.removeItem(`filmNoteDraft.${frameId}`);        // 已入库，清草稿
         if (shared && activeNoteFrameId === frameId) showNoteEntry(frameId, activeNoteSeq, updated.note);
         hide();
       } catch (error) { alert(error.message); }
