@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app.rolls.machine import RollError, RollState, advance, set_mode, shoot
 from app.store.db import (
-    get_photo, get_roll, insert_frame, insert_photo, insert_roll,
+    get_photo, get_roll, get_setting, insert_frame, insert_photo, insert_roll,
     latest_frame, list_frames, list_rolls, update_roll,
 )
 
@@ -234,12 +234,15 @@ async def shoot_frame(
                 note_frame_id, note_text = first["id"], first["note"]
     elif frame["half_type"] == "note":  # 旧版画幅兼容
         note_frame_id = frame_id
+    if get_setting(conn, "free_advance", "0") == "1":
+        advance(state)   # 免过片模式：拍完自动过片，快门不锁定（规则由后端执行）
     _persist_state(request, roll_id, state)
     return {
         "frame_id": frame_id, "seq": frame["seq"], "half_slot": frame["half_slot"],
         "half_type": frame["half_type"], "note_status": frame["note_status"],
         "note_frame_id": note_frame_id, "note_text": note_text,
         "display": state.display, "shot_count": state.shot_count,
+        "pending_advance": state.pending_advance,
     }
 
 

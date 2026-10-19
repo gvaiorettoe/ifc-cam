@@ -12,7 +12,18 @@ CREATE TABLE IF NOT EXISTS photos (
     film_id TEXT, live_video_path TEXT,
     halfframe_group_id TEXT, trip_id INTEGER,
     render_status TEXT NOT NULL DEFAULT 'full',
-    note TEXT
+    note TEXT,
+    is_favorite INTEGER NOT NULL DEFAULT 0,
+    view_count INTEGER NOT NULL DEFAULT 0,
+    camera_model TEXT,
+    focal_length_mm REAL,
+    aperture REAL,
+    iso INTEGER,
+    shutter_seconds REAL,
+    capture_ev REAL,
+    pixel_width INTEGER,
+    pixel_height INTEGER,
+    file_size INTEGER
 );
 CREATE TABLE IF NOT EXISTS rolls (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -56,12 +67,42 @@ CREATE TABLE IF NOT EXISTS film_profiles (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'builtin',
     lut_path TEXT, params_json TEXT, description TEXT
 );
+CREATE TABLE IF NOT EXISTS albums (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS album_photos (
+    album_id INTEGER NOT NULL,
+    photo_id INTEGER NOT NULL,
+    added_at TEXT NOT NULL,
+    PRIMARY KEY (album_id, photo_id)
+);
+CREATE TABLE IF NOT EXISTS memory_stickers (
+    memory_id TEXT PRIMARY KEY,
+    stickers_json TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS photo_memory_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    photo_id INTEGER NOT NULL,
+    memory_id TEXT,
+    created_at TEXT NOT NULL,
+    text TEXT NOT NULL DEFAULT '',
+    stickers_json TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX IF NOT EXISTS idx_photo_memory_entries_photo
+    ON photo_memory_entries(photo_id, id DESC);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
 
 _PHOTO_FIELDS = (
     "file_path", "rendered_path", "created_at", "lat", "lng", "location_name",
     "orientation", "mode", "film_id", "live_video_path", "halfframe_group_id", "trip_id",
-    "render_status", "note",
+    "render_status", "note", "camera_model", "focal_length_mm", "aperture",
+    "iso", "shutter_seconds", "capture_ev", "pixel_width", "pixel_height", "file_size",
 )
 
 
@@ -70,6 +111,23 @@ def init_db(db_path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(str(db_path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    # Existing local databases predate favorites; adding a nullable-free column keeps photos intact.
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(photos)")}
+    if "is_favorite" not in columns:
+        conn.execute("ALTER TABLE photos ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0")
+        conn.commit()
+    if "view_count" not in columns:
+        conn.execute("ALTER TABLE photos ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0")
+        conn.commit()
+    metadata_columns = {
+        "camera_model": "TEXT", "focal_length_mm": "REAL", "aperture": "REAL",
+        "iso": "INTEGER", "shutter_seconds": "REAL", "capture_ev": "REAL",
+        "pixel_width": "INTEGER", "pixel_height": "INTEGER", "file_size": "INTEGER",
+    }
+    for column, kind in metadata_columns.items():
+        if column not in columns:
+            conn.execute(f"ALTER TABLE photos ADD COLUMN {column} {kind}")
+    conn.commit()
     return conn
 
 
@@ -298,3 +356,12 @@ def trip_photo_count(conn, trip_id: int) -> int:
     return conn.execute(
         "SELECT COUNT(*) c FROM photos WHERE trip_id = ?", (trip_id,)
     ).fetchone()["c"]
+
+
+def get_setting(conn, key: str, default: str | None = None) -> str | None:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_setting(conn, key: str, value: str) -> None:
+    conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, value))

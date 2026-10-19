@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
-import { t, applyLanguage } from "../i18n.js";
+import { t, applyLanguage, formatFramePosition, formatCount } from "../i18n.js";
 import { shutter, ratchet } from "../sound.js";
 import { mountCameraFocus } from "../camera-focus.js";
 import { mountCameraZoom } from "../camera-zoom.js";
@@ -20,8 +20,9 @@ export async function renderFilm(root, params) {
   let flash = "off", locked = false;
   // 状态恢复（GPT 评审修正）：刷新/重进时从后端恢复过片状态，不丢进度
   let needAdvance = !!roll.pending_advance;
+  const lightAdvance = localStorage.getItem("lightAdvance") === "1";
   // 计数拆分（技术修正 #8）：格位与已拍张数分开；display 为后端数据不翻译
-  const counterText = (r) => `${r.display} ｜ ${t("shotCount").replace("{n}", r.shot_count)}`;
+  const counterText = (r) => `${formatFramePosition(r)} ｜ ${formatCount("shotCount", r.shot_count)}`;
 
   const page = el(`<div class="page shoot-page film-camera">
     <div class="shoot-topbar">
@@ -48,13 +49,14 @@ export async function renderFilm(root, params) {
       <div class="camera-side"><button class="camera-side-button" id="develop">
         <span class="camera-side-icon">◌</span><span data-i18n="develop">冲洗</span></button></div>
       <button id="shutter" class="shutter-button" aria-label="${t("shoot")}" disabled><i></i></button>
-      <div class="camera-side camera-side-lever"><div id="lever" class="camera-lever" role="button" tabindex="0" aria-label="${t("lever")}">
+      <div class="camera-side camera-side-lever"><div id="lever" class="camera-lever" role="button" tabindex="0" aria-label="${t(lightAdvance ? "lightAdvanceAction" : "lever")}">
         <div class="arc"></div><div class="arm"></div><div class="hub"></div>
-      </div><span class="lever-label">${t("lever")}</span></div>
+      </div><span class="lever-label">${t(lightAdvance ? "lightAdvanceAction" : "lever")}</span></div>
     </div>
   </div>`);
   root.append(page);
-  page.querySelector(".shoot-title").textContent = roll.name || t("filmMode");
+  page.querySelector(".shoot-title").textContent = roll.virtual
+    ? `${roll.name || t("filmMode")} · ${t("virtualRoll")}` : (roll.name || t("filmMode"));
 
   // 文案同步就绪，摄像头并行初始化（权限未决期间顶栏不留空）
   const video = page.querySelector("video");
@@ -224,8 +226,8 @@ export async function renderFilm(root, params) {
     appendCaptureLocation(form, await captureLocation());
     try {
       const r = await api.shoot(rollId, form);
-      needAdvance = true;
-      setLever(true);
+      needAdvance = !!r.pending_advance;   // 免过片模式下后端已自动过片
+      setLever(needAdvance);
       page.querySelector("#counter").textContent = counterText(r);
       if (r.half_type === "twin") showNoteEntry(r.note_frame_id, r.seq, r.note_text);
       else if (r.half_type === "note") noteFloat(r.frame_id); // 已有旧卷兼容
@@ -244,7 +246,7 @@ export async function renderFilm(root, params) {
     leverArm.style.transform = `rotate(${LEVER_REST + deg}deg)`;
   };
   lever.addEventListener("pointerdown", (e) => {
-    if (!needAdvance) return;
+    if (!needAdvance || lightAdvance) return;
     dragging = true; acc = 0; lastX = e.clientX;
     armTo(0, false);
     lever.querySelector(".arc").style.opacity = 1;   // 拖拽弧线引导（备选稿 v1 状态④）
@@ -262,12 +264,9 @@ export async function renderFilm(root, params) {
       lastRatchet = deg;
     }
   });
-  lever.addEventListener("pointerup", async () => {
-    if (!dragging) return;
-    dragging = false;
-    lever.querySelector(".arc").style.opacity = 0;
-    const deg = (acc / 240) * 120;
-    if (deg < 120) { armTo(0, true); return; }   // 没拖到位，弹回
+  const advanceOnce = async () => {
+    if (!needAdvance || locked) return;
+    locked = true;
     page.querySelector("#notefloat").style.display = "none";
     navigator.vibrate?.(60);                     // 到位重震
     try {
@@ -286,7 +285,22 @@ export async function renderFilm(root, params) {
       track.addEventListener("animationend", () => track.remove());
       if (r.roll_full) confirmDevelop(true);     // 拍满自动弹冲洗确认（§3.2-5）
     } catch (e) { alert(e.message); }
+    finally { locked = false; }
+  };
+  lever.addEventListener("pointerup", async () => {
+    if (!dragging) return;
+    dragging = false;
+    lever.querySelector(".arc").style.opacity = 0;
+    const deg = (acc / 240) * 120;
+    if (deg < 120) { armTo(0, true); return; }   // 没拖到位，弹回
+    await advanceOnce();
   });
+  if (lightAdvance) lever.onclick = () => advanceOnce();
+  lever.onkeydown = (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    advanceOnce();
+  };
   setLever(needAdvance);   // 状态恢复：待过片则扳手直接待命
 
   // 冲洗确认（§3.2-5）：列出照片数、空白半格数、未完成文字数；封卷不可继续拍摄、成片不可修改
