@@ -14,6 +14,7 @@ from app.film_engine.color import parse_cube
 from app.main import create_app
 
 BUILTIN_IDS = {"nuanyang400", "qingri100", "moji400"}
+BUILTIN_NAMES = {"nuanyang400": "暖色 400", "qingri100": "日光 100", "moji400": "黑白 400"}
 SRC_FILMS = Path("films")
 
 
@@ -27,6 +28,7 @@ def test_cold_start_seeds_three_builtin_films(tmp_path, monkeypatch):
         films = client.get("/api/films").json()
         ids = {f["id"] for f in films}
         assert BUILTIN_IDS <= ids
+        assert {f["id"]: f["name"] for f in films if f["id"] in BUILTIN_IDS} == BUILTIN_NAMES
         # 内置卷开箱即可开卷拍摄
         resp = client.post("/api/rolls", json={"film_id": "nuanyang400", "name": "第一卷"})
         assert resp.status_code == 201, resp.text
@@ -64,3 +66,20 @@ def test_seed_never_overwrites_existing_files(tmp_path, monkeypatch):
     # 其余两款内置卷仍被补齐
     assert (settings.films_dir / "qingri100.yaml").exists()
     assert (settings.films_dir / "moji400.yaml").exists()
+
+
+def test_existing_builtin_names_migrate_without_touching_custom_content(tmp_path, monkeypatch):
+    monkeypatch.setenv("APP_DATA_DIR", str(tmp_path / "data"))
+    settings = get_settings()
+    dst = settings.films_dir / "moji400.yaml"
+    source = (SRC_FILMS / "moji400.yaml").read_text(encoding="utf-8")
+    dst.write_text(source.replace("name: 黑白 400", "name: 墨纪 400") + "\n# 用户备注\n", encoding="utf-8")
+    custom = settings.films_dir / "nuanyang400.yaml"
+    custom.write_text((SRC_FILMS / "nuanyang400.yaml").read_text(encoding="utf-8")
+                      .replace("name: 暖色 400", "name: 我的暖色卷"), encoding="utf-8")
+    with TestClient(create_app()) as client:
+        names = {f["id"]: f["name"] for f in client.get("/api/films").json()}
+        assert names["moji400"] == "黑白 400"
+        assert names["nuanyang400"] == "我的暖色卷"
+    assert dst.read_text(encoding="utf-8") == source + "\n# 用户备注\n"
+    assert "name: 我的暖色卷" in custom.read_text(encoding="utf-8")

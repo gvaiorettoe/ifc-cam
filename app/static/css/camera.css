@@ -1,4 +1,5 @@
 .shoot-page {
+  position: relative;
   color: #f5f4f0;
   background: #08090b;
   overflow: hidden;
@@ -21,8 +22,24 @@
 .camera-icon-button svg { width: 19px; height: 19px; fill: none; stroke: currentColor;
   stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 .camera-icon-button:active, .camera-tool:active { transform: scale(.94); }
-.camera-flash { font-size: 19px; }
-.camera-flash-state { font-size: 10px; font-weight: 700; margin-left: 1px; align-self: flex-end; padding-bottom: 10px; }
+.camera-flash[data-mode="off"] { color: #a8a9ae; }
+.camera-flash[data-mode="auto"] { color: #e5e5e6; }
+.camera-flash[data-mode="on"] { color: #f5c34e; }
+.camera-flash-glyph { width: 23px !important; height: 23px !important; fill: currentColor !important;
+  stroke: none !important; overflow: visible; }
+.camera-flash[data-mode="off"] .camera-flash-glyph { fill: none !important; stroke: currentColor !important;
+  stroke-width: 1.8 !important; }
+.camera-flash-glyph text { fill: currentColor; stroke: none; }
+.camera-flash-glyph .flash-slash { stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; }
+.camera-flash.flash-changed .camera-flash-glyph { animation: flash-symbol-settle 190ms cubic-bezier(.23,1,.32,1); }
+@keyframes flash-symbol-settle { from { opacity: .45; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
+.camera-flash-toast { position: absolute; z-index: 9; left: 50%; top: 96px;
+  transform: translate(-50%,-7px); min-height: 28px; padding: 5px 12px;
+  border-radius: 999px; background: rgba(30,31,35,.86); color: #f5f4f0;
+  font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity 170ms ease-out, transform 170ms cubic-bezier(.23,1,.32,1); }
+.camera-flash-toast.visible { opacity: 1; transform: translate(-50%,0); }
+.normal-camera .camera-flash-toast { top: 30px; }
 .camera-toolrow {
   flex: none; display: flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 54px; padding: 4px 18px 8px;
@@ -30,9 +47,17 @@
 .camera-tool {
   min-width: 75px; height: 34px; padding: 0 14px; border: 1px solid #38393d;
   border-radius: 999px; background: #1a1b1f; color: #d7d8d8;
-  font-size: 12px; letter-spacing: .02em;
+  font-size: 12px; letter-spacing: .02em; white-space: nowrap;
 }
 .camera-tool.active { color: #f3c46b; border-color: #7b6138; background: #30281c; }
+.camera-format-switch { display: flex; gap: 10px; }
+.camera-format-option.selected { color: #e8f1ec; border-color: #86aa99; background: #29312f; }
+.camera-format-option:active { transform: scale(.96); }
+@media (max-width: 360px) {
+  .camera-toolrow { gap: 6px; padding-inline: 8px; }
+  .camera-format-switch { gap: 6px; }
+  .camera-tool { min-width: 0; padding-inline: 8px; font-size: 11px; }
+}
 .shoot-page .viewfinder {
   flex: 1; min-height: 0; margin: 0 10px; border-radius: 14px;
   background: #17191b; touch-action: none;
@@ -42,13 +67,6 @@
   position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(180deg,rgba(0,0,0,.24),transparent 19%,transparent 76%,rgba(0,0,0,.33));
 }
-.camera-gesture-hint {
-  position: absolute; bottom: 56px; left: 50%; transform: translateX(-50%);
-  white-space: nowrap; padding: 7px 11px; border-radius: 999px;
-  color: #f1f1ef; background: rgba(0,0,0,.43); font-size: 11px;
-  letter-spacing: .02em; pointer-events: none; transition: opacity .25s;
-}
-.camera-gesture-hint.dismissed { opacity: 0; }
 /* 焦段分组胶囊（决策 D3，参考飓风相机）：底部三档，当前档高亮；捏合时读数跟随 */
 .camera-zoom {
   position: absolute; z-index: 5; left: 50%; bottom: 12px; transform: translateX(-50%);
@@ -79,25 +97,25 @@
   position: absolute; z-index: 4; left: 0; top: 0; width: 142px; height: 132px;
   opacity: 0; pointer-events: none; color: #f5cb60;
   transform: translate(-999px,-999px) scale(1.06);
-  transition: transform .26s cubic-bezier(.2,.85,.3,1), opacity .2s ease;
+  transition: transform .16s cubic-bezier(.2,.8,.25,1), opacity .14s ease-out;
   will-change: transform, opacity;
 }
 .camera-focus.snap { transition: none; }   /* 出现前的无过渡就位 */
 .camera-focus.visible {
   opacity: 1;
-  transition: transform .26s cubic-bezier(.2,.85,.3,1), opacity .24s ease-out;
+  transition: transform .16s cubic-bezier(.2,.8,.25,1), opacity .14s ease-out;
 }
 .camera-focus-box {
   position: absolute; left: 0; top: 0; width: 98px; height: 98px;
   border: 1.5px solid currentColor; border-radius: 3px;
   box-shadow: 0 0 1px rgba(0,0,0,.6);
-  transition: transform .18s ease, color .18s ease, box-shadow .18s ease;
+  transition: transform .14s ease-out, box-shadow .14s ease-out;
 }
-/* 长按锁定：琥珀加深 + 收缩 + 微光晕，全部走可合成属性 */
-.camera-focus.locked { color: #ffcf3d; transition: color .18s ease; }
+/* 长按锁定以边框收紧和文字确认，减少发光干扰取景。 */
+.camera-focus.locked { color: #ffcf3d; }
 .camera-focus.locked .camera-focus-box {
-  transform: scale(.9);
-  box-shadow: 0 0 8px rgba(255,207,61,.55), 0 0 1px rgba(0,0,0,.6);
+  transform: scale(.94);
+  box-shadow: 0 0 1px rgba(0,0,0,.6);
 }
 .camera-focus-rail {
   position: absolute; left: 112px; top: 4px; height: 91px;
@@ -177,6 +195,11 @@
   display: grid; place-items: center; width: 45px; height: 45px; margin: 0 auto 3px;
   border-radius: 50%; background: #222328; font-size: 19px;
 }
+.camera-film-control { display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; min-width: 72px; min-height: 84px; }
+.camera-film-can-wrap { display: grid; place-items: center; width: 60px; height: 62px; }
+.camera-film-caption { font-size: 10px; line-height: 1.2; color: #d3d2d0; white-space: nowrap; }
+.camera-film-control:active .film-can { transform: scale(.95); }
 .camera-side-button:disabled { opacity: .45; }
 .camera-lever { width: 64px; height: 64px; position: relative; touch-action: none; cursor: pointer; }
 .camera-lever .arc { position: absolute; inset: -4px; border-radius: 50%; border: 1.5px dashed #e7bf74;
@@ -227,6 +250,19 @@
 .camera-film-item.selected { border-color: #e8b34b; }
 .camera-film-item img { display: block; width: 86px; height: 64px; object-fit: cover;
   border-radius: 7px; background: #08090b; margin-bottom: 5px; }
+.camera-rewind-backdrop { position: fixed; inset: 0; z-index: 40; display: grid;
+  place-items: center; padding: 20px; background: rgba(0,0,0,.58); }
+.camera-rewind-card { width: min(100%,340px); min-height: 160px; padding: 22px;
+  display: flex; flex-direction: column; justify-content: center; gap: 14px;
+  color: var(--ink); }
+.camera-rewind-card strong { font-size: 17px; }
+.camera-rewind-card p { font-size: 14px; line-height: 1.6; }
+.camera-rewind-actions { display: flex; justify-content: flex-end; gap: 9px; }
+.camera-rewind-animation { width: 48px; height: 48px; margin: 0 auto;
+  border: 3px solid color-mix(in srgb,var(--ink) 18%,transparent);
+  border-top-color: var(--accent); border-radius: 50%; animation: camera-rewind-spin 650ms linear infinite; }
+.camera-rewind-card:has(.camera-rewind-animation) { align-items: center; }
+@keyframes camera-rewind-spin { to { transform: rotate(360deg); } }
 @media (orientation: landscape) {
   .shoot-page { position: relative; flex-direction: row; }
   .shoot-topbar { position: absolute; top: 4px; left: 0; right: 115px; z-index: 6; }
@@ -234,8 +270,8 @@
   .shoot-page .viewfinder { order: 1; margin: 6px 0 6px 6px; }
   .shoot-modes { position: absolute; bottom: 16px; left: 10px; right: 115px; z-index: 6; }
   .film-camera .camera-meta { top: 69px; }
+  .normal-camera .camera-flash-toast { top: 145px; }
   .film-camera .camera-zoom { bottom: 62px; }
-  .film-camera .camera-gesture-hint { bottom: 104px; }
   .shoot-bar { order: 2; width: 110px; height: 100%; grid-template-columns: 1fr;
     grid-template-rows: 1fr 96px 1fr; padding: 8px; }
   .camera-side:first-child,.camera-side:last-child { justify-content: center; }
@@ -243,7 +279,25 @@
 @media (max-height: 640px) and (orientation: portrait) {
   .shoot-topbar { height: 52px; }
   .camera-toolrow { min-height: 42px; padding-bottom: 3px; }
+  .film-camera .camera-flash-toast { top: 84px; }
   .shoot-bar { min-height: 100px; }
   .shutter-button { width: 72px; height: 72px; }
   .shutter-button i { width: 54px; height: 54px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .camera-flash.flash-changed .camera-flash-glyph { animation: none; }
+  .camera-flash-toast { transition: opacity 100ms; transform: translate(-50%,0); }
+  .camera-rewind-animation { animation: none; }
+}
+
+/* Normal and film cameras share the same compact frame selector. */
+.normal-camera .shoot-modes .camera-format-option.selected { background:#2a261e; color:#f4c979; border:0; }
+.normal-camera .camera-toolrow { min-height:42px; padding-top:0; padding-bottom:6px; }
+.capture-status { position:absolute; z-index:5; left:50%; top:30px; transform:translateX(-50%); pointer-events:none;
+  padding:7px 14px; border-radius:999px; background:rgba(25,25,27,.56); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  color:#fff; font-size:12px; white-space:nowrap; opacity:0; transition:opacity .15s; }
+.capture-status.visible { opacity:1; }
+.capture-pulse video { animation:camera-capture-pulse .18s ease-out; }
+@keyframes camera-capture-pulse { 0% { opacity:1; } 40% { opacity:.35; } 100% { opacity:1; } }
+@media (orientation:landscape) and (max-height:600px) { .normal-camera .camera-zoom { bottom:62px; } }
+@media (prefers-reduced-motion:reduce) { .capture-pulse video { animation:none; } .capture-status { transition:none; } }

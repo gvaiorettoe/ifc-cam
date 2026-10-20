@@ -36,3 +36,19 @@ def test_free_advance_off_restores_ritual(client):
     rid = open_roll(client)
     assert _shoot(client, rid).status_code == 201
     assert _shoot(client, rid).status_code == 409          # 仪式恢复
+
+
+def test_auto_advance_exposes_next_slot_and_last_frame_boundary(client):
+    client.put("/api/settings", json={"free_advance": True})
+    rid = client.post("/api/rolls", json={
+        "film_id": "testfilm", "half_mode": "twin", "trial": True,
+    }).json()["id"]
+    for index in range(24):
+        response = _shoot(client, rid)
+        assert response.status_code == 201
+        shot = response.json()
+        assert shot["half_slot"] == ("A" if index % 2 == 0 else "B")
+        assert shot["current_slot"] == ("B" if index % 2 == 0 else "A")
+        assert shot["current_seq"] == (index + 1) // 2 + 1
+        assert shot["roll_full"] == (index == 23)
+    assert _shoot(client, rid).status_code == 409

@@ -1,6 +1,4 @@
-// 暗盒素材双轨（C7 Step 0 定稿）：app/static/assets/cans/ 下的预渲染 WebP 存在时
-// 优先用 <img>，缺失时回退 CSS 渐变罐——两套并存，素材逐款替换不阻塞开发。
-// 素材由 scripts/cans-render（Three.js 程序化建模，真实 135 暗盒比例）离线渲染。
+// 胶卷盒使用可随语言与容量变化的 DOM/CSS；旧 WebP 素材留在 assets/cans/ 作设计参考。
 import { el } from "./main.js";
 
 export const CAN = {   // 决策 #27 原创命名；与渲染管线 scripts/cans-render/harness.html 同色（底色 + 底边油墨条色）
@@ -8,33 +6,20 @@ export const CAN = {   // 决策 #27 原创命名；与渲染管线 scripts/cans
   moji400: ["#181818", "#f0ece2"],
 };
 
-export function assetFor(roll) {
-  if (roll.kind === "imported") return "imported";
-  if (CAN[roll.film_id]) return roll.film_id;
-  return "custom";
-}
-
-// 罐身素材替换：清掉 CSS 罐的视觉层（背景/顶盖/罐身文字/容器投影），保留 .leader 子节点
-// （片头由 swapLeader 单独换；两处 probe 异步完成、顺序任意，互不冲掉对方）
-export function swapCan(node, url, imgStyle) {
-  const probe = new Image();
-  probe.onload = () => {
-    [...node.children].forEach((ch) => { if (!ch.classList.contains("leader")) ch.remove(); });
-    node.style.background = "none";
-    node.style.boxShadow = "none";
-    node.style.borderRadius = "0";
-    node.style.filter = "none";   // 容器投影作废——素材图自带 drop-shadow，叠用会发闷
-    node.prepend(el(`<img src="${url}" alt="" style="${imgStyle}">`));
-  };
-  probe.src = url;
-}
-
-// 片头素材替换：容器样式整体覆盖（CSS 片头的渐变/clip-path/旋转一并作废），内容换图
-export function swapLeader(node, url, containerStyle, imgStyle) {
-  const probe = new Image();
-  probe.onload = () => {
-    node.style.cssText = containerStyle;
-    node.replaceChildren(el(`<img src="${url}" alt="" style="${imgStyle}">`));
-  };
-  probe.src = url;
+// G2：文字独立于罐体材质层，便于五语言与用户自定义名称使用同一素材。
+export function createCan({ filmId, name = "", iso, capacity = 36, imported = false, blank = false, size = "shelf" }) {
+  const [base, ink] = CAN[filmId] || (imported ? ["#8a7a5c", "#f2ead8"] : ["#9a8f78", "#241f16"]);
+  const can = el(`<div class="film-can film-can-${size}${blank ? " film-can-blank" : ""}" aria-hidden="true" style="--can-base:${base};--can-ink:${ink}">
+    <span class="film-can-spindle"></span><span class="film-can-cap film-can-cap-top"></span>
+    <span class="film-can-body"><span class="film-can-paper">
+      <span class="film-can-edition"></span><span class="film-can-name"></span>
+      <span class="film-can-rule"></span><span class="film-can-iso"></span>
+      <span class="film-can-format">135 · 35mm</span>
+    </span></span><span class="film-can-cap film-can-cap-bottom"></span></div>`);
+  if (blank) return can;
+  can.querySelector(".film-can-name").textContent = iso == null ? name
+    : name.replace(new RegExp(`\\s+${iso}$`), "");
+  can.querySelector(".film-can-edition").textContent = `FRAME / ${capacity}`;
+  can.querySelector(".film-can-iso").textContent = iso == null ? "135" : `ISO ${iso}`;
+  return can;
 }

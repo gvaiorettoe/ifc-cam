@@ -39,6 +39,7 @@ const eqMm = (z) => Math.round(24 * z);
 export function mountCameraZoom(viewfinder, video, { onConflict } = {}) {
   const device = currentDevice();
   const anchors = device.groups.flatMap((g) => g.focals.map((f) => f.zoom));
+  const anchorMm = new Map(device.groups.flatMap((g) => g.focals.map((f) => [f.zoom, f.mm])));
   const minZoom = Math.min(...anchors);
   const maxZoom = device.maxDigitalZoom;
 
@@ -82,7 +83,8 @@ export function mountCameraZoom(viewfinder, video, { onConflict } = {}) {
         b.classList.toggle("on", snapped && Number(b.dataset.zoom) === near);
       }
     }
-    readout.textContent = `${eqMm(zoom)}mm`;
+    // 吸附锚点时显示该档标称焦段（胶囊文案 13/24/48/100/200），否则按 24mm 等效换算
+    readout.textContent = `${snapped && anchorMm.has(near) ? anchorMm.get(near) : eqMm(zoom)}mm`;
     if (animateReadout) {
       readout.classList.add("show");
       clearTimeout(readoutTimer);

@@ -46,6 +46,8 @@ export const api = {
   roll: (id) => req("GET", `/api/rolls/${id}`),
   createRoll: (film_id, half_mode, name, trial = false) =>
     req("POST", "/api/rolls", { film_id, half_mode, name, trial }),
+  rewindRoll: (id) => req("POST", `/api/rolls/${id}/rewind`),
+  reloadRoll: (id) => req("POST", `/api/rolls/${id}/reload`),
   shoot: (id, form) => postForm(`/api/rolls/${id}/shoot`, form),
   advance: (id) => req("POST", `/api/rolls/${id}/advance`),
   setMode: (id, half_mode) => req("PATCH", `/api/rolls/${id}/mode`, { half_mode }),

@@ -44,6 +44,8 @@ def test_pending_advance_survives_app_restart(client_factory):
         # 恢复后流程继续：过片到 B 格
         adv = again.post(f"/api/rolls/{rid}/advance").json()
         assert adv["half_slot"] == "B" and adv["travel"] == "half"
+        # 过片响应与拍摄同构：前端计数/格位刷新直接用 current_seq/current_slot
+        assert adv["current_seq"] == 1 and adv["current_slot"] == "B"
 
 
 def test_formal_roll_36a_36b_boundary(client):

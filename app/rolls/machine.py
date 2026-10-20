@@ -1,16 +1,14 @@
 """胶卷拍摄状态机（纯逻辑，不碰 IO/DB）。规则见决策 #29 / spec §5.2 / §5.3。
 
-半格三模式（装卷预设，格间可切换）：
-- full 整格：一张照片一个画格
-- twin 双影：两张照片拼一个画格，拍完 A 必须拍 B
-- note 随手记：一张照片配文字；文字不阻塞过片，封卷前可补写，
-  封卷后追加存 archive_note（不改原 note）
+新卷提供 135 与半格相机两种画幅。半格 A/B 各存一张照片；可选的
+画格旁注存于 A，供整对照片共用，不占用 B 的照片位置。旧 note
+画幅继续可读可编辑，供已保存胶卷兼容。
 """
 from dataclasses import dataclass
 
-FULL = "full"      # 整格
-TWIN = "twin"      # 双影（一张底片两个半格照片）
-NOTE = "note"      # 随手记（一半照片一半文字）
+FULL = "full"      # 135
+TWIN = "twin"      # 半格相机（一张底片两个半格照片）
+NOTE = "note"      # 旧版随手记画幅，仅兼容已有胶卷
 
 
 class RollError(Exception):
@@ -97,15 +95,21 @@ def set_mode(state: RollState, mode: str) -> None:
     if state.pending_advance:
         raise RollError("请先过片再切换模式")
     if state.current_slot == "B":
-        raise RollError("双影第二格未拍完，不能切换模式")
+        raise RollError("半格相机的第二张未拍完，不能切换画幅")
     state.half_mode = mode
 
 
+def _accepts_note(frame: dict) -> bool:
+    return frame.get("half_type") == NOTE or (
+        frame.get("half_type") == TWIN and frame.get("half_slot") == "A"
+    )
+
+
 def set_note(state: RollState, frame: dict, text: str) -> dict:
-    """封卷前写/补写/清空随手记文字。空文本 = 暂存空白。"""
+    """封卷前写/改画格旁注；半格 B 不拥有独立文字。"""
     _check_open(state)
-    if frame.get("half_type") != NOTE:
-        raise RollError("只有随手记画格可以记录文字")
+    if not _accepts_note(frame):
+        raise RollError("半格旁注请写在这一格的 A 张上，B 张不能单独记录")
     clean = (text or "").strip()
     frame["note"] = clean or None
     frame["note_status"] = "written" if clean else "blank"
@@ -116,7 +120,7 @@ def set_archive_note(state: RollState, frame: dict, text: str) -> dict:
     """封卷后追加档案备注：写 archive_note，原 note 与成片不动。"""
     if not state.closed:
         raise RollError("未封卷：请直接修改文字")
-    if frame.get("half_type") != NOTE:
-        raise RollError("只有随手记画格可以记录文字")
+    if not _accepts_note(frame):
+        raise RollError("半格旁注请写在这一格的 A 张上，B 张不能单独记录")
     frame["archive_note"] = (text or "").strip() or None
     return frame

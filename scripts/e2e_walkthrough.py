@@ -224,8 +224,10 @@ def main() -> int:
 
         # ---- 计划 D 前端核查：i18n 五语言 key 对齐 ----
         # 字典允许多个 key 同行：先抹掉字符串字面量（值里可能含 ASCII 冒号），再全局取 key
+        # 单双引号都要抹：en.js 等存在 'Flash: Auto' 这类单引号值，不抹会把值里的词误当 key
         def extract_keys(text: str) -> set[str]:
             stripped = re.sub(r'"(?:[^"\\]|\\.)*"', '""', text)
+            stripped = re.sub(r"'(?:[^'\\]|\\.)*'", "''", stripped)
             return set(re.findall(r"([A-Za-z0-9_]+)\s*:", stripped))
 
         loc_dir = ROOT / "app/static/js/locales"
@@ -249,14 +251,15 @@ def main() -> int:
               has("app/static/js/theme.js", "prefers-color-scheme", "darkroom", "--user-accent")
               and has("app/static/css/theme.css", '[data-theme="darkroom"]', "--accent"))
         check("横屏适配（拍摄页底栏转侧边 + safe-area）",
-              has("app/static/css/theme.css", "orientation: landscape", "shoot-page",
+              has("app/static/css/camera.css", "orientation: landscape", "shoot-page",
                   "safe-area-inset"))
         check("动效（页面过渡 + 齿孔走格）",
               has("app/static/css/theme.css", "pageIn", "stripTravel"))
         check("音效模块（快门/棘轮/成功）",
               has("app/static/js/sound.js", "shutter", "ratchet", "success"))
-        check("删除弹窗含「同时删除系统相册」勾选语义",
-              has("app/static/js/pages/album.js", "deleteAlsoSystem", "deleteConfirm", "api.deletePhoto"))
+        check("Web 删除仅处理本地照片，不误称会删除系统相册",
+              has("app/static/js/pages/album.js", "deleteConfirm", "api.deletePhoto")
+              and not has("app/static/js/pages/album.js", "deleteAlsoSystem"))
         check("冲洗确认弹窗列出统计文案",
               has("app/static/js/pages/film.js", "developWarn", "developStatBlank", "developStatNote"))
         check("「提前看底片」前端确认入口",

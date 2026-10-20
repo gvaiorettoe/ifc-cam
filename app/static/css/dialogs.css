@@ -1,0 +1,70 @@
+/* One material for all sheets; explicit accessibility settings retain solid fallback. */
+.ifc-glass-surface,.album-sheet:not(.album-sheet-confirm),.album-confirm-main,.album-confirm-cancel,
+.album-sheet-choice-cancel,.camera-film-sheet,.camera-note-float {
+  background: rgba(var(--glass-rgb),var(--glass-alpha)) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-stroke);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12),0 16px 48px rgba(0,0,0,.22);
+  color: var(--ink);
+}
+.ifc-dialog-backdrop { position:fixed; inset:0; z-index:120; display:flex; align-items:flex-end;
+  justify-content:center; padding:12px 12px max(12px,env(safe-area-inset-bottom)); background:rgba(0,0,0,.22);
+  animation:ifc-scrim-in .18s ease-out; }
+.ifc-dialog { width:min(100%,420px); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain;
+  outline:none; animation:ifc-sheet-in .24s cubic-bezier(.2,.8,.2,1); font-family:var(--font-ui, -apple-system,BlinkMacSystemFont,sans-serif); }
+.ifc-dialog-main { border-radius:24px; overflow:hidden; }
+.ifc-dialog header { padding:22px 22px 18px; text-align:center; }
+.ifc-dialog h2 { margin:0; font-size:17px; font-weight:600; line-height:1.4; letter-spacing:0; }
+.ifc-dialog header p { margin:9px 0 0; font-size:13px; line-height:1.65; white-space:pre-line;
+  color:color-mix(in srgb,var(--ink) 68%,transparent); }
+.ifc-dialog-body:empty { display:none; }
+.ifc-dialog-body { padding:0 18px 18px; }
+.ifc-dialog-action,.ifc-dialog-cancel { display:block; width:100%; min-height:52px; padding:14px 18px;
+  font:inherit; font-size:16px; line-height:1.4; letter-spacing:0; color:var(--ink); cursor:pointer; }
+.ifc-dialog-action { border:0; border-top:1px solid var(--hairline); background:transparent; }
+.ifc-dialog-action.destructive { color:#ee514b; }
+.ifc-dialog-cancel { margin-top:9px; border-radius:20px; font-weight:600; }
+.ifc-dialog button:active { background-color:rgba(128,128,128,.18); }
+.ifc-dialog button:disabled { opacity:.45; cursor:wait; }
+.ifc-dialog :focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
+.ifc-text-input { width:100%; box-sizing:border-box; padding:12px; border-radius:12px; border:1px solid var(--hairline);
+  color:var(--ink); background:rgba(128,128,128,.09); font:inherit; font-size:16px; }
+textarea.ifc-text-input { min-height:100px; resize:vertical; }
+.ifc-field-label { display:block; margin:0 0 7px; font-size:13px; color:color-mix(in srgb,var(--ink) 65%,transparent); }
+.ifc-option-group { margin-top:16px; border-radius:16px; overflow:hidden; background:rgba(128,128,128,.08); }
+.ifc-option { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px;
+  padding:10px 12px; font-size:14px; line-height:1.5; border-top:1px solid var(--hairline); cursor:pointer; }
+.ifc-option:first-child { border-top:0; }
+.ifc-option input[type=radio] { appearance:none; -webkit-appearance:none; flex:none; width:20px; height:20px;
+  border:1.5px solid color-mix(in srgb,var(--ink) 50%,transparent); border-radius:50%; margin:0; }
+.ifc-option input[type=radio]:checked { background:var(--ink); box-shadow:inset 0 0 0 4px rgba(var(--glass-rgb),1); border-color:var(--ink); }
+.ifc-option input[type=checkbox] { appearance:none; -webkit-appearance:none; position:relative; width:42px; height:26px;
+  border:0; border-radius:20px; background:rgba(128,128,128,.3); margin:0; flex:none; transition:background .15s; }
+.ifc-option input[type=checkbox]::after { content:""; position:absolute; width:22px; height:22px; left:2px; top:2px;
+  background:#fff; border-radius:50%; box-shadow:0 1px 3px #0003; transition:transform .15s; }
+.ifc-option input[type=checkbox]:checked { background:var(--accent); }
+.ifc-option input[type=checkbox]:checked::after { transform:translateX(16px); }
+.ifc-file-picker { position:relative; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:48px;
+  padding:12px; border:1px dashed var(--hairline); border-radius:14px; margin-top:16px; font-size:14px; cursor:pointer; }
+.ifc-file-picker span:last-of-type { color:color-mix(in srgb,var(--ink) 55%,transparent); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:55%; }
+.ifc-file-picker input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.ifc-file-picker:focus-within { outline:2px solid var(--accent); }
+.ifc-form-error { color:#ee514b; font-size:13px; margin:12px 0 0; }
+@keyframes ifc-sheet-in { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+@keyframes ifc-scrim-in { from { opacity:0; } to { opacity:1; } }
+[data-glass=solid] :is(.ifc-glass-surface,.album-sheet:not(.album-sheet-confirm),.album-confirm-main,.album-confirm-cancel,.album-sheet-choice-cancel,.camera-film-sheet,.camera-note-float) {
+  background:var(--card) !important; backdrop-filter:none; -webkit-backdrop-filter:none; }
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :is(.ifc-glass-surface,.album-sheet:not(.album-sheet-confirm),.album-confirm-main,.album-confirm-cancel,.album-sheet-choice-cancel,.camera-film-sheet,.camera-note-float) { background:var(--card) !important; }
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
+  :is(.ifc-glass-surface,.album-sheet:not(.album-sheet-confirm),.album-confirm-main,.album-confirm-cancel,.album-sheet-choice-cancel,.camera-film-sheet,.camera-note-float) { background:var(--card) !important; backdrop-filter:none; -webkit-backdrop-filter:none; }
+}
+@media (prefers-reduced-motion:reduce) { .ifc-dialog,.ifc-dialog-backdrop { animation:none; } .ifc-option input,.ifc-option input::after { transition:none!important; } }
+
+.ifc-dialog .camera-film-item { color:var(--ink); }
+
+.album-confirm-main p { color:color-mix(in srgb,var(--ink) 68%,transparent); }
+.album-page.album-viewing :is(.album-confirm-main,.album-confirm-cancel,.album-sheet-choice-cancel) { color:#f5f5f7; }
+.album-page.album-viewing .album-confirm-main p { color:#bdbdc3; }

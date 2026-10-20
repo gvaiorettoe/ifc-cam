@@ -12,7 +12,7 @@ const DICTS = { zhCN, zhTW, en, ja, ko };
 
 export function currentLang() {
   const pref = localStorage.getItem("lang") || "system";
-  if (pref !== "system") return pref;
+  if (pref !== "system" && DICTS[pref]) return pref;
   const nav = (navigator.language || "en").toLowerCase();
   if (nav.includes("tw") || nav.includes("hk") || nav.includes("hant")) return "zhTW";
   if (nav.startsWith("zh")) return "zhCN";
@@ -23,6 +23,29 @@ export function currentLang() {
 
 export function t(key) {
   return DICTS[currentLang()][key] ?? DICTS.en[key] ?? key;
+}
+
+export function localeTag() {
+  return { zhCN: "zh-CN", zhTW: "zh-TW", en: "en", ja: "ja", ko: "ko" }[currentLang()];
+}
+
+export function formatFramePosition(roll) {
+  const frame = Math.min(Math.max(Number(roll.current_seq) || 1, 1), Number(roll.capacity) || 36);
+  const slot = roll.current_slot === "B" ? "·B" : "";
+  return t("framePosition").replace("{n}", frame).replace("{slot}", slot);
+}
+
+export function formatCount(key, count) {
+  const selected = currentLang() === "en" && Number(count) === 1
+    ? { photosCount: "photosCountOne", shotCount: "shotCountOne" }[key] || key : key;
+  return t(selected).replace("{n}", count);
+}
+
+export function formatRollStats(rolls, photos) {
+  if (currentLang() === "en") {
+    return `${rolls} ${Number(rolls) === 1 ? "roll" : "rolls"} · ${formatCount("photosCount", photos)}`;
+  }
+  return t("rollsStat").replace("{r}", rolls).replace("{n}", photos);
 }
 
 export function applyLanguage(root = document) {

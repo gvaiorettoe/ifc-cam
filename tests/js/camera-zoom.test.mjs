@@ -147,3 +147,14 @@ test("无长焦机型：隐藏长焦档，数码变焦上限保留", () => {
   assert.equal(zoomCtl.getZoom(), 4);
   devicePref = null;
 });
+
+test("读数吸附锚点时显示标称焦段，锚点间显示等效换算", () => {
+  PILLS = [pillStub("wide", [0.5]), pillStub("standard", [1, 2]), pillStub("tele", [4, 8])];
+  const { viewfinder, zoomCtl } = mount();
+  const readout = viewfinder.appended[0].children.get(".camera-zoom-readout");
+  assert.equal(readout.textContent, "24mm");        // 初始 1x 锚点
+  group("tele").click();
+  assert.equal(readout.textContent, "100mm");       // 4x 锚点标称 100mm，而非 24×4=96mm
+  zoomCtl.setZoom(1.6);
+  assert.equal(readout.textContent, "38mm");        // 锚点间按 24mm 等效换算
+});

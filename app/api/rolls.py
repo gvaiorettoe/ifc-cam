@@ -1,4 +1,5 @@
 import io
+import secrets
 from datetime import datetime
 
 import numpy as np
@@ -103,6 +104,41 @@ def create_roll(request: Request, body: CreateRoll):
 def rolls_index(request: Request):
     rolls = list_rolls(request.app.state.db)
     return {"rolls": [_roll_summary(request, r) for r in rolls]}
+
+
+@router.post("/api/rolls/{roll_id}/rewind")
+def rewind_empty_roll(request: Request, roll_id: int):
+    """Return an unexposed roll to the picker without sealing or developing it."""
+    conn = request.app.state.db
+    roll = get_roll(conn, roll_id)
+    if roll is None:
+        raise HTTPException(status_code=404, detail="roll not found")
+    if roll["status"] == "rewound":
+        return _roll_summary(request, roll)
+    if roll["status"] != "shooting" or roll["shot_count"] != 0:
+        raise HTTPException(status_code=409, detail="只有尚未拍摄的胶卷可以回卷")
+    # A rare, one-time decision per roll. Rewinding the same empty roll again
+    # must not reroll the outcome; the effect is applied only at final develop.
+    if roll["rewound_at"] is None:
+        leak_seq = secrets.randbelow(min(3, roll["capacity"])) + 1 if secrets.randbelow(100) < 15 else None
+        update_roll(conn, roll_id, status="rewound", rewound_at=_now(),
+                    light_leak_seq=leak_seq,
+                    light_leak_seed=secrets.randbelow(2**31) if leak_seq else None)
+    else:
+        update_roll(conn, roll_id, status="rewound")
+    return _roll_summary(request, get_roll(conn, roll_id))
+
+
+@router.post("/api/rolls/{roll_id}/reload")
+def reload_rewound_roll(request: Request, roll_id: int):
+    conn = request.app.state.db
+    roll = get_roll(conn, roll_id)
+    if roll is None:
+        raise HTTPException(status_code=404, detail="roll not found")
+    if roll["status"] != "rewound" or roll["shot_count"] != 0:
+        raise HTTPException(status_code=409, detail="只有已回卷的空胶卷可以重新装入")
+    update_roll(conn, roll_id, status="shooting")
+    return _roll_summary(request, get_roll(conn, roll_id))
 
 
 @router.get("/api/rolls/{roll_id}")
@@ -243,6 +279,9 @@ async def shoot_frame(
         "note_frame_id": note_frame_id, "note_text": note_text,
         "display": state.display, "shot_count": state.shot_count,
         "pending_advance": state.pending_advance,
+        # Frame fields describe the shot; these fields describe the next camera position.
+        "current_seq": state.current_seq, "current_slot": state.current_slot,
+        "roll_full": state.full,
     }
 
 
@@ -259,6 +298,8 @@ def advance_roll(request: Request, roll_id: int):
     return {
         "travel": travel, "display": state.display,
         "seq": state.current_seq, "half_slot": state.current_slot,
+        # 与 shoot 同构的下一机位字段：前端过片后计数/格位直接刷新（免过片修复同口径）
+        "current_seq": state.current_seq, "current_slot": state.current_slot,
         "shot_count": state.shot_count, "roll_full": state.full,
     }
 
@@ -285,6 +326,7 @@ import asyncio
 
 from app.api.photos import _load_lut
 from app.film_engine.pipeline import process
+from app.film_engine.light_leak import apply_light_leak
 from app.store.db import (
     create_develop_task, latest_develop_task, update_develop_task,
     update_photo_render_status, update_photo_rendered,
@@ -334,6 +376,9 @@ async def _run_develop(app, task_id: int, roll_id: int) -> None:
                 update_photo_render_status(conn, fr["photo_id"], "unprocessed")
                 failed += 1
             else:
+                if (roll["rewound_at"] and roll["light_leak_seq"] == fr["seq"]
+                        and roll["light_leak_seed"] is not None):
+                    image = apply_light_leak(image, roll["light_leak_seed"])
                 rendered_rel = app.state.storage.save_image(image, "rendered")
                 update_photo_rendered(conn, fr["photo_id"], rendered_rel)
                 update_photo_render_status(conn, fr["photo_id"], status)

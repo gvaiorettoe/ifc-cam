@@ -58,11 +58,19 @@ def test_note_locked_after_seal_archive_note_instead():
     assert f["note"] == "原文字"  # 原成片文字不动
 
 
-def test_note_rejected_on_twin_and_full_frames():
+def test_twin_pair_note_belongs_to_a_only():
     s = RollState(half_mode="twin")
-    f = shoot(s)
-    with pytest.raises(RollError, match="随手记"):
-        set_note(s, f, "字")
+    first = shoot(s)
+    assert set_note(s, first, "两张照片的旁注")["note"] == "两张照片的旁注"
+    advance(s)
+    second = shoot(s)
+    with pytest.raises(RollError, match="B 张不能单独记录"):
+        set_note(s, second, "只写第二张")
+    with pytest.raises(RollError, match="B 张不能单独记录"):
+        set_archive_note(RollState(closed=True), second, "只写第二张")
+    full = {"half_type": FULL, "half_slot": None}
+    with pytest.raises(RollError):
+        set_note(s, full, "整格文字")
 
 
 def test_twin_path_half_travels():
@@ -84,7 +92,7 @@ def test_mode_switch_rules():
     with pytest.raises(RollError, match="过片"):
         set_mode(s, "note")  # 已拍未过片不能切
     advance(s)  # 到 B 格
-    with pytest.raises(RollError, match="双影"):
+    with pytest.raises(RollError, match="半格相机"):
         set_mode(s, "note")  # B 未拍完不能切
     shoot(s)
     advance(s)  # 完成这张底片

@@ -14,7 +14,7 @@ class NoteBody(BaseModel):
 
 @router.patch("/api/frames/{frame_id}/note")
 def patch_note(request: Request, frame_id: int, body: NoteBody):
-    """决策 #29：封卷前 note 随时可写/改/清空；封卷后只能追加 archive_note。"""
+    """半格旁注写在 A 张，A/B 共用；旧 note 画幅继续兼容。"""
     conn = request.app.state.db
     frame = get_frame(conn, frame_id)
     if frame is None:

@@ -36,7 +36,10 @@ CREATE TABLE IF NOT EXISTS rolls (
     half_mode TEXT NOT NULL DEFAULT 'full',
     pending_advance INTEGER NOT NULL DEFAULT 0,
     current_seq INTEGER NOT NULL DEFAULT 1,
-    current_slot TEXT NOT NULL DEFAULT 'A'
+    current_slot TEXT NOT NULL DEFAULT 'A',
+    rewound_at TEXT,
+    light_leak_seq INTEGER,
+    light_leak_seed INTEGER
 );
 CREATE TABLE IF NOT EXISTS frames (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -127,6 +130,11 @@ def init_db(db_path: Path) -> sqlite3.Connection:
     for column, kind in metadata_columns.items():
         if column not in columns:
             conn.execute(f"ALTER TABLE photos ADD COLUMN {column} {kind}")
+    roll_columns = {row["name"] for row in conn.execute("PRAGMA table_info(rolls)")}
+    for column, kind in {"rewound_at": "TEXT", "light_leak_seq": "INTEGER",
+                         "light_leak_seed": "INTEGER"}.items():
+        if column not in roll_columns:
+            conn.execute(f"ALTER TABLE rolls ADD COLUMN {column} {kind}")
     conn.commit()
     return conn
 
@@ -151,6 +159,7 @@ _ROLL_FIELDS = (
     "started_at", "developed_at", "film_stock", "film_info", "format",
     "camera", "shoot_started_at", "dev_process", "dev_machine", "dev_lab",
     "half_mode", "pending_advance", "current_seq", "current_slot",
+    "rewound_at", "light_leak_seq", "light_leak_seed",
 )
 
 _FRAME_FIELDS = ("roll_id", "seq", "photo_id", "half_type", "half_slot",

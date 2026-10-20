@@ -59,7 +59,7 @@ export function mountCameraFocus(viewfinder, video) {
     focus.classList.remove("locked", "show-exposure");
     curX = x; curY = y;
     if (shown) {
-      // 移动：框不消失、不显隐切换，跟手缓动滑向新点（iPhone 原生手感）
+      // 连续点击保持可见，短距离移动到新位置，可被下一次点击打断。
       setPose(x, y, 1);
     } else {
       // 出现：先在点击位置无过渡就位（略大 + 透明），下一拍缩放淡入
