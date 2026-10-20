@@ -76,7 +76,7 @@
   "profiles": [
     {
       "id": "nuanyang400",
-      "profile_sha256": "53b75ecd401d61a445429e654c5c38b18fba4029a3dcc958f292b07366f3e77d",
+      "profile_sha256": "cba9fe5ca6dddfdedce948704edbf716eeed506836ef54cbb8f27d0224eec7d7",
       "lut_sha256": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
       "outputs": [
         {
@@ -153,7 +153,7 @@
     },
     {
       "id": "qingri100",
-      "profile_sha256": "9725fa2b0127428359eb3350886948e96745add7a1beb39600cf7c4b04689380",
+      "profile_sha256": "b2a8ae39d625cd708aa2ea715757fc0a06ca800da95d4e6dce4d19408f6d3900",
       "lut_sha256": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
       "outputs": [
         {
@@ -230,7 +230,7 @@
     },
     {
       "id": "moji400",
-      "profile_sha256": "5e9f365664d491bdcdecdad56c37005828363bc17a5594fa34d303f8b4866e96",
+      "profile_sha256": "e01da9bb0faaf69515dbde7659abeff938175a91c356f221e9b88b04a62a9ccb",
       "lut_sha256": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
       "outputs": [
         {
