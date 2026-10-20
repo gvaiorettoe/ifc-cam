@@ -4,7 +4,13 @@
 
 ## 正式名称
 
-用户于 2026-10-20 确认 iOS App 的正式名称为 **IFC Cam**：IFC 是 **Instant Film Cabinet** 的缩写，Cam 是 **Camera** 的缩写。建立 Xcode 工程及配置面向用户的 App 显示名称时使用 `IFC Cam`；Bundle Identifier 尚未确定。
+用户于 2026-10-20 确认 iOS App 的正式名称为 **IFC Cam**：IFC 是 **Instant Film Cabinet** 的缩写，Cam 是 **Camera** 的缩写。建立 Xcode 工程及配置面向用户的 App 显示名称时使用 `IFC Cam`。用户已注册域名 `ifccam.top`，Bundle Identifier 确定为 `top.ifccam.app`（未来子 target 在其后追加段，如 `top.ifccam.app.watchkitapp`）。
+
+## iOS 工程位置与署名
+
+- 用户于 2026-10-20 确认：所有 iOS 开发任务（完整版、技术小样及后续原生工程）都在仓库根目录的 `ios program/` 文件夹内执行。完整版工程已建立于 `ios program/IFC Cam/IFC Cam.xcodeproj`；计划 F 的技术小样（`FilmProto/`）也应建在此目录内，不要放回仓库根目录。注意路径含空格，命令行引用时须加引号。
+- git 提交署名统一为 `vaiorettoe <gvaiorettoe@gmail.com>`（已写入全局 git config 与 Xcode；Xcode 首次使用时登记的 Author 信息与此一致）。
+- 本仓库根目录已是 git 仓库；在 `ios program/` 内新建 Xcode 工程时**不要**勾选 "Create Git repository"，由外层仓库统一追踪。`.gitignore` 需包含 Xcode 规则（`xcuserdata/`、`DerivedData/`、`*.xcuserstate` 等），缺失时先补齐再提交。
 
 ## 项目路线与依据
 

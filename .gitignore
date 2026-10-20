@@ -4,3 +4,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.xcscmblueprint
+build/
+.DS_Store
