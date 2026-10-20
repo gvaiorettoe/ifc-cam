@@ -1,0 +1,502 @@
+//
+//  RollStore.swift
+//  IFC Cam
+//
+//  计划 F4：rolls / frames / develop_tasks 三表持久化（字段对齐计划 B 的 SQLite schema）。
+//
+//  与 Web 计划 B 的两处落地差异（语义不变，已回填验证记录）：
+//  ① 主键：Web 用 INTEGER 自增，此处同为 INTEGER 自增（GRDB didInsert 回填）；
+//  ② render_status / rendered_path：Web 挂在 photos 表（frames→photos 整数外键），
+//    iOS 照片由 PhotoStore 独立管理（UUID 主键、独立 sqlite），为避免跨库外键且
+//    胶片模式下 帧:照片 恒 1:1，渲染状态与成片路径落在 frames 表——
+//    单库单事务提交「帧结果 + 任务进度」，崩溃边界更硬。
+//
+//  渲染文件纪律与 PhotoStore 相同：tmp 写入 → F_FULLFSYNC → rename → 目录 fsync → DB 提交；
+//  recover() 清 tmp、删孤儿成片、把「有记录无文件」的帧退回 pending 重渲。
+//
+
+import Foundation
+import GRDB
+
+// MARK: - 记录类型
+
+/// rolls 表（计划 B schema，列名 snake_case）。
+struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
+    var id: Int64?
+    var name: String
+    var kind: String              // shot | imported
+    var filmID: String?
+    var capacity: Int
+    var shotCount: Int
+    var status: String            // shooting | developing | developed
+    var startedAt: Date?
+    var developedAt: Date?
+    var filmStock: String?
+    var filmInfo: String?
+    var format: String?
+    var camera: String?
+    var shootStartedAt: Date?
+    var devProcess: String?
+    var devMachine: String?
+    var devLab: String?
+    var halfMode: String          // full | twin | note（决策 #29）
+    var pendingAdvance: Int
+    var currentSeq: Int
+    var currentSlot: String       // A | B
+
+    static let databaseTableName = "rolls"
+
+    /// 自增主键回填：insert 后 GRDB 经此回调写入 id（缺失则 id 恒 nil）。
+    mutating func didInsert(with rowID: Int64, for column: String?) {
+        id = rowID
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, kind, capacity, status, format, camera
+        case filmID = "film_id"
+        case shotCount = "shot_count"
+        case startedAt = "started_at"
+        case developedAt = "developed_at"
+        case filmStock = "film_stock"
+        case filmInfo = "film_info"
+        case shootStartedAt = "shoot_started_at"
+        case devProcess = "dev_process"
+        case devMachine = "dev_machine"
+        case devLab = "dev_lab"
+        case halfMode = "half_mode"
+        case pendingAdvance = "pending_advance"
+        case currentSeq = "current_seq"
+        case currentSlot = "current_slot"
+    }
+
+    /// 新建拍摄卷（F4 验证用最小入口；完整拍摄流程在 iOS 完整版接入）。
+    init(id: Int64? = nil, name: String, filmID: String?, capacity: Int, shotCount: Int = 0,
+         status: String = "shooting", kind: String = "shot", halfMode: String = "full",
+         startedAt: Date? = .now) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.filmID = filmID
+        self.capacity = capacity
+        self.shotCount = shotCount
+        self.status = status
+        self.startedAt = startedAt
+        self.developedAt = nil
+        self.filmStock = nil
+        self.filmInfo = nil
+        self.format = nil
+        self.camera = nil
+        self.shootStartedAt = nil
+        self.devProcess = nil
+        self.devMachine = nil
+        self.devLab = nil
+        self.halfMode = halfMode
+        self.pendingAdvance = 0
+        self.currentSeq = 1
+        self.currentSlot = "A"
+    }
+}
+
+/// frames 表（计划 B schema + iOS 落地列 render_status / rendered_path / qc_reasons）。
+struct Frame: Codable, FetchableRecord, PersistableRecord, Sendable {
+    var id: Int64?
+    var rollID: Int64
+    var seq: Int
+    /// iOS 落地：PhotoStore 的照片 UUID（Web 为 photos 整数外键）。
+    var photoID: String?
+    var halfType: String          // full | twin | note
+    var halfSlot: String?         // A | B（整格恒 "A"，入库不写 NULL 保证排序确定）
+    var note: String?
+    var noteStatus: String        // blank | written
+    var archiveNote: String?
+    var ev: Double                // 软件侧 EV（= EVCompensation renderBias，硬件承载时为 0）
+    /// pending | rendered | degraded | failed（rendered/degraded 跳过重试——不覆盖已验证成片）。
+    var renderStatus: String
+    /// rendered/ 目录下的成片文件名（非绝对路径，目录可整体搬迁）。
+    var renderedPath: String?
+    /// 降级/失败原因留档（分隔符连接；对齐 Web qc_reasons）。
+    var qcReasons: String?
+
+    static let databaseTableName = "frames"
+
+    mutating func didInsert(with rowID: Int64, for column: String?) {
+        id = rowID
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, seq, note, ev
+        case rollID = "roll_id"
+        case photoID = "photo_id"
+        case halfType = "half_type"
+        case halfSlot = "half_slot"
+        case noteStatus = "note_status"
+        case archiveNote = "archive_note"
+        case renderStatus = "render_status"
+        case renderedPath = "rendered_path"
+        case qcReasons = "qc_reasons"
+    }
+
+    init(id: Int64? = nil, rollID: Int64, seq: Int, photoID: String?,
+         halfType: String = "full", halfSlot: String? = "A", ev: Double = 0) {
+        self.id = id
+        self.rollID = rollID
+        self.seq = seq
+        self.photoID = photoID
+        self.halfType = halfType
+        self.halfSlot = halfSlot
+        self.note = nil
+        self.noteStatus = "blank"
+        self.archiveNote = nil
+        self.ev = ev
+        self.renderStatus = "pending"
+        self.renderedPath = nil
+        self.qcReasons = nil
+    }
+}
+
+/// develop_tasks 表（计划 B schema 原样）。
+struct DevelopTask: Codable, FetchableRecord, PersistableRecord, Sendable {
+    var id: Int64?
+    var rollID: Int64
+    var status: String            // queued | running | done | failed
+    var total: Int
+    var doneCount: Int
+    var failedCount: Int
+    var error: String?
+    var createdAt: Date
+    var updatedAt: Date
+
+    static let databaseTableName = "develop_tasks"
+
+    mutating func didInsert(with rowID: Int64, for column: String?) {
+        id = rowID
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, status, total, error
+        case rollID = "roll_id"
+        case doneCount = "done_count"
+        case failedCount = "failed_count"
+        case createdAt = "created_at"
+        case updatedAt = "updated_at"
+    }
+
+    init(id: Int64? = nil, rollID: Int64, total: Int, status: String = "queued") {
+        self.id = id
+        self.rollID = rollID
+        self.status = status
+        self.total = total
+        self.doneCount = 0
+        self.failedCount = 0
+        self.error = nil
+        self.createdAt = .now
+        self.updatedAt = .now
+    }
+}
+
+// MARK: - RollStore
+
+/// RollStore 通用错误。
+enum RollStoreError: Error, Equatable {
+    /// 插入后未能取得自增主键（didInsert 与 lastInsertedRowID 兜底同时失效）。
+    case insertNoID(String)
+}
+
+/// 胶卷业务持久化（rolls/frames/develop_tasks）+ rendered/ 成片目录。
+/// nonisolated：GRDB DatabasePool 自身线程安全（WAL），不占主 Actor（同 PhotoStore 纪律）。
+nonisolated final class RollStore: @unchecked Sendable {
+
+    let directory: URL
+    let dbPool: DatabasePool
+    private let fm = FileManager.default
+
+    /// 成片目录（directory/rendered/）。
+    var renderedDirectory: URL {
+        directory.appendingPathComponent("rendered", isDirectory: true)
+    }
+
+    init(directory: URL) throws {
+        self.directory = directory
+        // 局部变量：dbPool 未初始化前不能用 self.renderedDirectory
+        let renderedDir = directory.appendingPathComponent("rendered", isDirectory: true)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        try fm.createDirectory(at: renderedDir, withIntermediateDirectories: true)
+        dbPool = try DatabasePool(path: directory.appendingPathComponent("rolls.sqlite").path)
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("v1_rolls_frames_tasks") { db in
+            try db.create(table: "rolls") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("name", .text).notNull()
+                t.column("kind", .text).notNull()
+                t.column("film_id", .text)
+                t.column("capacity", .integer).notNull().defaults(to: 36)
+                t.column("shot_count", .integer).notNull().defaults(to: 0)
+                t.column("status", .text).notNull().defaults(to: "shooting")
+                t.column("started_at", .datetime)
+                t.column("developed_at", .datetime)
+                t.column("film_stock", .text)
+                t.column("film_info", .text)
+                t.column("format", .text)
+                t.column("camera", .text)
+                t.column("shoot_started_at", .datetime)
+                t.column("dev_process", .text)
+                t.column("dev_machine", .text)
+                t.column("dev_lab", .text)
+                t.column("half_mode", .text).notNull().defaults(to: "full")
+                t.column("pending_advance", .integer).notNull().defaults(to: 0)
+                t.column("current_seq", .integer).notNull().defaults(to: 1)
+                t.column("current_slot", .text).notNull().defaults(to: "A")
+            }
+            try db.create(table: "frames") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("roll_id", .integer).notNull()
+                t.column("seq", .integer).notNull()
+                t.column("photo_id", .text)
+                t.column("half_type", .text).notNull().defaults(to: "full")
+                t.column("half_slot", .text)
+                t.column("note", .text)
+                t.column("note_status", .text).notNull().defaults(to: "blank")
+                t.column("archive_note", .text)
+                t.column("ev", .real).notNull().defaults(to: 0)
+                t.column("render_status", .text).notNull().defaults(to: "pending")
+                t.column("rendered_path", .text)
+                t.column("qc_reasons", .text)
+            }
+            try db.create(table: "develop_tasks") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("roll_id", .integer).notNull()
+                t.column("status", .text).notNull().defaults(to: "queued")
+                t.column("total", .integer).notNull().defaults(to: 0)
+                t.column("done_count", .integer).notNull().defaults(to: 0)
+                t.column("failed_count", .integer).notNull().defaults(to: 0)
+                t.column("error", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("updated_at", .datetime).notNull()
+            }
+        }
+        try migrator.migrate(dbPool)
+    }
+
+    // MARK: - rolls
+
+    @discardableResult
+    func insertRoll(_ roll: Roll) throws -> Int64 {
+        var roll = roll
+        try dbPool.write { db in
+            try roll.insert(db)
+            // didInsert 未触发时兜底：rowid 表可直接取 lastInsertedRowID
+            if roll.id == nil { roll.id = db.lastInsertedRowID }
+        }
+        guard let id = roll.id else {
+            throw RollStoreError.insertNoID("rolls")
+        }
+        return id
+    }
+
+    func roll(_ id: Int64) throws -> Roll? {
+        try dbPool.read { db in try Roll.fetchOne(db, key: id) }
+    }
+
+    func listRolls(kind: String? = nil) throws -> [Roll] {
+        try dbPool.read { db in
+            var request = Roll.order(Column("id"))
+            if let kind { request = request.filter(Column("kind") == kind) }
+            return try request.fetchAll(db)
+        }
+    }
+
+    func updateRoll(_ roll: Roll) throws {
+        try dbPool.write { db in try roll.update(db) }
+    }
+
+    // MARK: - frames
+
+    @discardableResult
+    func insertFrame(_ frame: Frame) throws -> Int64 {
+        var frame = frame
+        try dbPool.write { db in
+            try frame.insert(db)
+            if frame.id == nil { frame.id = db.lastInsertedRowID }
+        }
+        guard let id = frame.id else {
+            throw RollStoreError.insertNoID("frames")
+        }
+        return id
+    }
+
+    func frame(_ id: Int64) throws -> Frame? {
+        try dbPool.read { db in try Frame.fetchOne(db, key: id) }
+    }
+
+    /// 按 seq, half_slot 排序返回——画格序永不重排（spec §3.4）。
+    func frames(rollID: Int64) throws -> [Frame] {
+        try dbPool.read { db in
+            try Frame
+                .filter(Column("roll_id") == rollID)
+                .order(Column("seq"), Column("half_slot"))
+                .fetchAll(db)
+        }
+    }
+
+    func updateFrame(_ frame: Frame) throws {
+        try dbPool.write { db in try frame.update(db) }
+    }
+
+    // MARK: - develop_tasks
+
+    @discardableResult
+    func createDevelopTask(_ task: DevelopTask) throws -> Int64 {
+        var task = task
+        try dbPool.write { db in
+            try task.insert(db)
+            if task.id == nil { task.id = db.lastInsertedRowID }
+        }
+        guard let id = task.id else {
+            throw RollStoreError.insertNoID("develop_tasks")
+        }
+        return id
+    }
+
+    func developTask(_ id: Int64) throws -> DevelopTask? {
+        try dbPool.read { db in try DevelopTask.fetchOne(db, key: id) }
+    }
+
+    func latestDevelopTask(rollID: Int64) throws -> DevelopTask? {
+        try dbPool.read { db in
+            try DevelopTask
+                .filter(Column("roll_id") == rollID)
+                .order(Column("id").desc)
+                .fetchOne(db)
+        }
+    }
+
+    func updateDevelopTask(_ task: DevelopTask) throws {
+        try dbPool.write { db in try task.update(db) }
+    }
+
+    /// 重启续冲语义（技术修正 #4）：queued 从未开始、running 视为中断，都要重新入队。
+    func unfinishedDevelopTasks() throws -> [DevelopTask] {
+        try dbPool.read { db in
+            try DevelopTask
+                .filter(["queued", "running"].contains(Column("status")))
+                .order(Column("id"))
+                .fetchAll(db)
+        }
+    }
+
+    // MARK: - 冲扫事务原语（DevelopRunner 专用）
+
+    /// 帧结果 + 任务进度单事务提交——崩溃边界：要么都落库，要么都不落。
+    func commitFrameResult(frameID: Int64, renderStatus: String, renderedPath: String?,
+                           qcReasons: [String], taskID: Int64, renderedOK: Bool) throws {
+        try dbPool.write { db in
+            guard var frame = try Frame.fetchOne(db, key: frameID),
+                  var task = try DevelopTask.fetchOne(db, key: taskID) else { return }
+            frame.renderStatus = renderStatus
+            frame.renderedPath = renderedPath
+            frame.qcReasons = qcReasons.isEmpty ? nil : qcReasons.joined(separator: "; ")
+            if renderedOK {
+                task.doneCount += 1
+            } else {
+                task.failedCount += 1
+            }
+            task.updatedAt = .now
+            try frame.update(db)
+            try task.update(db)
+        }
+    }
+
+    /// 任务收尾 + 卷转 developed，同事务。
+    func completeTaskAndRoll(taskID: Int64, rollID: Int64) throws {
+        try dbPool.write { db in
+            guard var task = try DevelopTask.fetchOne(db, key: taskID),
+                  var roll = try Roll.fetchOne(db, key: rollID) else { return }
+            task.status = "done"
+            task.updatedAt = .now
+            roll.status = "developed"
+            roll.developedAt = .now
+            try task.update(db)
+            try roll.update(db)
+        }
+    }
+
+    func markTaskRunning(_ taskID: Int64) throws {
+        try dbPool.write { db in
+            guard var task = try DevelopTask.fetchOne(db, key: taskID) else { return }
+            task.status = "running"
+            task.updatedAt = .now
+            try task.update(db)
+        }
+    }
+
+    func markTaskFailed(_ taskID: Int64, error: String) throws {
+        try dbPool.write { db in
+            guard var task = try DevelopTask.fetchOne(db, key: taskID) else { return }
+            task.status = "failed"
+            task.error = error
+            task.updatedAt = .now
+            try task.update(db)
+        }
+    }
+
+    // MARK: - 成片文件（与 PhotoStore 同一套落盘纪律）
+
+    /// tmp 写入 + F_FULLFSYNC → rename 正式名 + 目录 fsync。返回文件名。
+    func saveRendered(_ data: Data) throws -> String {
+        let name = "\(UUID().uuidString).heic"
+        let tmpURL = renderedDirectory.appendingPathComponent("tmp_\(UUID().uuidString)")
+        let finalURL = renderedDirectory.appendingPathComponent(name)
+        try PhotoStore.writeWithFullSync(data, to: tmpURL)
+        try fm.moveItem(at: tmpURL, to: finalURL)
+        try PhotoStore.fullSync(directory: renderedDirectory)
+        return name
+    }
+
+    /// DB 提交失败时回滚已落盘成片。
+    func deleteRendered(_ name: String) {
+        try? fm.removeItem(at: renderedDirectory.appendingPathComponent(name))
+        try? PhotoStore.fullSync(directory: renderedDirectory)
+    }
+
+    // MARK: - 启动恢复
+
+    /// 清 tmp 残留；删「有文件无帧引用」的孤儿成片；「有引用无文件」的帧退回 pending 重渲。
+    @discardableResult
+    func recover() throws -> (removedTmp: Int, orphanRenders: Int, resetFrames: Int) {
+        var removedTmp = 0
+        var orphanRenders = 0
+        var resetFrames = 0
+        let names = try fm.contentsOfDirectory(atPath: renderedDirectory.path)
+
+        for name in names where name.hasPrefix("tmp_") {
+            try fm.removeItem(at: renderedDirectory.appendingPathComponent(name))
+            removedTmp += 1
+        }
+
+        let frames = try dbPool.read { db in
+            try Frame.filter(Column("rendered_path") != nil).fetchAll(db)
+        }
+        let referenced = Set(frames.compactMap(\.renderedPath))
+        for name in names where name.hasSuffix(".heic") && !referenced.contains(name) {
+            try fm.removeItem(at: renderedDirectory.appendingPathComponent(name))
+            orphanRenders += 1
+        }
+
+        let onDisk = Set(names.filter { $0.hasSuffix(".heic") })
+        let dangling = frames.filter { $0.renderedPath.map { !onDisk.contains($0) } ?? false }
+        if !dangling.isEmpty {
+            try dbPool.write { db in
+                for var frame in dangling {
+                    frame.renderStatus = "pending"
+                    frame.renderedPath = nil
+                    frame.qcReasons = nil
+                    try frame.update(db)
+                }
+            }
+            resetFrames = dangling.count
+        }
+
+        try? PhotoStore.fullSync(directory: renderedDirectory)
+        return (removedTmp, orphanRenders, resetFrames)
+    }
+}

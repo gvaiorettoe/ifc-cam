@@ -8,7 +8,9 @@
 //
 
 import Combine
+import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 final class LabViewModel: ObservableObject {
@@ -39,6 +41,11 @@ final class LabViewModel: ObservableObject {
         } catch {
             lastError = "存储初始化失败：\(error.localizedDescription)"
         }
+        setupDevelop()
+    }
+
+    deinit {
+        developMonitor?.cancel()
     }
 
     func captureOne(using camera: CameraController) async {
@@ -97,6 +104,163 @@ final class LabViewModel: ObservableObject {
             lastError = nil
         } catch {
             lastError = "清空失败：\(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - 计划 F4：冲扫持久化 + 断点续冲验证
+
+    private(set) var rollStore: RollStore?
+    private var developRunner: DevelopRunner?
+    private var developMonitor: Task<Void, Never>?
+    @Published var developText = "冲扫：未执行"
+    @Published var isDeveloping = false
+    private var recoverLine = ""
+    private var lastPumpLine = ""
+
+    /// 初始化冲扫存储：Documents/lab-develop，recover + 自动续跑 queued/running 任务（重启无人值守续冲）。
+    private func setupDevelop() {
+        guard let store else { return }
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = docs.appendingPathComponent("lab-develop", isDirectory: true)
+        do {
+            let rollStore = try RollStore(directory: dir)
+            let report = try rollStore.recover()
+            self.rollStore = rollStore
+            recoverLine = "冲扫恢复：tmp \(report.removedTmp) · 孤儿成片 \(report.orphanRenders) · 帧重置 \(report.resetFrames)"
+            let runner = DevelopRunner(rollStore: rollStore, photoStore: store,
+                                       processor: Self.makeDebugProcessor())
+            developRunner = runner
+            // 读回上一次泵的历史读数（落盘持久化，VM 重建/页面重进不丢证据）
+            if let lines = try? String(contentsOf: pumpLogURL, encoding: .utf8)
+                .components(separatedBy: .newlines).filter({ !$0.isEmpty }),
+               let last = lines.last {
+                lastPumpLine = "上次 \(last)"
+            }
+            Task {
+                try? await runner.pump()
+                let stats = runner.lastPumpStats
+                if stats.rendered > 0 || stats.skipped > 0 {
+                    appendPumpLog(rendered: stats.rendered, skipped: stats.skipped, tag: "启动续跑")
+                    refreshDevelopText()
+                }
+            }
+            startDevelopMonitor()
+            refreshDevelopText()
+        } catch {
+            lastError = "冲扫存储初始化失败：\(error.localizedDescription)"
+        }
+    }
+
+    /// F4 真机验证主流程：照片不足 12 张先补拍，然后建卷 12 帧并入队冲扫。
+    /// 调试渲染器每帧约 0.7s（留出强杀窗口）；像素正确性归 F2，这里只验证队列恢复。
+    func developFlow(using camera: CameraController) async {
+        guard !isDeveloping, !isBursting, let store, let rollStore, let developRunner else { return }
+        isDeveloping = true
+        defer { isDeveloping = false }
+        do {
+            var photos = try store.allPhotos()
+            if photos.count < 12 {
+                for _ in photos.count..<12 {
+                    guard let capture = await camera.capturePhoto() else {
+                        lastError = "补拍中断：拍摄返回空"
+                        return
+                    }
+                    _ = try store.savePhoto(data: capture.data, orientation: capture.orientation,
+                                            width: capture.width, height: capture.height)
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+                photos = try store.allPhotos()
+                savedCount = photos.count
+            }
+            let picked = photos.prefix(12)
+            let rollID = try rollStore.insertRoll(
+                Roll(name: "F4真机验证", filmID: "nuanyang400", capacity: 12, shotCount: 12)
+            )
+            for (index, photo) in picked.enumerated() {
+                try rollStore.insertFrame(Frame(rollID: rollID, seq: index + 1, photoID: photo.id))
+            }
+            guard let taskID = try developRunner.enqueueDevelop(rollID: rollID) else {
+                lastError = "冲扫入队失败"
+                return
+            }
+            try await developRunner.pump()
+            let stats = developRunner.lastPumpStats
+            appendPumpLog(rendered: stats.rendered, skipped: stats.skipped, tag: "手动冲扫")
+            let task = try rollStore.developTask(taskID)
+            lastPumpLine += " · 任务 \(task?.status ?? "?") \(task?.doneCount ?? 0)/\(task?.total ?? 0)"
+            refreshDevelopText()
+        } catch {
+            lastError = "冲扫流程失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func startDevelopMonitor() {
+        developMonitor?.cancel()
+        developMonitor = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.refreshDevelopText()
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+    }
+
+    private func refreshDevelopText() {
+        guard let rollStore else { return }
+        var line: String
+        if let task = try? rollStore.unfinishedDevelopTasks().first {
+            line = "冲扫：任务 #\(task.id ?? -1) \(task.status) \(task.doneCount + task.failedCount)/\(task.total)"
+        } else {
+            line = "冲扫：无待处理任务"
+        }
+        if !recoverLine.isEmpty { line += " ｜ \(recoverLine)" }
+        if !lastPumpLine.isEmpty { line += " ｜ \(lastPumpLine)" }
+        developText = line
+    }
+
+    private enum DebugRenderError: Error {
+        case thumbnail, encoder
+    }
+
+    /// 泵历史读数落盘（lab-develop/pump-history.log）：三轮强杀验证的证据链，页面重建不丢。
+    private var pumpLogURL: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent("lab-develop", isDirectory: true)
+            .appendingPathComponent("pump-history.log")
+    }
+
+    private func appendPumpLog(rendered: Int, skipped: Int, tag: String) {
+        let stamp = Date.now.formatted(
+            .dateTime.month(.twoDigits).day(.twoDigits)
+                .hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
+        let line = "\(stamp) \(tag)：新渲染 \(rendered) · 跳过已渲染 \(skipped)"
+        let entry = line + "\n"
+        if let handle = try? FileHandle(forWritingTo: pumpLogURL) {
+            handle.seekToEndOfFile()
+            handle.write(Data(entry.utf8))
+            try? handle.close()
+        } else {
+            try? entry.write(to: pumpLogURL, atomically: true, encoding: .utf8)
+        }
+        lastPumpLine = line
+    }
+
+    /// F4 调试渲染器：1024px 缩略图重编码 HEIF + 每帧睡 700ms。
+    private static func makeDebugProcessor() -> DevelopRunner.Processor {
+        return { _, _, data in
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                      kCGImageSourceCreateThumbnailFromImageAlways: true,
+                      kCGImageSourceThumbnailMaxPixelSize: 1024,
+                      kCGImageSourceCreateThumbnailWithTransform: true,
+                  ] as CFDictionary) else { throw DebugRenderError.thumbnail }
+            let out = NSMutableData()
+            guard let dest = CGImageDestinationCreateWithData(out, UTType.heic.identifier as CFString, 1, nil) else {
+                throw DebugRenderError.encoder
+            }
+            CGImageDestinationAddImage(dest, thumb, nil)
+            guard CGImageDestinationFinalize(dest) else { throw DebugRenderError.encoder }
+            try await Task.sleep(for: .milliseconds(700))
+            return RenderOutput(data: out as Data, degraded: false, qcReasons: [])
         }
     }
 }
@@ -164,6 +328,23 @@ struct LabView: View {
                     }
                     .disabled(lab.isBursting)
                 }
+
+                // 计划 F4：冲扫持久化与断点续冲验证（冲到一半可强杀 App，重开自动续跑）
+                Text(lab.developText)
+                    .font(.footnote)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.horizontal, 24)
+
+                Button(lab.isDeveloping ? "冲扫中…" : "F4：建 12 张卷并冲扫") {
+                    Task { await lab.developFlow(using: camera) }
+                }
+                .font(.footnote)
+                .disabled(lab.isDeveloping || lab.isBursting)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.ultraThinMaterial, in: Capsule())
 
                 Button("清空验证照片", role: .destructive) {
                     showClearConfirm = true

@@ -224,6 +224,16 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         try dbPool.read { db in try PhotoRecord.order(Column("createdAt")).fetchAll(db) }
     }
 
+    /// 按 id 取单条（F4 冲扫按帧取原图）。
+    func photo(id: String) throws -> PhotoRecord? {
+        try dbPool.read { db in try PhotoRecord.fetchOne(db, key: id) }
+    }
+
+    /// 读照片文件字节。
+    func loadData(_ record: PhotoRecord) throws -> Data {
+        try Data(contentsOf: fileURL(for: record))
+    }
+
     func fileURL(for record: PhotoRecord) -> URL {
         directory.appendingPathComponent(record.fileName)
     }
@@ -234,7 +244,8 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func writeWithFullSync(_ data: Data, to url: URL) throws {
+    /// tmp 写入 + F_FULLFSYNC（供本类与 RollStore 成片落盘共用同一纪律）。
+    static func writeWithFullSync(_ data: Data, to url: URL) throws {
         let fd = open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
         guard fd >= 0 else { throw posixError("open(\(url.lastPathComponent))", errno) }
         defer { close(fd) }
@@ -250,7 +261,8 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         guard fcntl(fd, F_FULLFSYNC) == 0 else { throw posixError("F_FULLFSYNC(file)", errno) }
     }
 
-    private static func fullSync(directory: URL) throws {
+    /// 目录 F_FULLFSYNC（持久化目录项；供本类与 RollStore 共用）。
+    static func fullSync(directory: URL) throws {
         let fd = open(directory.path, O_RDONLY)
         guard fd >= 0 else { throw posixError("open(dir)", errno) }
         defer { close(fd) }
