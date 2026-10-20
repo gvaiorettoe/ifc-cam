@@ -1,6 +1,18 @@
 const reducedTransparency = matchMedia("(prefers-reduced-transparency: reduce)");
 const increasedContrast = matchMedia("(prefers-contrast: more)");
 
+export const ACCENTS = [
+  { id: "blue", label: "accentBlue", light: "#42678b", dark: "#93b8d5" },
+  { id: "green", label: "accentGreen", light: "#28756d", dark: "#80c5b3" },
+  { id: "plum", label: "accentPlum", light: "#745184", dark: "#bf9bcb" },
+  { id: "coral", label: "accentCoral", light: "#a34b45", dark: "#e0a095" },
+  { id: "slate", label: "accentSlate", light: "#505c69", dark: "#aebbc7" },
+];
+
+export function selectedAccent() {
+  return ACCENTS.find(({ id }) => id === localStorage.getItem("accentPalette")) || ACCENTS[0];
+}
+
 export function applyGlass() {
   const root = document.documentElement;
   const mode = localStorage.getItem("glassMode") || "system";
@@ -23,9 +35,9 @@ export function applyTheme() {
   const dark = pref === "darkroom" ||
     (pref === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "darkroom" : "";
-  const accent = localStorage.getItem("accent");
-  if (accent) document.documentElement.style.setProperty("--user-accent", accent);
-  else document.documentElement.style.removeProperty("--user-accent");
+  const accent = selectedAccent();
+  document.documentElement.style.setProperty("--user-accent", dark ? accent.dark : accent.light);
+  document.documentElement.style.setProperty("--accent-ink", dark ? "#111820" : "#ffffff");
   applyGlass();
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);

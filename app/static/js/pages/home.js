@@ -3,7 +3,7 @@ import { el, go } from "../main.js";
 import { applyLanguage, t } from "../i18n.js";
 
 const homeIcon = {
-  settings: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`,
+  settings: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.75h4l.55 2.16 1.56.65 1.91-1.15 2.83 2.83-1.15 1.91.65 1.56L22.5 11v2l-2.16.55-.65 1.56 1.15 1.91-2.83 2.83-1.91-1.15-1.56.65L14 21.5h-4l-.55-2.16-1.56-.65-1.91 1.15-2.83-2.83 1.15-1.91-.65-1.56L1.5 13v-2l2.16-.55.65-1.56-1.15-1.91 2.83-2.83 1.91 1.15 1.56-.65L10 2.75Z"/><circle cx="12" cy="12" r="3"/></svg>`,
   album: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 3-4 5 6"/></svg>`,
   shelf: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18M5 4v14m14-14v14M7 7h10M7 14h10"/><rect x="8" y="8" width="3" height="6" rx=".7"/><rect x="13" y="8" width="3" height="6" rx=".7"/></svg>`,
 };

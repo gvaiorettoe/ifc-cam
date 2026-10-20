@@ -1,7 +1,7 @@
 :root {
   --bg: #f8f4e9;            /* 奶油胶片 */
   --ink: #2b2620;
-  --accent: #b3844a;
+  --accent: #42678b;
   --card: #fffdf6;
   --hairline: #e3dccb;
   /* 毛玻璃底色兜底（决策：旧浏览器不支持 color-mix 时用，随主题切换） */
@@ -20,8 +20,8 @@
   --radius: 14px;
 }
 [data-theme="darkroom"] {
-  /* 午夜暗房：纯黑底（#000）+ 中性灰卡 + 琥珀点睛，参照 filmer 设置页的克制 */
-  --bg: #000000; --ink: #f2f0eb; --accent: #e8b34b;
+  /* 午夜暗房：纯黑底、中性灰卡与低饱和强调色。 */
+  --bg: #000000; --ink: #f2f0eb; --accent: #93b8d5;
   --card: #1c1c1e; --hairline: #38383a;
   --glass-bg: rgba(28, 28, 30, .72);
   --glass-rgb: 30,30,33;
@@ -30,20 +30,13 @@
   --wood: linear-gradient(#4a3b29, #382d1f 60%, #2a2117);
   --wood-shadow: rgba(0,0,0,.55);
 }
-/* 强调色接线（决策 #9）：--user-accent 由设置页自定义色写入，缺省回落主题默认 */
-:root { --accent: var(--user-accent, #b3844a); }
-[data-theme="darkroom"] { --accent: var(--user-accent, #e8b34b); }
+/* 五款强调色由 theme.js 为明暗主题分别映射。 */
+:root { --accent: var(--user-accent, #42678b); --accent-ink: #fff; }
+[data-theme="darkroom"] { --accent: var(--user-accent, #93b8d5); --accent-ink: #111820; }
 * { box-sizing: border-box; margin: 0; }
 html, body, #app { height: 100%; }
 .location-choice { min-height: 100%; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); text-align: center; }
-.location-choice-card { width: min(100%, 440px); padding: 30px 24px; background: var(--card); border: 1px solid var(--hairline); border-radius: 22px; }
-.location-choice h1 { font-size: 24px; line-height: 1.3; margin-bottom: 16px; }
-.location-choice p { font-size: 16px; line-height: 1.6; }
-.location-choice-actions { display: grid; gap: 12px; margin: 28px 0 20px; }
-.location-choice button { min-height: 48px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--card); color: var(--ink); font-size: 16px; }
-.location-choice button:first-child { background: var(--accent); border-color: var(--accent); color: #fff; }
-.location-choice button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.location-choice small { display: block; font-size: 13px; line-height: 1.5; opacity: .75; }
+.location-choice p { font-size: 14px; line-height: 1.6; opacity: .7; }
 body {
   background: var(--bg); color: var(--ink);
   font-family: var(--serif); -webkit-font-smoothing: antialiased;
@@ -71,7 +64,7 @@ button { font-family: inherit; cursor: pointer; }
   border: 1px solid var(--hairline); background: var(--card); color: var(--ink);
   border-radius: 999px; padding: 10px 22px; font-size: 15px; letter-spacing: .12em;
 }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn:disabled { opacity: .4; }
 /* 返回箭头：左上角 iOS 式 ‹（不写「返回」文字）；颜色继承父级，横屏取景器上自动变浅 */
 .bkbtn {
@@ -129,7 +122,7 @@ button { font-family: inherit; cursor: pointer; }
   font-size: 13px; line-height: 1.5; }
 .note-exit-card button { display: block; width: 100%; min-height: 45px;
   margin-top: 8px; border: 0; border-radius: 12px; font-size: 15px; }
-.note-exit-save { background: var(--accent); color: white; }
+.note-exit-save { background: var(--accent); color: var(--accent-ink); }
 .note-exit-discard { background: #37373a; color: #ff6965; }
 .note-exit-cancel { background: #37373a; color: #f5f5f7; }
 /* iOS 式开关（设置页） */
@@ -152,6 +145,18 @@ button { font-family: inherit; cursor: pointer; }
 .settings-glass-manual input { width: 100%; accent-color: var(--accent); }
 .settings-glass-hint { padding: 0 18px 14px; color: color-mix(in srgb,var(--ink) 60%,transparent);
   font-size: 11px; line-height: 1.45; }
+.settings-accent-options { display: flex; justify-content: space-between; gap: 4px;
+  padding: 2px 14px 14px; border: 0; min-width: 0; }
+.settings-accent-option { width: 52px; height: 52px; flex: 0 1 52px; display: grid;
+  place-items: center; border: 0; border-radius: 14px; background: transparent; color: transparent; }
+.settings-accent-option:active { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.settings-accent-option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.settings-accent-dot { width: 28px; height: 28px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--swatch); box-shadow: 0 1px 4px rgba(0,0,0,.16); }
+.settings-accent-option[aria-pressed="true"] .settings-accent-dot {
+  outline: 2px solid var(--swatch); outline-offset: 3px; }
+.settings-accent-option[aria-pressed="true"] .settings-accent-dot::after {
+  content: "✓"; color: var(--accent-ink); font-size: 16px; font-weight: 700; }
 .btn.mode { flex: 1; min-width: 0; padding: 10px 8px; }   /* 选卷页三模式按钮等分不溢出 */
 .tag { font-size: 12px; letter-spacing: .18em; opacity: .66; }
 /* 齿孔条：横向拉卷与底片边框共用（概念稿 05/07：米色孔 + 深色片基） */
@@ -195,7 +200,7 @@ button { font-family: inherit; cursor: pointer; }
 .chip { position: absolute; top: 10px; z-index: 3;
   background: rgba(43,38,32,.75); font-size: 12px; padding: 4px 10px;
   border-radius: 8px; letter-spacing: .1em; }
-.chip-iso { left: 12px; color: #e8b34b; }
+.chip-iso { left: 12px; color: var(--accent); }
 .chip-ctr { right: 12px; color: #f8f4e9; }
 .smode { padding: 7px 16px; font-size: 12.5px; }
 /* 胶卷罐（概念稿 06/09 结构）：卷轴头 + 拉丝金属盖 + 纸体多段光影 + DX 码。

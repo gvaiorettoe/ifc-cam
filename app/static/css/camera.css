@@ -247,7 +247,7 @@
 .camera-film-row { display: flex; gap: 10px; overflow-x: auto; }
 .camera-film-item { flex: none; min-width: 94px; padding: 5px; border: 1px solid transparent;
   border-radius: 10px; background: transparent; color: #e7e5e0; font-size: 11px; }
-.camera-film-item.selected { border-color: #e8b34b; }
+.camera-film-item.selected { border-color: var(--accent); }
 .camera-film-item img { display: block; width: 86px; height: 64px; object-fit: cover;
   border-radius: 7px; background: #08090b; margin-bottom: 5px; }
 .camera-rewind-backdrop { position: fixed; inset: 0; z-index: 40; display: grid;

@@ -1,14 +1,14 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, LANGS, applyLanguage } from "../i18n.js";
-import { applyTheme, applyGlass } from "../theme.js";
-import { locationEnabled, prepareCaptureLocation, setCaptureLocationEnabled } from "../capture-location.js";
+import { applyTheme, applyGlass, ACCENTS, selectedAccent } from "../theme.js";
+import { locationEnabled, locationPermissionState, prepareCaptureLocation, setCaptureLocationEnabled } from "../capture-location.js";
 
 // 主题三模式：跟随系统（默认）/ 奶油胶片（设计稿色）/ 午夜暗房（纯黑）
 const THEMES = [
-  ["system", "followSystem", "#f8f4e9", "#000000"],
-  ["cream", "themeCream", "#f8f4e9", "#b3844a"],
-  ["darkroom", "themeDarkroom", "#000000", "#e8b34b"],
+  ["system", "followSystem"],
+  ["cream", "themeCream"],
+  ["darkroom", "themeDarkroom"],
 ];
 
 // 设置标题保持居中，关闭按钮独立放在左侧。
@@ -104,7 +104,14 @@ export function renderSettings(root) {
   const accentRow = row(`<span style="display:flex;align-items:center">${icon("accent")}
     <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${t("accentColor")}</span>
     <small class="tag" style="opacity:.55;font-size:11px">${t("accentHint")}</small></span></span>
-    <input type="color" id="accent" style="width:44px;height:30px;border:none;background:none;cursor:pointer">`);
+    <span id="accentVal" style="font-size:13px;color:color-mix(in srgb,var(--ink) 65%,transparent)"></span>`);
+  const accentOptions = el(`<div class="settings-accent-options" role="group" aria-label="${t("accentColor")}"></div>`);
+  ACCENTS.forEach(({ id, label, light, dark }) => {
+    const button = el(`<button type="button" class="settings-accent-option" data-accent="${id}"
+      aria-label="${t(label)}" aria-pressed="false"><span class="settings-accent-dot"></span></button>`);
+    button.style.setProperty("--swatch", document.documentElement.dataset.theme === "darkroom" ? dark : light);
+    accentOptions.append(button);
+  });
   const glassRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("glass")}${t("glassEffect")}</span>
     <span style="display:flex;align-items:center;gap:6px">
       <span class="tag" style="opacity:.75" id="glassVal"></span>${chevron}</span>`);
@@ -113,7 +120,7 @@ export function renderSettings(root) {
     <input type="range" min="0" max="100" step="1" aria-label="${t("glassStrength")}"></div>`);
   const glassHint = el(`<p class="settings-glass-hint">${t("glassSystemHint")}</p>`);
   const cardA = card();
-  cardA.append(themeRow, glassRow, glassManual, glassHint, accentRow);
+  cardA.append(themeRow, glassRow, glassManual, glassHint, accentRow, accentOptions);
   page.append(cardA);
 
   const paintTheme = () => {
@@ -160,13 +167,24 @@ export function renderSettings(root) {
   };
   paintGlass();
 
-  const accent = accentRow.querySelector("#accent");
   const paintAccent = () => {
-    accent.value = localStorage.getItem("accent")
-      || getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+    const current = selectedAccent();
+    accentRow.querySelector("#accentVal").textContent = t(current.label);
+    accentOptions.querySelectorAll("button").forEach((button) => {
+      const option = ACCENTS.find(({ id }) => id === button.dataset.accent);
+      button.setAttribute("aria-pressed", String(button.dataset.accent === current.id));
+      button.style.setProperty("--swatch", document.documentElement.dataset.theme === "darkroom"
+        ? option.dark : option.light);
+    });
   };
   paintAccent();
-  accent.oninput = () => { localStorage.setItem("accent", accent.value); applyTheme(); };
+  accentOptions.onclick = (event) => {
+    const button = event.target.closest("button[data-accent]");
+    if (!button) return;
+    localStorage.setItem("accentPalette", button.dataset.accent);
+    applyTheme();
+    paintAccent();
+  };
 
   // —— 拍摄 ——
   page.append(section(t("cameraSettings")));
@@ -185,9 +203,13 @@ export function renderSettings(root) {
   cardC.append(freeAdvanceRow);
   page.append(cardC);
   page.append(el(`<p class="settings-glass-hint">${t("locationSettingsHint")}</p>`));
-  const paintLocation = () => {
+  const paintLocation = async () => {
+    const enabled = locationEnabled();
+    const permission = enabled ? await locationPermissionState() : "off";
+    if (!locationRow.isConnected) return;
     locationRow.querySelector("#locationVal").textContent =
-      t(locationEnabled() ? "locationOn" : "locationOff");
+      t(!enabled ? "locationOff" : permission === "denied" || permission === "unavailable"
+        ? "locationDenied" : "locationOn");
   };
   locationRow.style.cursor = "pointer";
   locationRow.setAttribute("role", "button");
@@ -199,8 +221,8 @@ export function renderSettings(root) {
     (value) => {
       const enabled = value === "on";
       setCaptureLocationEnabled(enabled);
-      if (enabled) prepareCaptureLocation();
-      paintLocation();
+      if (enabled) prepareCaptureLocation().finally(paintLocation);
+      else paintLocation();
     });
   locationRow.onkeydown = (event) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); locationRow.click(); }

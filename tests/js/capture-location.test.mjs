@@ -18,15 +18,14 @@ async function loadLocation() {
   return { module, calls: () => calls, lookupCalls: () => lookupCalls };
 }
 
-test('location is opt-in and never requested by shooting alone', async () => {
+test('location uses the system permission on entry, and an explicit app opt-out skips it', async () => {
   const { module: location, calls } = await loadLocation();
-  assert.equal(location.hasLocationChoice(), false);
-  assert.equal(location.locationEnabled(), false);
+  assert.equal(location.locationEnabled(), true);
   assert.equal(await location.captureLocation(), null);
   assert.equal(calls(), 0);
   location.setCaptureLocationEnabled(false);
   await location.prepareCaptureLocation();
-  assert.equal(location.hasLocationChoice(), true);
+  assert.equal(location.locationEnabled(), false);
   assert.equal(calls(), 0);
 });
 
@@ -55,4 +54,12 @@ test('a rejected entry request is not retried by shooting', async () => {
   assert.equal(await location.captureLocation(), null);
   assert.equal(calls(), 0);
   assert.equal(rejectedCalls, 1);
+});
+
+test('a browser denial is not requested again on a fresh entry', async () => {
+  const { module: location, calls } = await loadLocation();
+  navigator.permissions = { query: async () => ({ state: 'denied' }) };
+  await location.prepareCaptureLocation();
+  assert.equal(await location.captureLocation(), null);
+  assert.equal(calls(), 0);
 });
