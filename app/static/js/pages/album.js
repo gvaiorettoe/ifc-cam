@@ -247,26 +247,72 @@ export async function renderAlbum(root, params = new URLSearchParams()) {
     backdrop.querySelector("strong").textContent = title;
     backdrop.querySelector(".album-sheet-heading button").onclick = () => backdrop.remove();
     backdrop.querySelector(".album-sheet-choice-cancel")?.addEventListener("click", () => backdrop.remove());
-    backdrop.onclick = (event) => { if (event.target === backdrop) backdrop.remove(); };
+    // 拖拽结束时指针常落在面板外：mousedown/mouseup 的公共祖先是 backdrop，
+    // 若不抑制，拖完弹层会被 backdrop 的点击关闭误伤（C2 跟手暴露的真实缺陷）
+    let suppressBackdropClick = false;
+    backdrop.onclick = (event) => {
+      if (event.target !== backdrop) return;
+      if (suppressBackdropClick) { suppressBackdropClick = false; return; }
+      backdrop.remove();
+    };
     page.append(backdrop);
     const panel = backdrop.querySelector(".album-sheet");
-    let startY = null;
+    // C2：拖动 1:1 跟手，释放按位移/速度归位；中途反向与取消均回弹。
+    // 跟手范围：把手/标题栏任意拖（落指时判定，指针捕获后 move 事件的 target 恒为面板），
+    // 或内容已滚到顶时的下拉/上甩；内容可滚且不在顶时保持原生滚动。
+    let startY = null, lastY = 0, lastT = 0, velocity = 0, following = false, onHandle = false;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const settle = () => {
+      panel.style.transition = reduceMotion ? "none" : "transform .22s cubic-bezier(.25,.8,.3,1)";
+      panel.style.transform = "";
+    };
     panel.addEventListener("pointerdown", (event) => {
       if (event.target.closest("button,input,textarea,a,iframe")) return;
-      startY = event.clientY;
+      startY = lastY = event.clientY; lastT = event.timeStamp; velocity = 0;
+      following = false;
+      onHandle = !!event.target.closest(".album-sheet-handle, .album-sheet-heading");
       try { panel.setPointerCapture(event.pointerId); } catch { /* browser gesture */ }
+    });
+    panel.addEventListener("pointermove", (event) => {
+      if (startY == null) return;
+      const dy = event.clientY - startY;
+      if (!following && (onHandle || panel.scrollTop === 0
+          || (dy < 0 && panel.scrollHeight <= panel.clientHeight))) {
+        following = true;
+        panel.style.transition = "none";
+      }
+      if (following) {
+        // 已展开时只允许向下跟手；未展开双向跟手
+        const offset = panel.classList.contains("expanded") ? Math.max(0, dy) : dy;
+        panel.style.transform = `translateY(${offset}px)`;
+        if (Math.abs(dy) > 6) suppressBackdropClick = true;   // 发生过拖动：抑制释放后的背景误点
+      }
+      const dt = event.timeStamp - lastT;
+      if (dt > 0) {
+        // 指数平滑速度：离散事件末段瞬时速度易尖峰，平滑后才可用于释放判定
+        velocity = velocity * 0.7 + ((event.clientY - lastY) / dt) * 0.3;
+      }
+      lastY = event.clientY; lastT = event.timeStamp;
     });
     panel.addEventListener("pointerup", (event) => {
       if (startY == null) return;
       const moved = event.clientY - startY;
-      startY = null;
-      if (moved < -48) {
+      const wasFollowing = following;
+      startY = null; following = false;
+      if (wasFollowing) settle();
+      // 速度优先，其次位移：快上甩展开、快下甩收起/关闭（阈值与原语义一致）
+      if (moved < -48 || velocity < -0.5) {
         panel.classList.add("expanded");
         panel.querySelector(".album-info-map")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      } else if (moved > 64 && panel.scrollTop === 0) {
+      } else if ((moved > 64 || velocity > 0.5) && panel.scrollTop === 0) {
         if (panel.classList.contains("expanded")) panel.classList.remove("expanded");
         else backdrop.remove();
       }
+    });
+    panel.addEventListener("pointercancel", () => {
+      if (startY == null) return;
+      startY = null; following = false;
+      settle();                                            // 取消触摸后复位
     });
     return { backdrop, content: backdrop.querySelector(".album-sheet-content") };
   }
