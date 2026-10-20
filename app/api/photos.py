@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import numpy as np
 from fastapi import APIRouter, Form, HTTPException, Request, Response, UploadFile
-from PIL import Image
+from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 
 from app.film_engine.color import parse_cube
@@ -19,6 +19,20 @@ from app.store.db import (
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+
+PHOTO_FORMAT_HINT = "支持 JPEG/PNG/TIFF/WebP/AVIF；HEIC 与 RAW（DNG 等）暂不支持"
+
+
+def decode_photo(data: bytes) -> Image.Image:
+    """G1-FMT2：统一照片解码——无法解码给中文 400（不抛 500），EXIF 方向转正。
+    原图字节始终原样保存；转正只作用于解码后的工作副本。"""
+    try:
+        source = Image.open(io.BytesIO(data))
+        source.load()
+    except Exception:
+        raise HTTPException(status_code=400,
+                            detail=f"无法解码这张照片：{PHOTO_FORMAT_HINT}") from None
+    return ImageOps.exif_transpose(source)
 
 
 def _number(value):
@@ -90,7 +104,7 @@ async def create_photo(request: Request, file: UploadFile,
         raise HTTPException(status_code=400, detail="设备名称过长")
     if capture_ev is not None and not -3 <= capture_ev <= 3:
         raise HTTPException(status_code=400, detail="曝光补偿无效")
-    source = Image.open(io.BytesIO(data))
+    source = decode_photo(data)
     metadata = _image_metadata(source)
     img = np.asarray(source.convert("RGB"), dtype=np.float32) / 255.0
     original_rel = storage.save_original(data, (file.filename or "png").rsplit(".", 1)[-1])
@@ -178,7 +192,7 @@ def _ensure_thumbnail(request: Request, p: dict) -> str | None:
     if not src_path.exists():
         return None
     try:
-        img = Image.open(src_path).convert("RGB")
+        img = ImageOps.exif_transpose(Image.open(src_path)).convert("RGB")
         img.thumbnail((384, 384))
         (settings.data_dir / "thumbs").mkdir(parents=True, exist_ok=True)
         img.save(settings.data_dir / rel, "JPEG", quality=82)
@@ -340,7 +354,7 @@ def regrade(request: Request, photo_id: int, body: FilmBody):
             raise HTTPException(status_code=400, detail=f"unknown film_id: {body.film_id}")
     settings = request.app.state.settings
     img = np.asarray(
-        Image.open(settings.data_dir / p["file_path"]).convert("RGB"),
+        ImageOps.exif_transpose(Image.open(settings.data_dir / p["file_path"])).convert("RGB"),
         dtype=np.float32) / 255.0
     if profile is not None:
         lut = _load_lut(request.app, profile.lut_file) if profile.lut_file else None
@@ -454,7 +468,7 @@ async def preview(request: Request, file: UploadFile, film_id: str = Form(...)):
     if profile is None:
         raise HTTPException(status_code=400, detail=f"unknown film_id: {film_id}")
     data = await file.read()
-    img = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"),
+    img = np.asarray(decode_photo(data).convert("RGB"),
                      dtype=np.float32) / 255.0
     lut = _load_lut(request.app, profile.lut_file) if profile.lut_file else None
     out = process(img, profile, lut=lut).image

@@ -374,3 +374,18 @@ def get_setting(conn, key: str, default: str | None = None) -> str | None:
 
 def set_setting(conn, key: str, value: str) -> None:
     conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, value))
+
+
+def delete_roll_deep(conn: sqlite3.Connection, roll_id: int) -> list[int]:
+    """导入失败回滚（G1-FMT2）：删卷 + 帧 + 冲扫任务 + 关联照片行，返回照片 id 供文件清理。
+    只用于尚未对外可见的新建卷；有冲扫记录的卷不允许走这里。"""
+    pids = [row["photo_id"] for row in conn.execute(
+        "SELECT photo_id FROM frames WHERE roll_id = ?", (roll_id,)).fetchall()
+        if row["photo_id"] is not None]
+    conn.execute("DELETE FROM frames WHERE roll_id = ?", (roll_id,))
+    conn.execute("DELETE FROM develop_tasks WHERE roll_id = ?", (roll_id,))
+    conn.execute("DELETE FROM rolls WHERE id = ?", (roll_id,))
+    for pid in pids:
+        conn.execute("DELETE FROM photos WHERE id = ?", (pid,))
+    conn.commit()
+    return pids

@@ -142,7 +142,7 @@ export async function renderFilms(root) {
         <label class="ifc-option"><span>${t("grain")}</span><input type="checkbox" id="cgrain" role="switch"></label>
         <label class="ifc-option"><span>${t("halation")}</span><input type="checkbox" id="chalation" role="switch"></label>
       </div>
-      <label class="ifc-file-picker"><span>${t("chooseLut")}</span><span id="filename">.cube</span><input type="file" id="cfile" accept=".cube" aria-label="${t("chooseLut")}"></label>
+      <label class="ifc-file-picker"><span>${t("chooseLut")}</span><span id="filename">.cube / .3dl</span><input type="file" id="cfile" accept=".cube,.3dl" aria-label="${t("chooseLut")}"></label>
       <p class="ifc-form-error" role="alert" hidden></p>`;
     const clearError = () => { sheet.querySelector(".ifc-form-error").hidden = true; };
     sheet.querySelector("#cname").oninput = clearError;

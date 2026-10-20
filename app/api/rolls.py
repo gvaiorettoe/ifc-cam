@@ -8,9 +8,10 @@ from PIL import Image
 from pydantic import BaseModel
 
 from app.rolls.machine import RollError, RollState, advance, set_mode, shoot
+from PIL import ImageOps
 from app.store.db import (
     get_photo, get_roll, get_setting, insert_frame, insert_photo, insert_roll,
-    latest_frame, list_frames, list_rolls, update_roll,
+    latest_frame, list_frames, list_rolls, update_roll, delete_roll_deep,
 )
 
 router = APIRouter()
@@ -324,7 +325,7 @@ def switch_mode(request: Request, roll_id: int, body: ModeBody):
 
 import asyncio
 
-from app.api.photos import _load_lut
+from app.api.photos import PHOTO_FORMAT_HINT, _load_lut
 from app.film_engine.pipeline import process
 from app.film_engine.light_leak import apply_light_leak
 from app.store.db import (
@@ -337,7 +338,8 @@ def _develop_one(app, src_path, profile, lut, ev: float):
     """在线程里跑：读原图 → 调色（ProcessResult 含分级回退）→ 返回结果。"""
     settings = app.state.settings
     img = np.asarray(
-        Image.open(settings.data_dir / src_path).convert("RGB"), dtype=np.float32
+        ImageOps.exif_transpose(Image.open(settings.data_dir / src_path)).convert("RGB"),
+        dtype=np.float32
     ) / 255.0
     if profile is None:
         return img, "full", []  # 无 profile（理论上不发生）：原样成片
@@ -449,6 +451,18 @@ async def import_roll(
         files = sorted(files, key=lambda f: rank[f.filename])
     conn = request.app.state.db
     storage = request.app.state.storage
+    # G1-FMT2：先逐个校验可解码（verify 不载像素、读完 seek 复位）；任一失败即整体拒绝，
+    # 不留半成品胶卷。EXIF 方向在解码副本上转正，原图字节不动。
+    for index, f in enumerate(files, start=1):
+        data = await f.read()
+        await f.seek(0)
+        try:
+            Image.open(io.BytesIO(data)).verify()
+        except Exception:
+            raise HTTPException(
+                status_code=400,
+                detail=f"无法解码「{f.filename}」（第 {index}/{len(files)} 个文件）：{PHOTO_FORMAT_HINT}"
+            ) from None
     rid = insert_roll(conn, {
         "name": name or f"导入卷 · {datetime.now():%m月%d日}",
         "kind": "imported", "film_id": None,
@@ -461,19 +475,32 @@ async def import_roll(
         "half_mode": "full", "pending_advance": 0,
         "current_seq": len(files) + 1, "current_slot": "A",
     })
-    for seq, f in enumerate(files, start=1):
-        data = await f.read()
-        rel = storage.save_original(data, (f.filename or "png").rsplit(".", 1)[-1])
-        img = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"), dtype=np.float32)
-        pid = insert_photo(conn, {
-            "file_path": rel, "rendered_path": None, "created_at": _now(),
-            "lat": None, "lng": None, "location_name": None,
-            "orientation": "landscape" if img.shape[1] >= img.shape[0] else "portrait",
-            "mode": "imported", "film_id": None, "live_video_path": None,
-            "halfframe_group_id": None, "trip_id": None, "render_status": "full",
-        })
-        insert_frame(conn, {"roll_id": rid, "seq": seq, "photo_id": pid,
-                            "half_type": "full", "half_slot": None,
-                            "note": None, "note_status": "blank",
-                            "archive_note": None, "ev": 0.0})
+    saved: list[str] = []
+    try:
+        for seq, f in enumerate(files, start=1):
+            data = await f.read()
+            rel = storage.save_original(data, (f.filename or "png").rsplit(".", 1)[-1])
+            saved.append(rel)
+            img = np.asarray(ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB"),
+                             dtype=np.float32)
+            pid = insert_photo(conn, {
+                "file_path": rel, "rendered_path": None, "created_at": _now(),
+                "lat": None, "lng": None, "location_name": None,
+                "orientation": "landscape" if img.shape[1] >= img.shape[0] else "portrait",
+                "mode": "imported", "film_id": None, "live_video_path": None,
+                "halfframe_group_id": None, "trip_id": None, "render_status": "full",
+            })
+            insert_frame(conn, {"roll_id": rid, "seq": seq, "photo_id": pid,
+                                "half_type": "full", "half_slot": None,
+                                "note": None, "note_status": "blank",
+                                "archive_note": None, "ev": 0.0})
+    except Exception:
+        # 兜底回滚：校验通过后的写入失败（磁盘等）也不留半成品
+        delete_roll_deep(conn, rid)
+        for rel in saved:
+            path = request.app.state.settings.data_dir / rel
+            if path.exists():
+                path.unlink()
+        raise HTTPException(status_code=400,
+                            detail="导入中途失败，已清理不完整数据，请重新导入") from None
     return _roll_summary(request, get_roll(conn, rid))
