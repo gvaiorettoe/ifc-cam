@@ -64,7 +64,16 @@ function popupMenu(anchor, options, current, onPick) {
   });
   document.body.append(menu);
   const mw = menu.offsetWidth;
-  menu.style.top = `${rect.bottom + 6}px`;
+  // C1：按上下剩余空间择向弹出；空间不足时限制最大高度、菜单内部滚动
+  const gap = 6, edge = 12;
+  const spaceBelow = window.innerHeight - rect.bottom - gap - edge;
+  const spaceAbove = rect.top - gap - edge;
+  const openUp = spaceBelow < menu.offsetHeight && spaceAbove > spaceBelow;
+  const avail = Math.max(120, openUp ? spaceAbove : spaceBelow);
+  menu.style.maxHeight = `${avail}px`;
+  menu.style.overflowY = "auto";
+  const mh = Math.min(menu.offsetHeight, avail);
+  menu.style.top = openUp ? `${rect.top - gap - mh}px` : `${rect.bottom + gap}px`;
   menu.style.left = `${Math.max(12, Math.min(rect.right - mw, window.innerWidth - mw - 12))}px`;
   const onDoc = (e) => {
     if (!menu.contains(e.target) && !anchor.contains(e.target)) close();
