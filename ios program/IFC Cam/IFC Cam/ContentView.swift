@@ -2,23 +2,68 @@
 //  ContentView.swift
 //  IFC Cam
 //
-//  Created by vaiorettoe on 20/10/2026.
+//  根视图：单 NavigationStack + 类型化路由（swiftui-patterns：MV、NavigationStack）。
+//  页面间跳转经 AppRouter（环境注入），各页数据只读 MockRollStore/AppSettings。
 //
 
 import SwiftUI
 
+/// 类型化导航路由。
+enum AppRoute: Hashable {
+    case normalCamera
+    case filmPicker
+    case filmCamera(UUID)
+    case shelf
+    case gallery
+    case settings
+    case rollDetail(UUID)
+}
+
+@MainActor
+@Observable
+final class AppRouter {
+    var path = NavigationPath()
+
+    /// 封卷等需要重置导航的场景：回首页后只保留目标页。
+    func reset(to route: AppRoute? = nil) {
+        path.removeLast(path.count)
+        if let route { path.append(route) }
+    }
+}
+
 struct ContentView: View {
+    @Environment(MockRollStore.self) private var store
+    @State private var router = AppRouter()
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        @Bindable var router = router
+        NavigationStack(path: $router.path) {
+            HomeView()
+                .navigationDestination(for: AppRoute.self) { route in
+                    switch route {
+                    case .normalCamera:
+                        NormalCameraView()
+                    case .filmPicker:
+                        FilmPickerView()
+                    case .filmCamera(let rollID):
+                        FilmCameraView(rollID: rollID)
+                    case .shelf:
+                        ShelfView()
+                    case .gallery:
+                        GalleryView()
+                    case .settings:
+                        SettingsView()
+                    case .rollDetail(let rollID):
+                        RollDetailView(rollID: rollID)
+                    }
+                }
         }
-        .padding()
+        .environment(router)
     }
 }
 
 #Preview {
     ContentView()
+        .environment(MockRollStore.preview)
+        .environment(AppSettings())
 }
