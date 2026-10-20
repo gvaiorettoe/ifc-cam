@@ -254,28 +254,29 @@ export async function renderFilm(root, params) {
   };
 
   // 过片扳手：沿弧线拖拽 ≥120°（§5.2-3/4）；拨杆绕枢轴真实转动，不到位弹回
-  let dragging = false, acc = 0, lastX = 0, lastRatchet = 0;
+  // C3：角度取「距落指点的实际位移」而非累计路程——来回搓动会退回进度，不能蒙混过片
+  let dragging = false, degNow = 0, startX = 0, lastRatchet = 0;
   const armTo = (deg, animate) => {
     leverArm.style.transition = animate ? "transform .22s ease-out" : "none";
     leverArm.style.transform = `rotate(${LEVER_REST + deg}deg)`;
   };
   lever.addEventListener("pointerdown", (e) => {
     if (!needAdvance || lightAdvance) return;
-    dragging = true; acc = 0; lastRatchet = 0; lastX = e.clientX;
+    dragging = true; degNow = 0; lastRatchet = 0; startX = e.clientX;
     armTo(0, false);
     lever.querySelector(".arc").style.opacity = 1;   // 拖拽弧线引导（备选稿 v1 状态④）
     lever.setPointerCapture(e.pointerId);
   });
   lever.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    acc += Math.abs(e.clientX - lastX);          // Web 近似：横向位移映射角度
-    lastX = e.clientX;
-    const deg = (acc / 240) * 120;
-    armTo(Math.min(deg, 120), false);
-    if (deg - lastRatchet >= 15) {               // 每齿一次轻震 + 短促噪声
+    degNow = Math.max(0, Math.min(120, (Math.abs(e.clientX - startX) / 240) * 120));
+    armTo(degNow, false);
+    if (degNow - lastRatchet >= 15) {              // 每齿一次轻震 + 短促噪声
       navigator.vibrate?.(12);
       ratchet();
-      lastRatchet = deg;
+      lastRatchet = degNow;
+    } else if (lastRatchet - degNow >= 15) {
+      lastRatchet = degNow;                        // 退回后重新过齿能再次棘轮
     }
   });
   const advanceOnce = async () => {
@@ -305,12 +306,11 @@ export async function renderFilm(root, params) {
     if (!dragging) return;
     dragging = false;
     lever.querySelector(".arc").style.opacity = 0;
-    const deg = (acc / 240) * 120;
-    if (deg < 120) { armTo(0, true); return; }   // 没拖到位，弹回
+    if (degNow < 120) { armTo(0, true); return; }   // 没拖到位，弹回
     await advanceOnce();
   });
   lever.addEventListener("pointercancel", () => {
-    dragging = false; acc = 0;
+    dragging = false; degNow = 0;
     lever.querySelector(".arc").style.opacity = 0;
     armTo(0, true);
   });
