@@ -5,6 +5,10 @@
 //  计划 F1：AVCaptureSession 最小照片流（HEIF）。
 //  会话配置、start/stop 全部在同一条串行 sessionQueue 上执行，互不竞速。
 //
+//  隔离纪律（Swift 6 兼容）：AVCaptureSession/AVCapturePhotoOutput 不是 Sendable，
+//  但其全部访问都限定在串行 sessionQueue 上，故用 nonisolated(unsafe) 显式豁免；
+//  @Published 状态留在主 Actor；photoContinuation 只在 sessionQueue 上读写。
+//
 
 import AVFoundation
 import Combine
@@ -22,10 +26,11 @@ struct CapturedPhoto: Sendable {
 @MainActor
 final class CameraController: NSObject, ObservableObject {
 
-    let session = AVCaptureSession()
-    private let photoOutput = AVCapturePhotoOutput()
-    private let sessionQueue = DispatchQueue(label: "top.ifccam.app.filmproto.capture")
-    private var photoContinuation: CheckedContinuation<CapturedPhoto?, Never>?
+    nonisolated(unsafe) let session = AVCaptureSession()
+    nonisolated(unsafe) private let photoOutput = AVCapturePhotoOutput()
+    nonisolated private let sessionQueue = DispatchQueue(label: "top.ifccam.app.capture")
+    /// 仅在 sessionQueue 上读写（含照片回调，见 photoOutput(_:didFinishProcessingPhoto:)）。
+    nonisolated(unsafe) private var photoContinuation: CheckedContinuation<CapturedPhoto?, Never>?
     private var isConfigured = false
 
     @Published private(set) var isRunning = false
@@ -72,18 +77,18 @@ final class CameraController: NSObject, ObservableObject {
     // MARK: - 会话控制
 
     func start() {
-        sessionQueue.async { [session, weak self] in
-            guard !session.isRunning else { return }
-            session.startRunning()
-            Task { @MainActor in self?.isRunning = true }
+        sessionQueue.async { [weak self] in
+            guard let self, !self.session.isRunning else { return }
+            self.session.startRunning()
+            Task { @MainActor in self.isRunning = true }
         }
     }
 
     func stop() {
-        sessionQueue.async { [session, weak self] in
-            guard session.isRunning else { return }
-            session.stopRunning()
-            Task { @MainActor in self?.isRunning = false }
+        sessionQueue.async { [weak self] in
+            guard let self, self.session.isRunning else { return }
+            self.session.stopRunning()
+            Task { @MainActor in self.isRunning = false }
         }
     }
 
@@ -134,7 +139,8 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             let height = (meta[String(kCGImagePropertyPixelHeight)] as? NSNumber)?.int32Value ?? 0
             return CapturedPhoto(data: data, orientation: orientation, width: width, height: height)
         }
-        Task { @MainActor in
+        // 回到 sessionQueue 再结算 continuation，保证「只在 sessionQueue 上读写」成立。
+        sessionQueue.async { [self] in
             photoContinuation?.resume(returning: result)
             photoContinuation = nil
         }
