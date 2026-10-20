@@ -1,0 +1,248 @@
+//
+//  PhotoStore.swift
+//  FilmProto
+//
+//  计划 F1：拍摄可靠保存（原子写入 + DB 事务）。
+//
+
+import CryptoKit
+import Foundation
+import GRDB
+
+/// 一条记录对应一张已提交的照片文件。
+struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
+    var id: String
+    var fileName: String
+    var createdAt: Date
+    var byteSize: Int
+    var sha256: String
+    var orientation: Int32
+    var width: Int32
+    var height: Int32
+
+    static let databaseTableName = "photos"
+}
+
+/// 保存序列的阶段划分，崩溃注入点按此定位。
+enum SavePhase: Sendable {
+    /// tmp 文件写入 + F_FULLFSYNC 之后
+    case tmpWritten
+    /// 原子 rename 为正式名 + 目录 fsync 之后
+    case renamed
+    /// DB 事务提交之后
+    case committed
+}
+
+/// 测试注入的「强杀」错误。
+struct InjectedCrash: Error, Sendable {
+    let phase: SavePhase
+}
+
+/// 启动恢复报告。
+struct RecoveryReport: Sendable, Equatable {
+    var removedTmpFiles = 0
+    var orphanFiles = 0
+    var orphanRecords = 0
+}
+
+/// 文件与记录的一致性对账报告。
+struct ConsistencyReport: Sendable, Equatable {
+    var recordCount = 0
+    var fileCount = 0
+    var tmpCount = 0
+    var recordsMissingFile: [String] = []
+    var filesMissingRecord: [String] = []
+    var corruptFiles: [String] = []
+}
+
+/// 拍摄可靠保存（计划 F1 铁律）：
+///
+/// 写盘顺序 = Data → tmp 文件 → F_FULLFSYNC → rename 正式名 → 目录 fsync → DB 事务提交。
+/// 任一步失败整体回滚（DB 提交失败时删除已落盘文件）。
+/// 启动时调用 recover()：清 tmp 残留、删「有文件无记录」的孤儿文件、删「有记录无文件」的孤儿记录。
+final class PhotoStore: @unchecked Sendable {
+
+    let directory: URL
+    let dbPool: DatabasePool
+    private let fm = FileManager.default
+
+    /// 测试/调试钩子：在阶段之间同步回调，抛错即中断保存序列（模拟 kill -9）。
+    var phaseHook: ((SavePhase) throws -> Void)?
+
+    init(directory: URL) throws {
+        self.directory = directory
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        dbPool = try DatabasePool(path: directory.appendingPathComponent("photos.sqlite").path)
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("v1_photos") { db in
+            try db.create(table: "photos") { t in
+                t.primaryKey("id", .text)
+                t.column("fileName", .text).notNull().unique()
+                t.column("createdAt", .datetime).notNull()
+                t.column("byteSize", .integer).notNull()
+                t.column("sha256", .text).notNull()
+                t.column("orientation", .integer).notNull()
+                t.column("width", .integer).notNull()
+                t.column("height", .integer).notNull()
+            }
+        }
+        try migrator.migrate(dbPool)
+    }
+
+    // MARK: - 保存
+
+    @discardableResult
+    func savePhoto(data: Data, orientation: Int32 = 1, width: Int32 = 0, height: Int32 = 0) throws -> PhotoRecord {
+        let id = UUID().uuidString
+        let fileName = "\(id).heic"
+        let tmpURL = directory.appendingPathComponent("tmp_\(id)")
+        let finalURL = directory.appendingPathComponent(fileName)
+
+        // 1) 写 tmp + F_FULLFSYNC（APFS 掉电屏障）
+        try Self.writeWithFullSync(data, to: tmpURL)
+        try phaseHook?(.tmpWritten)
+
+        // 2) 同卷原子 rename + 目录 fsync（持久化目录项）
+        try fm.moveItem(at: tmpURL, to: finalURL)
+        try Self.fullSync(directory: directory)
+        try phaseHook?(.renamed)
+
+        // 3) DB 事务提交；失败则删除已落盘文件，整体回滚
+        let record = PhotoRecord(
+            id: id,
+            fileName: fileName,
+            createdAt: Date(),
+            byteSize: data.count,
+            sha256: Self.sha256Hex(data),
+            orientation: orientation,
+            width: width,
+            height: height
+        )
+        do {
+            try dbPool.write { db in try record.insert(db) }
+        } catch {
+            try? fm.removeItem(at: finalURL)
+            try? Self.fullSync(directory: directory)
+            throw error
+        }
+        try phaseHook?(.committed)
+        return record
+    }
+
+    // MARK: - 启动恢复
+
+    @discardableResult
+    func recover() throws -> RecoveryReport {
+        var report = RecoveryReport()
+        let names = try fm.contentsOfDirectory(atPath: directory.path)
+
+        // tmp_* 残留：写入中途被杀，一律清除
+        for name in names where name.hasPrefix("tmp_") {
+            try fm.removeItem(atPath: directory.appendingPathComponent(name).path)
+            report.removedTmpFiles += 1
+        }
+
+        let records = try dbPool.read { db in try PhotoRecord.fetchAll(db) }
+        let recorded = Set(records.map(\.fileName))
+        let onDisk = Set(names.filter { $0.hasSuffix(".heic") })
+
+        // 有文件无记录：rename 后未提交，删除
+        for name in onDisk.subtracting(recorded) {
+            try fm.removeItem(atPath: directory.appendingPathComponent(name).path)
+            report.orphanFiles += 1
+        }
+
+        // 有记录无文件：像素无法恢复，删记录
+        let missingFiles = recorded.subtracting(onDisk)
+        if !missingFiles.isEmpty {
+            try dbPool.write { db in
+                for name in missingFiles {
+                    _ = try PhotoRecord.filter(Column("fileName") == name).deleteAll(db)
+                }
+            }
+            report.orphanRecords = missingFiles.count
+        }
+
+        try Self.fullSync(directory: directory)
+        return report
+    }
+
+    // MARK: - 一致性对账
+
+    func verify() throws -> ConsistencyReport {
+        var report = ConsistencyReport()
+        let records = try dbPool.read { db in try PhotoRecord.fetchAll(db) }
+        let names = try fm.contentsOfDirectory(atPath: directory.path)
+        let onDisk = Set(names.filter { $0.hasSuffix(".heic") })
+        let recorded = Set(records.map(\.fileName))
+
+        report.recordCount = records.count
+        report.fileCount = onDisk.count
+        report.tmpCount = names.filter { $0.hasPrefix("tmp_") }.count
+        report.recordsMissingFile = recorded.subtracting(onDisk).sorted()
+        report.filesMissingRecord = onDisk.subtracting(recorded).sorted()
+
+        for record in records where onDisk.contains(record.fileName) {
+            let url = directory.appendingPathComponent(record.fileName)
+            guard let data = try? Data(contentsOf: url),
+                  data.count == record.byteSize,
+                  Self.sha256Hex(data) == record.sha256
+            else {
+                report.corruptFiles.append(record.fileName)
+                continue
+            }
+        }
+        return report
+    }
+
+    // MARK: - 查询
+
+    func count() throws -> Int {
+        try dbPool.read { db in try PhotoRecord.fetchCount(db) }
+    }
+
+    func allPhotos() throws -> [PhotoRecord] {
+        try dbPool.read { db in try PhotoRecord.order(Column("createdAt")).fetchAll(db) }
+    }
+
+    func fileURL(for record: PhotoRecord) -> URL {
+        directory.appendingPathComponent(record.fileName)
+    }
+
+    // MARK: - 底层 I/O
+
+    static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func writeWithFullSync(_ data: Data, to url: URL) throws {
+        let fd = open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard fd >= 0 else { throw posixError("open(\(url.lastPathComponent))", errno) }
+        defer { close(fd) }
+        try data.withUnsafeBytes { (ptr: UnsafeRawBufferPointer) in
+            guard let base = ptr.baseAddress, !ptr.isEmpty else { return }
+            var written = 0
+            while written < ptr.count {
+                let n = Darwin.write(fd, base.advanced(by: written), ptr.count - written)
+                guard n > 0 else { throw posixError("write", errno) }
+                written += n
+            }
+        }
+        guard fcntl(fd, F_FULLFSYNC) == 0 else { throw posixError("F_FULLFSYNC(file)", errno) }
+    }
+
+    private static func fullSync(directory: URL) throws {
+        let fd = open(directory.path, O_RDONLY)
+        guard fd >= 0 else { throw posixError("open(dir)", errno) }
+        defer { close(fd) }
+        guard fcntl(fd, F_FULLFSYNC) == 0 else { throw posixError("F_FULLFSYNC(dir)", errno) }
+    }
+
+    private static func posixError(_ operation: String, _ code: Int32) -> NSError {
+        NSError(
+            domain: NSPOSIXErrorDomain,
+            code: Int(code),
+            userInfo: [NSLocalizedDescriptionKey: "\(operation) 失败（errno \(code)）"]
+        )
+    }
+}
