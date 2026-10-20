@@ -141,3 +141,31 @@ def test_frames_carry_thumbnails_after_develop(client):
     assert frames and all(f["thumb_url"] for f in frames)
     got = client.get(f"/media/{frames[0]['thumb_url']}")
     assert got.status_code == 200 and len(got.content) > 100
+
+
+def test_develop_resumes_after_restart_with_partial_progress(client_factory, tmp_path):
+    """G5 失败恢复：冲扫中途进程退出，重启后自动续冲——帧不丢、任务收口、卷成片。"""
+    import sqlite3
+    c1 = client_factory()
+    with c1:
+        rid = open_roll(c1)
+        _shoot_advance(c1, rid, (200, 120, 80))
+        _shoot_advance(c1, rid, (80, 120, 200))
+    # 模拟中断现场：进程在冲扫中途退出（任务 running、卷 developing、帧未渲染）
+    conn = sqlite3.connect(str(tmp_path / "data" / "app.db"))
+    conn.execute("UPDATE rolls SET status='developing' WHERE id=?", (rid,))
+    cur = conn.execute(
+        "INSERT INTO develop_tasks (roll_id,status,total,done_count,failed_count,created_at,updated_at)"
+        " VALUES (?,?,?,?,?,?,?)",
+        (rid, "running", 2, 1, 0, "2026-10-20T00:00:00", "2026-10-20T00:00:00"))
+    task_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+    # 重启：lifespan 把未完成任务重新入队续冲
+    c2 = client_factory()
+    with c2:
+        body = _wait_task(c2, task_id)
+        assert body["status"] == "done" and body["failed_count"] == 0
+        roll = c2.get(f"/api/rolls/{rid}").json()
+        assert roll["status"] == "developed"
+        assert all(f["rendered_url"] for f in roll["frames"])   # 两帧都有成片，未丢
