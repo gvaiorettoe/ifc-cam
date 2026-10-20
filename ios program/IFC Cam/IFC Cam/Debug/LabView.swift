@@ -105,6 +105,8 @@ struct LabView: View {
     @StateObject private var lab = LabViewModel()
     @StateObject private var camera = CameraController()
     @State private var showClearConfirm = false
+    /// EV 滑杆本地值（计划 F3 真机验证）：拖动即下硬件 setExposureTargetBias。
+    @State private var evSlider: Float = 0
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -125,6 +127,23 @@ struct LabView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(.ultraThinMaterial, in: Capsule())
+
+                // 计划 F3：EV ±3 硬件补偿验证。右值显示硬件实际生效值（设备夹取后回读）。
+                HStack(spacing: 10) {
+                    Text("EV")
+                    Slider(value: $evSlider, in: EVCompensation.sliderRange, step: 0.5)
+                        .onChange(of: evSlider) { _, v in
+                            Task { await camera.setExposureBias(v) }
+                        }
+                    Text(String(format: "%+.1f", camera.exposureBias))
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                }
+                .font(.footnote)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: Capsule())
+                .padding(.horizontal, 24)
 
                 HStack(spacing: 28) {
                     Button(lab.isBursting ? "连拍中 \(lab.burstDone)/100" : "连拍 100 张") {

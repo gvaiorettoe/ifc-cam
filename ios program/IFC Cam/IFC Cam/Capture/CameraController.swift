@@ -31,10 +31,14 @@ final class CameraController: NSObject, ObservableObject {
     nonisolated private let sessionQueue = DispatchQueue(label: "top.ifccam.app.capture")
     /// 仅在 sessionQueue 上读写（含照片回调，见 photoOutput(_:didFinishProcessingPhoto:)）。
     nonisolated(unsafe) private var photoContinuation: CheckedContinuation<CapturedPhoto?, Never>?
+    /// 当前相机输入设备（配置时记录，仅 sessionQueue 访问），用于曝光补偿。
+    nonisolated(unsafe) private var videoDevice: AVCaptureDevice?
     private var isConfigured = false
 
     @Published private(set) var isRunning = false
     @Published private(set) var lastError: String?
+    /// 当前生效的硬件曝光补偿（EV），仅供界面显示；权属裁决见 EVCompensation。
+    @Published private(set) var exposureBias: Float = 0
 
     // MARK: - 配置（一次性）
 
@@ -57,6 +61,7 @@ final class CameraController: NSObject, ObservableObject {
                     return
                 }
                 session.addInput(input)
+                videoDevice = device
 
                 guard session.canAddOutput(photoOutput) else {
                     cont.resume(returning: "无法配置照片输出")
@@ -89,6 +94,41 @@ final class CameraController: NSObject, ObservableObject {
             guard let self, self.session.isRunning else { return }
             self.session.stopRunning()
             Task { @MainActor in self.isRunning = false }
+        }
+    }
+
+    // MARK: - 曝光补偿（计划 F3：拍摄期硬件承载）
+
+    /// 拍摄界面 EV −3…+3 → 硬件 setExposureTargetBias 改变传感器进光量。
+    /// 落盘侧配合：以此路径补偿的照片 savePhoto(renderEVBias: 0)，管线不二次乘算。
+    /// 返回实际生效的 bias（经 UI ±3 与设备范围夹取）；无相机硬件时返回 0 且不产生效果。
+    /// 真机实测（iPhone 17 Pro / iOS 27）：setExposureTargetBias 必须先 lockForConfiguration，
+    /// 否则抛 NSGenericException 直接闪退——模拟器无法暴露此约束。
+    @discardableResult
+    func setExposureBias(_ ev: Float) async -> Float {
+        await withCheckedContinuation { cont in
+            sessionQueue.async { [self] in
+                guard let device = videoDevice else {
+                    cont.resume(returning: 0)
+                    return
+                }
+                let resolution = EVCompensation.resolveCapture(
+                    requestedEV: ev,
+                    hardwareSupported: true,
+                    deviceRange: device.minExposureTargetBias...device.maxExposureTargetBias
+                )
+                do {
+                    try device.lockForConfiguration()
+                    device.setExposureTargetBias(resolution.captureBias)
+                    device.unlockForConfiguration()
+                } catch {
+                    Task { @MainActor in self.lastError = "曝光补偿设置失败：\(error.localizedDescription)" }
+                    cont.resume(returning: 0)
+                    return
+                }
+                Task { @MainActor in self.exposureBias = resolution.captureBias }
+                cont.resume(returning: resolution.captureBias)
+            }
         }
     }
 
@@ -138,6 +178,10 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             let width = (meta[String(kCGImagePropertyPixelWidth)] as? NSNumber)?.int32Value ?? 0
             let height = (meta[String(kCGImagePropertyPixelHeight)] as? NSNumber)?.int32Value ?? 0
             return CapturedPhoto(data: data, orientation: orientation, width: width, height: height)
+        }
+        if let error {
+            // 真机排查用：拍摄在 AVFoundation 层失败时留下原因（会话中断/资源冲突等）。
+            print("[CameraController] capture error: \(error)")
         }
         // 回到 sessionQueue 再结算 continuation，保证「只在 sessionQueue 上读写」成立。
         sessionQueue.async { [self] in

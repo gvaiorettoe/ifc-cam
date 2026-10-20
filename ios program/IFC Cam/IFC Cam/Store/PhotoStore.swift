@@ -19,8 +19,16 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var orientation: Int32
     var width: Int32
     var height: Int32
+    /// 渲染期 EV 补偿（计划 F3）：拍摄期硬件承载时落盘 0；仅软件回落/后期重调时非零。
+    var renderEVBias: Float
 
     static let databaseTableName = "photos"
+
+    /// DB 列名对齐计划 B 的 SQLite schema（snake_case），Swift 侧保持 camelCase。
+    enum CodingKeys: String, CodingKey {
+        case id, fileName, createdAt, byteSize, sha256, orientation, width, height
+        case renderEVBias = "render_ev_bias"
+    }
 }
 
 /// 保存序列的阶段划分，崩溃注入点按此定位。
@@ -88,13 +96,21 @@ nonisolated final class PhotoStore: @unchecked Sendable {
                 t.column("height", .integer).notNull()
             }
         }
+        // 计划 F3：render_ev_bias（拍摄期硬件承载 ⇒ 落盘 0，管线不二次补偿）。
+        // 旧记录全部默认 0——F1 阶段尚无软件补偿路径，符合硬件承载口径。
+        migrator.registerMigration("v2_render_ev_bias") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "render_ev_bias", .double).notNull().defaults(to: 0.0)
+            }
+        }
         try migrator.migrate(dbPool)
     }
 
     // MARK: - 保存
 
     @discardableResult
-    func savePhoto(data: Data, orientation: Int32 = 1, width: Int32 = 0, height: Int32 = 0) throws -> PhotoRecord {
+    func savePhoto(data: Data, orientation: Int32 = 1, width: Int32 = 0, height: Int32 = 0,
+                   renderEVBias: Float = 0) throws -> PhotoRecord {
         let id = UUID().uuidString
         let fileName = "\(id).heic"
         let tmpURL = directory.appendingPathComponent("tmp_\(id)")
@@ -118,7 +134,8 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             sha256: Self.sha256Hex(data),
             orientation: orientation,
             width: width,
-            height: height
+            height: height,
+            renderEVBias: renderEVBias
         )
         do {
             try dbPool.write { db in try record.insert(db) }
