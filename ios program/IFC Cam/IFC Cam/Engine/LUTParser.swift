@@ -1,6 +1,6 @@
 //
 //  LUTParser.swift
-//  FilmProto
+//  IFC Cam
 //
 //  对应 app/film_engine/color.py 的 parse_cube：只收 3D .cube，严格校验，中文错误。
 //
@@ -81,7 +81,8 @@ extension LUTParserError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-enum LUTParser {
+/// nonisolated：纯文本解析，不占主 Actor。
+nonisolated enum LUTParser {
 
     /// 解析 .cube 文本。与 Python 版逐项对应：BOM 容忍、# / TITLE 行跳过、
     /// 默认 DOMAIN 声明兼容，其余严格拒绝。

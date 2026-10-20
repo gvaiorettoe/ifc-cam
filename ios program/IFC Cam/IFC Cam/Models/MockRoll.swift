@@ -4,8 +4,8 @@
 //
 //  胶卷状态机（内存 mock）。规则对齐设计文档 §5.2/§5.3、决策 #29，
 //  语义逐条对应 Web 端 app/rolls/machine.py（同一状态机行为跨端复用）。
-//  待接入 PhotoStore / 滤镜引擎 / 冲扫队列（FilmProto 验证成果）后，
-//  本类型的字段将映射到 SwiftData/SQLite 的 rolls 与 frames 表。
+//  待接入本工程 Store/PhotoStore / Engine 滤镜引擎（均已迁入，F1/F2 验证通过）
+//  与 F4 冲扫队列后，本类型的字段将映射到 SQLite（GRDB）的 rolls 与 frames 表。
 //
 
 import Foundation

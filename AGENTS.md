@@ -8,7 +8,7 @@
 
 ## iOS 工程位置与署名
 
-- 用户于 2026-10-20 确认：所有 iOS 开发任务（完整版、技术小样及后续原生工程）都在仓库根目录的 `ios program/` 文件夹内执行。完整版工程已建立于 `ios program/IFC Cam/IFC Cam.xcodeproj`；计划 F 的技术小样（`FilmProto/`）也应建在此目录内，不要放回仓库根目录。注意路径含空格，命令行引用时须加引号。
+- 用户于 2026-10-20 确认：所有 iOS 开发任务（完整版、技术小样及后续原生工程）都在仓库根目录的 `ios program/` 文件夹内执行。完整版工程已建立于 `ios program/IFC Cam/IFC Cam.xcodeproj`。同日用户进一步拍板：**只保留 IFC Cam 单一工程**——技术小样 FilmProto 的 F1/F2 成果（Store/Capture/Engine、三款滤镜资源、全部测试）已 `git mv` 并入 IFC Cam，FilmProto 目录已删除；后续 F3/F4 及全部 iOS 工作均在 IFC Cam 内进行（计划 F 文件头部的路径叙述为合并前历史，以本句为准）。注意路径含空格，命令行引用时须加引号。
 - git 提交署名统一为 `vaiorettoe <gvaiorettoe@gmail.com>`（已写入全局 git config 与 Xcode；Xcode 首次使用时登记的 Author 信息与此一致）。
 - 本仓库根目录已是 git 仓库；在 `ios program/` 内新建 Xcode 工程时**不要**勾选 "Create Git repository"，由外层仓库统一追踪。`.gitignore` 需包含 Xcode 规则（`xcuserdata/`、`DerivedData/`、`*.xcuserstate` 等），缺失时先补齐再提交。
 

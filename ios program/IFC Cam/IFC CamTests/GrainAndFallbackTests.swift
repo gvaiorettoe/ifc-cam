@@ -1,6 +1,6 @@
 //
 //  GrainAndFallbackTests.swift
-//  FilmProtoTests
+//  IFC CamTests
 //
 //  计划 F2：颗粒（确定性/统计量级/暗部加权）、光晕属性、QC 分类、分级回退链。
 //
@@ -18,7 +18,7 @@
 
 import Foundation
 import Testing
-@testable import FilmProto
+@testable import IFC_Cam
 
 @Suite("F2 颗粒 / 光晕 / QC / 回退")
 struct GrainAndFallbackTests {

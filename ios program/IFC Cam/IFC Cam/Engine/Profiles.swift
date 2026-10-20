@@ -1,6 +1,6 @@
 //
 //  Profiles.swift
-//  FilmProto
+//  IFC Cam
 //
 //  对应 app/film_engine/profiles.py：FilmProfile 与扁平 YAML 的最小解析（不引入第三方依赖）。
 //  三款首发卷（nuanyang400 / qingri100 / moji400）的 YAML 原样拷贝自 data/films/。
@@ -54,7 +54,8 @@ extension ProfileParseError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-enum Profiles {
+/// nonisolated：纯文本解析，不占主 Actor。
+nonisolated enum Profiles {
 
     /// 从 YAML 文本解析配方（对应 Python load_profile）。
     /// 只支持首发三款用到的扁平 schema：key: 标量 / key: [a, b, c] / key: [[x, y], ...]。

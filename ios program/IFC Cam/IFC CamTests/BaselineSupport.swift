@@ -1,6 +1,6 @@
 //
 //  BaselineSupport.swift
-//  FilmProtoTests
+//  IFC CamTests
 //
 //  F2 基准数据访问：用 #filePath 推导仓库根再拼路径读取
 //  （基准与配方资源不拷进测试 bundle）。
@@ -10,7 +10,7 @@ import CoreGraphics
 import CryptoKit
 import Foundation
 import ImageIO
-@testable import FilmProto
+@testable import IFC_Cam
 
 enum BaselineError: Error, Equatable {
     case pngDecodeFailed(String)
@@ -18,18 +18,18 @@ enum BaselineError: Error, Equatable {
     case missingFile(String)
 }
 
-/// 仓库根目录：本文件位于 <repo>/ios program/FilmProto/FilmProtoTests/
+/// 仓库根目录：本文件位于 <repo>/ios program/IFC Cam/IFC CamTests/
 let repoRoot = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent()   // FilmProtoTests
-    .deletingLastPathComponent()   // FilmProto（工程目录）
+    .deletingLastPathComponent()   // IFC CamTests
+    .deletingLastPathComponent()   // IFC Cam（工程目录）
     .deletingLastPathComponent()   // ios program
     .deletingLastPathComponent()   // 仓库根
 
 /// 工程内原样拷贝的配方/LUT 资源（随同步组打包，测试直接读工作区副本）
 let bundledFilmsDir = repoRoot
     .appendingPathComponent("ios program")
-    .appendingPathComponent("FilmProto")
-    .appendingPathComponent("FilmProto")
+    .appendingPathComponent("IFC Cam")
+    .appendingPathComponent("IFC Cam")
     .appendingPathComponent("Resources")
     .appendingPathComponent("Films")
 

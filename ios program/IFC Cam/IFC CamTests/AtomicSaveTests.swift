@@ -1,6 +1,6 @@
 //
 //  AtomicSaveTests.swift
-//  FilmProtoTests
+//  IFC CamTests
 //
 //  计划 F1 验证：
 //  ① 连拍 100 张无半截文件、记录与文件一一对应（testHundredCapturesNoCorruption）
@@ -8,15 +8,16 @@
 //
 
 import Foundation
+import GRDB
 import Testing
-@testable import FilmProto
+@testable import IFC_Cam
 
 @Suite("F1 拍摄可靠保存")
 struct AtomicSaveTests {
 
     private func makeTempDirectory() -> URL {
         FileManager.default.temporaryDirectory
-            .appendingPathComponent("filmproto-f1", isDirectory: true)
+            .appendingPathComponent("ifccam-f1", isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
     }
 

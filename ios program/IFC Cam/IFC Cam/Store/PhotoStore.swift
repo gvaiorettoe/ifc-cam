@@ -1,6 +1,6 @@
 //
 //  PhotoStore.swift
-//  FilmProto
+//  IFC Cam
 //
 //  计划 F1：拍摄可靠保存（原子写入 + DB 事务）。
 //
@@ -60,7 +60,9 @@ struct ConsistencyReport: Sendable, Equatable {
 /// 写盘顺序 = Data → tmp 文件 → F_FULLFSYNC → rename 正式名 → 目录 fsync → DB 事务提交。
 /// 任一步失败整体回滚（DB 提交失败时删除已落盘文件）。
 /// 启动时调用 recover()：清 tmp 残留、删「有文件无记录」的孤儿文件、删「有记录无文件」的孤儿记录。
-final class PhotoStore: @unchecked Sendable {
+/// nonisolated：数据库与文件操作由 GRDB/文件系统自身保证线程安全，不占主 Actor
+/// （默认 MainActor 隔离会把 deinit 推迟到主线程，重启恢复路径会撞到未释放的 SQLite 句柄）。
+nonisolated final class PhotoStore: @unchecked Sendable {
 
     let directory: URL
     let dbPool: DatabasePool

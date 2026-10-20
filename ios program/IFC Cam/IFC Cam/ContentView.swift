@@ -17,6 +17,8 @@ enum AppRoute: Hashable {
     case gallery
     case settings
     case rollDetail(UUID)
+    /// 技术验证页（调试）：真机相机采集 + PhotoStore 可靠保存验证。
+    case lab
 }
 
 @MainActor
@@ -55,6 +57,8 @@ struct ContentView: View {
                         SettingsView()
                     case .rollDetail(let rollID):
                         RollDetailView(rollID: rollID)
+                    case .lab:
+                        LabView()
                     }
                 }
         }

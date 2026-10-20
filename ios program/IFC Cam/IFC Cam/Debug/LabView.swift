@@ -1,14 +1,17 @@
 //
-//  ContentView.swift
-//  FilmProto
+//  LabView.swift
+//  IFC Cam
 //
-//  最小验证界面：取景 + 单拍 + 连拍 100 张（计划 F1 真机验证入口）。
+//  技术验证（调试）页：计划 F 真机验证入口。
+//  提供单拍、约 2 张/秒连拍 100 张（供中途强杀进程测试）、启动恢复计数显示。
+//  照片保存在 Documents/lab-captures/，与产品数据隔离；上架前移除本页。
 //
 
+import Combine
 import SwiftUI
 
 @MainActor
-final class AppState: ObservableObject {
+final class LabViewModel: ObservableObject {
     private(set) var store: PhotoStore?
     @Published var savedCount = 0
     @Published var recoveryText = "未执行启动恢复"
@@ -22,7 +25,7 @@ final class AppState: ObservableObject {
 
     init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("captures", isDirectory: true)
+        let dir = docs.appendingPathComponent("lab-captures", isDirectory: true)
         do {
             let store = try PhotoStore(directory: dir)
             let report = try store.recover()
@@ -75,8 +78,8 @@ final class AppState: ObservableObject {
     }
 }
 
-struct ContentView: View {
-    @StateObject private var app = AppState()
+struct LabView: View {
+    @StateObject private var lab = LabViewModel()
     @StateObject private var camera = CameraController()
 
     var body: some View {
@@ -85,7 +88,7 @@ struct ContentView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 12) {
-                if let error = app.lastError ?? camera.lastError {
+                if let error = lab.lastError ?? camera.lastError {
                     Text(error)
                         .font(.footnote)
                         .foregroundStyle(.red)
@@ -93,34 +96,35 @@ struct ContentView: View {
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
                 }
 
-                Text(app.statusText)
+                Text(lab.statusText)
                     .font(.footnote)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(.ultraThinMaterial, in: Capsule())
 
                 HStack(spacing: 28) {
-                    Button(app.isBursting ? "连拍中 \(app.burstDone)/100" : "连拍 100 张") {
-                        Task { await app.burstCapture(using: camera) }
+                    Button(lab.isBursting ? "连拍中 \(lab.burstDone)/100" : "连拍 100 张") {
+                        Task { await lab.burstCapture(using: camera) }
                     }
-                    .disabled(app.isBursting)
+                    .disabled(lab.isBursting)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule())
 
                     Button {
-                        Task { await app.captureOne(using: camera) }
+                        Task { await lab.captureOne(using: camera) }
                     } label: {
                         ZStack {
                             Circle().fill(.white).frame(width: 64, height: 64)
                             Circle().stroke(.gray, lineWidth: 3).frame(width: 70, height: 70)
                         }
                     }
-                    .disabled(app.isBursting)
+                    .disabled(lab.isBursting)
                 }
                 .padding(.bottom, 24)
             }
         }
+        .navigationTitle("settings.lab")
         .task {
             await camera.configureIfNeeded()
             camera.start()
@@ -132,5 +136,7 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView()
+    NavigationStack {
+        LabView()
+    }
 }

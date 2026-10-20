@@ -1,6 +1,6 @@
 //
 //  PipelineParityTests.swift
-//  FilmProtoTests
+//  IFC CamTests
 //
 //  计划 F2 Step 2：与 Web 基准逐图对齐（关颗粒中间层）+ EV 语义 + moji400 灰度机制
 //  + Metal LUT 采样 vs CPU 采样一致性。
@@ -14,7 +14,7 @@
 import Foundation
 import Metal
 import Testing
-@testable import FilmProto
+@testable import IFC_Cam
 
 @Suite("F2 管线一致性")
 struct PipelineParityTests {

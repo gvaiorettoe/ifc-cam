@@ -1,6 +1,6 @@
 //
 //  TestImageFactory.swift
-//  FilmProtoTests
+//  IFC CamTests
 //
 //  合成 HEIF 生成器：为原子保存测试提供确定、唯一的图像数据。
 //

@@ -1,12 +1,13 @@
 //
 //  CameraController.swift
-//  FilmProto
+//  IFC Cam
 //
 //  计划 F1：AVCaptureSession 最小照片流（HEIF）。
 //  会话配置、start/stop 全部在同一条串行 sessionQueue 上执行，互不竞速。
 //
 
 import AVFoundation
+import Combine
 import ImageIO
 import UIKit
 

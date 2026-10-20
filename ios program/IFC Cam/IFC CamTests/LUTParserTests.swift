@@ -1,13 +1,13 @@
 //
 //  LUTParserTests.swift
-//  FilmProtoTests
+//  IFC CamTests
 //
 //  计划 F2 Step 1：LUT 解析——恒等 LUT → 恒等输出；坏文件/1D LUT/非默认 DOMAIN → 中文错误。
 //
 
 import Foundation
 import Testing
-@testable import FilmProto
+@testable import IFC_Cam
 
 @Suite("F2 LUT 解析")
 struct LUTParserTests {

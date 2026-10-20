@@ -57,6 +57,13 @@ struct SettingsView: View {
             } header: {
                 Text("settings.about")
             }
+
+            // 调试入口：真机拍摄与可靠保存验证（计划 F Step 3 harness）。
+            Section {
+                NavigationLink(value: AppRoute.lab) {
+                    Text("settings.lab")
+                }
+            }
         }
         .navigationTitle("settings.title")
     }

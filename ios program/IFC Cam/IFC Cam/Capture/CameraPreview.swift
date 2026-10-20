@@ -1,6 +1,6 @@
 //
 //  CameraPreview.swift
-//  FilmProto
+//  IFC Cam
 //
 
 import AVFoundation

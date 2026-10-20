@@ -1,6 +1,6 @@
 //
 //  Pipeline.swift
-//  FilmProto
+//  IFC Cam
 //
 //  调色管线 CPU 参考实现（Float32），与 app/film_engine/ 逐节对应：
 //  sRGB 输入 [0,1] → EV（线性光乘 2^ev 回 sRGB，不提前截断）→ 响应曲线（np.interp 语义，
@@ -80,7 +80,8 @@ struct ProcessResult: Equatable {
 
 // MARK: - 管线
 
-enum Pipeline {
+/// nonisolated：像素级 CPU/Metal 计算不得占用主 Actor（30fps 预览路径）。
+nonisolated enum Pipeline {
 
     /// 预览与成片共用的同一份配置：EV（拍摄期已由硬件承载时为 0）、配方、LUT、颗粒种子。
     /// 任何一路改动都必须改这一个类型，从接口上杜绝「预览一套、成片一套」。
@@ -562,8 +563,8 @@ extension MetalLUTError: LocalizedError {
 }
 
 /// 用 Metal compute shader 手写三线性插值采样 3D LUT（不用 CIFilter 近似）。
-/// 关 fast-math 编译，与 CPU Float32 参考实现对齐。
-final class MetalLUTSampler {
+/// 关 fast-math 编译，与 CPU Float32 参考实现对齐。nonisolated：GPU 提交不占主 Actor。
+nonisolated final class MetalLUTSampler {
 
     let device: MTLDevice
     private let queue: MTLCommandQueue
