@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { el, go } from "../main.js";
-import { t, LANGS } from "../i18n.js";
+import { t, LANGS, applyLanguage } from "../i18n.js";
 import { applyTheme, applyGlass } from "../theme.js";
 import { locationEnabled, prepareCaptureLocation, setCaptureLocationEnabled } from "../capture-location.js";
 
@@ -259,6 +259,8 @@ export function renderSettings(root) {
 
   page.append(el(`<p class="tag" style="text-align:center;opacity:.45;padding:26px 0 20px">
     ${t("appName")} · ${t("webPrototype")}</p>`));
+
+  applyLanguage(page);
 
   // 语言切换后整页文案即时跟随
   function applyLanguageAll() {

@@ -11,7 +11,7 @@ import { renderAlbum } from "./pages/album.js";
 import { renderImport } from "./pages/import.js";
 import { renderSettings } from "./pages/settings.js";
 import { renderMemories } from "./pages/memories.js";
-import { t } from "./i18n.js";
+import { t, localeTag } from "./i18n.js";
 import { hasLocationChoice, locationEnabled, prepareCaptureLocation, setCaptureLocationEnabled } from "./capture-location.js";
 
 const routes = {
@@ -45,6 +45,8 @@ function startLocation() {
 
 function route() {
   if (locationPending) return;
+  document.documentElement.lang = localeTag();
+  document.title = t("appName");
   const hash = location.hash.replace(/^#\/?/, "");
   const [path, qs] = hash.split("?");
   const params = new URLSearchParams(qs || "");

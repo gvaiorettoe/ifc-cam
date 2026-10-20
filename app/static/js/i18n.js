@@ -51,4 +51,6 @@ export function formatRollStats(rolls, photos) {
 export function applyLanguage(root = document) {
   root.querySelectorAll("[data-i18n]").forEach((n) => (n.textContent = t(n.dataset.i18n)));
   root.querySelectorAll("[data-i18n-ph]").forEach((n) => (n.placeholder = t(n.dataset.i18nPh)));
+  document.documentElement.lang = localeTag();
+  document.title = t("appName");
 }
