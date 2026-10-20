@@ -29,9 +29,13 @@ final class LabViewModel: ObservableObject {
         do {
             let store = try PhotoStore(directory: dir)
             let report = try store.recover()
+            let verify = try store.verify()
             self.store = store
             savedCount = try store.count()
             recoveryText = "启动恢复：tmp \(report.removedTmpFiles) · 孤儿文件 \(report.orphanFiles) · 孤儿记录 \(report.orphanRecords)"
+                + "｜一致性：记录 \(verify.recordCount) · 文件 \(verify.fileCount)"
+                + " · 缺失 \(verify.recordsMissingFile.count + verify.filesMissingRecord.count)"
+                + " · 损坏 \(verify.corruptFiles.count)"
         } catch {
             lastError = "存储初始化失败：\(error.localizedDescription)"
         }
@@ -76,11 +80,31 @@ final class LabViewModel: ObservableObject {
             lastError = "保存失败：\(error.localizedDescription)"
         }
     }
+
+    /// 清空全部验证照片（调试页专用）：连库带文件删目录后重建空库。
+    func clearAll() {
+        guard let store else { return }
+        let dir = store.directory
+        do {
+            self.store = nil // 释放旧实例，SQLite 句柄随 deinit 关闭
+            try FileManager.default.removeItem(at: dir)
+            let fresh = try PhotoStore(directory: dir)
+            _ = try fresh.recover()
+            self.store = fresh
+            savedCount = 0
+            burstDone = 0
+            recoveryText = "已清空全部验证照片"
+            lastError = nil
+        } catch {
+            lastError = "清空失败：\(error.localizedDescription)"
+        }
+    }
 }
 
 struct LabView: View {
     @StateObject private var lab = LabViewModel()
     @StateObject private var camera = CameraController()
+    @State private var showClearConfirm = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -120,6 +144,20 @@ struct LabView: View {
                         }
                     }
                     .disabled(lab.isBursting)
+                }
+
+                Button("清空验证照片", role: .destructive) {
+                    showClearConfirm = true
+                }
+                .font(.footnote)
+                .disabled(lab.isBursting || lab.savedCount == 0)
+                .confirmationDialog(
+                    "删除本页拍摄的全部验证照片？",
+                    isPresented: $showClearConfirm,
+                    titleVisibility: .visible
+                ) {
+                    Button("全部删除", role: .destructive) { lab.clearAll() }
+                    Button("取消", role: .cancel) {}
                 }
                 .padding(.bottom, 24)
             }
