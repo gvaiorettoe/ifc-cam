@@ -1,0 +1,24 @@
+.shelf-select-button { min-width:44px; min-height:44px; border:0; background:transparent; color:var(--ink); font:inherit; font-size:14px; padding:8px; }
+.shelf-selection-toolbar { margin:0 16px 8px; padding:8px 12px; border-radius:18px; font-size:13px; }
+.shelf-selection-toolbar[hidden] { display:none; }
+.shelf-selection-toolbar > div { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.shelf-selection-toolbar button { min-height:44px; padding:7px 10px; background:transparent; border:0; color:var(--ink); font:inherit; }
+.shelf-selection-toolbar button:disabled { opacity:.3; }
+.shelf-roll-target { position:relative; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.shelf-selecting .shelf-roll-primary::after { content:""; position:absolute; right:5px; bottom:4px; width:20px; height:20px;
+  border:1.5px solid var(--ink); background:var(--bg); border-radius:50%; box-shadow:0 1px 4px #0003; }
+.shelf-selecting .shelf-roll-selected.shelf-roll-primary::after { background:var(--ink); box-shadow:inset 0 0 0 4px var(--bg),0 1px 4px #0003; }
+.shelf-roll-selected .shelf-can-place { transform:translateY(-3px); }
+.shelf-roll-target:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:12px; }
+.shelf-drop-before { box-shadow:inset 3px 0 var(--accent); }
+.shelf-drop-after { box-shadow:inset -3px 0 var(--accent); }
+.shelf-list .shelf-drop-before { box-shadow:inset 0 3px var(--accent); }
+.shelf-list .shelf-drop-after { box-shadow:inset 0 -3px var(--accent); }
+.shelf-drag-ghost { position:fixed; top:0; left:0; z-index:150; pointer-events:none; opacity:.85; filter:drop-shadow(0 12px 12px #0007); }
+.shelf-drag-ghost .shelf-can-place { max-width:100%; }
+.shelf-dragging { cursor:grabbing; }
+.shelf-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+/* Selection controls float over the footer so a long press never moves the roll under the finger. */
+.shelf-selection-toolbar { position:fixed; z-index:35; bottom:max(14px,env(safe-area-inset-bottom)); left:50%;
+  transform:translateX(-50%); width:min(calc(100% - 32px),520px); margin:0; }
+#shelf.shelf-selecting { padding-bottom:118px!important; }

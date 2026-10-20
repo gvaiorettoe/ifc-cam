@@ -1,6 +1,8 @@
+import { openDialog, showAlert as alert } from "../dialogs.js";
 import { api, fileURL } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
+import { captureLocation, appendCaptureLocation } from "../capture-location.js";
 
 const EMOJIS = ["😀", "😍", "🥹", "🌊", "🎞️", "🌸", "☀️", "🌙", "🍜", "✈️", "🐈", "❤️"];
 
@@ -15,8 +17,9 @@ export async function renderNote(root, params) {
   const innerStyle = landscape
     ? "grid-template-rows:1fr 1fr;" : "grid-template-columns:1fr 1fr;";
 
-  const page = el(`<div class="page" style="padding:14px">
-    <p class="tag" style="text-align:center;margin-bottom:10px">${mode === "twin" ? t("twinTitle") : t("noteTitle")}</p>
+  const page = el(`<div class="page note-page">
+    <div class="note-topbar"><button class="note-back" id="note-back" aria-label="${t("back")}">‹</button>
+      <p class="tag">${mode === "twin" ? t("twinTitle") : t("noteTitle")}</p></div>
     <div class="filmstrip" style="flex:1;display:grid;${stripStyle}border-radius:8px;overflow:hidden">
       ${landscape ? `<div class="sprocket-y"></div>` : `<div class="sprocket-x"></div>`}
       <div style="display:grid;${innerStyle}min-height:0" id="inner">
@@ -34,53 +37,113 @@ export async function renderNote(root, params) {
 
   const half2 = page.querySelector("#half2");
   const actions = page.querySelector("#actions");
-  const fadeOut = () =>
-    page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320 }).onfinish =
-      () => go("/album");
+  const returnToCamera = () => go("/shoot/normal");
+  const leaveTwin = () => {
+    const dialog = openDialog({ title: t("halfExitTitle"), message: t("halfExitWarning"), cancel: t("continueHalfPhoto") });
+    dialog.action(t("saveAs135"), () => {
+      localStorage.setItem("normal.halfMode", "full");
+      dialog.close(true); returnToCamera();
+    });
+    dialog.action(t("discardHalfPhoto"), async () => {
+      await api.deletePhoto(photo.id);
+      dialog.close(true); returnToCamera();
+    }, { destructive: true });
+  };
+  page.querySelector("#note-back").onclick = mode === "twin" ? leaveTwin : returnToCamera;
 
   if (mode === "twin") {
-    // 双影（决策 #29）：文字区替换为「再拍一张」入口，第二张拍完两张并列，无文字区
-    half2.append(el(`<button class="btn primary" id="again"
-      style="margin:auto">${t("shootAgain")}</button>`));
-    actions.append(el(`<button class="btn" id="skip">${t("justThisOne")}</button>`));
-    page.querySelector("#skip").onclick = fadeOut;
+    // 普通半格：第一张之后可在同一格写字，或再拍第二张。
+    let noteDraft = "";
+    const showChoices = () => {
+      half2.classList.remove("half-note-editor");
+      half2.style.background = "#f3ead6";
+      half2.innerHTML = "";
+      actions.innerHTML = "";
+      half2.append(el(`<div class="half-choice">
+        <span>${t("halfChoiceHint")}</span>
+        <button class="btn primary" id="write">${t("recordNote")}</button>
+        <button class="btn" id="again">${t("shootAgain")}</button>
+      </div>`));
+      half2.querySelector("#write").onclick = showNoteEditor;
+      half2.querySelector("#again").onclick = shootSecond;
+    };
+    const showNoteEditor = () => {
+      half2.innerHTML = "";
+      half2.classList.add("half-note-editor");
+      half2.append(el(`<textarea id="text" placeholder="${t("notePlaceholder")}"></textarea>`));
+      half2.querySelector("#text").value = noteDraft;
+      actions.innerHTML = "";
+      actions.append(
+        el(`<button class="note-choice-back" id="back-choice" aria-label="${t("back")}">‹</button>`),
+        el(`<button class="btn primary" id="save-note">${t("done")}</button>`),
+      );
+      actions.querySelector("#back-choice").onclick = () => {
+        noteDraft = half2.querySelector("#text").value;
+        showChoices();
+      };
+      actions.querySelector("#save-note").onclick = async () => {
+        try {
+          await api.photoNote(photo.id, half2.querySelector("#text").value.trim());
+          returnToCamera();
+        } catch (error) { alert(error.message); }
+      };
+      half2.querySelector("#text").focus();
+    };
 
     let stream = null;
-    half2.querySelector("#again").onclick = async () => {
+    const stopStream = () => {
+      stream?.getTracks().forEach((track) => track.stop());
+      stream = null;
+    };
+    const stopOnLeave = () => {
+      stopStream();
+      window.removeEventListener("hashchange", stopOnLeave);
+    };
+    window.addEventListener("hashchange", stopOnLeave);
+    const shootSecond = async () => {
       half2.innerHTML = "";
       half2.style.background = "#000";
       half2.append(el(`<video autoplay playsinline muted
         style="width:100%;height:100%;object-fit:cover"></video>`));
       actions.innerHTML = "";
-      actions.append(el(`<button class="btn primary" id="shoot2">${t("shoot")}</button>`));
+      actions.append(
+        el(`<button class="note-choice-back" id="back-choice" aria-label="${t("back")}">‹</button>`),
+        el(`<button class="btn primary" id="shoot2">${t("shoot")}</button>`),
+      );
+      actions.querySelector("#back-choice").onclick = () => { stopStream(); showChoices(); };
       try {
         stream = await navigator.mediaDevices.getUserMedia(
           { video: { facingMode: "environment" } });
-        half2.querySelector("video").srcObject = stream;
+        const secondVideo = half2.querySelector("video");
+        if (!page.isConnected || !secondVideo) { stopStream(); return; }
+        secondVideo.srcObject = stream;
       } catch {
         half2.append(el(`<p style="color:#fff;padding:16px">${t("noCamera")}</p>`));
         return;
       }
       actions.querySelector("#shoot2").onclick = async () => {
         const video = half2.querySelector("video");
+        if (!video.videoWidth) return;
+        actions.querySelector("#shoot2").disabled = true;
         const c = document.createElement("canvas");
         c.width = video.videoWidth; c.height = video.videoHeight;
         c.getContext("2d").drawImage(video, 0, 0);
         const blob = await new Promise((r) => c.toBlob(r, "image/png"));
-        stream.getTracks().forEach((tr) => tr.stop());
+        const cameraModel = stream?.getVideoTracks()[0]?.label;
+        stopStream();
         const form = new FormData();
         form.append("file", blob, "twin.png");
+        form.append("pair_with_id", String(photo.id));
         if (photo.film_id) form.append("film_id", photo.film_id);  // 同格同款滤镜
-        const p2 = await api.uploadPhoto(form);
-        half2.innerHTML = "";
-        half2.style.background = "#000";
-        half2.append(el(`<img src="${fileURL(p2.rendered_url)}" alt=""
-          style="max-width:100%;max-height:100%;object-fit:contain;margin:auto">`));
-        actions.innerHTML = "";
-        actions.append(el(`<button class="btn primary" id="done">${t("done")}</button>`));
-        actions.querySelector("#done").onclick = fadeOut;
+        if (cameraModel) form.append("camera_model", cameraModel.slice(0, 100));
+        appendCaptureLocation(form, await captureLocation());
+        try {
+          await api.uploadPhoto(form);
+          returnToCamera();
+        } catch (error) { alert(error.message); showChoices(); }
       };
     };
+    showChoices();
     return;
   }
 
@@ -120,7 +183,7 @@ export async function renderNote(root, params) {
   const finish = async (note) => {
     if (note) await api.photoNote(photo.id, note);
     // 「稍后再写」：不留文字直接退出，封卷前可随时在相册详情补写（决策 #29）
-    fadeOut();
+    returnToCamera();
   };
   actions.querySelector("#done").onclick = () => finish(ta.value.trim());
   actions.querySelector("#later").onclick = () => finish(null);

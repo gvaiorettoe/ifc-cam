@@ -1,0 +1,71 @@
+const { chromium } = require('/Users/vaiorettoe/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const BASE = process.env.QA_URL || 'http://127.0.0.1:8766';
+if (!BASE.endsWith(':8766')) throw new Error('Use the isolated QA server on 8766');
+const out = '交接文档/2026-10-20-相机胶卷架验收'; fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ const browser = await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
+ const context = await browser.newContext({viewport:{width:390,height:844},permissions:['camera'],isMobile:true,hasTouch:true});
+ await context.addInitScript(()=>{ localStorage.setItem('camera.captureLocation','off'); if(!localStorage.getItem('lang'))localStorage.setItem('lang','zhCN'); if(!localStorage.getItem('theme'))localStorage.setItem('theme','darkroom'); });
+ const page = await context.newPage(); const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const results=[]; const ok=name=>{results.push(name); console.log('PASS '+name);};
+ await page.goto(BASE+'/#/shoot/normal');
+ await page.waitForFunction(()=>!document.querySelector('#shutter')?.disabled);
+ assert.equal(await page.locator('.shoot-modes .smode').count(),2);
+ await page.locator('[data-m=full]').click();
+ let before=(await (await context.request.get(BASE+'/api/photos')).json()).photos.length;
+ await page.locator('#shutter').click();
+ await page.waitForFunction(()=>document.querySelector('.capture-status')?.textContent==='已保存');
+ let after=(await (await context.request.get(BASE+'/api/photos')).json()).photos.length;
+ assert.equal(after,before+1); assert.equal(await page.locator('#thumb img').isVisible(),true);
+ ok('135 real upload saves exactly one synthetic photo and updates thumbnail');
+ await page.waitForTimeout(300); await page.screenshot({path:out+'/普通相机-390.png'});
+ await page.route('**/api/photos', async route=>{if(route.request().method()==='POST')await route.fulfill({status:500,contentType:'application/json',body:JSON.stringify({detail:'QA simulated save failure'})});else await route.continue();});
+ await page.locator('#shutter').click();await page.getByRole('dialog').waitFor();
+ assert.equal(await page.locator('#shutter').isEnabled(),true);await page.locator('.ifc-dialog-cancel').click();await page.unroute('**/api/photos');ok('save failure is visible and shutter recovers');
+ await page.locator('[data-m=twin]').click();await page.locator('#shutter').click();await page.waitForURL('**/#/note?*');
+ await page.locator('#note-back').click();await page.getByRole('dialog').waitFor();
+ const glass=await page.locator('.ifc-dialog-main').evaluate(n=>({blur:getComputedStyle(n).backdropFilter,bg:getComputedStyle(n).backgroundColor}));
+ assert.match(glass.blur,/blur\(23px\)/);assert.match(glass.bg,/0.68/);
+ await page.waitForTimeout(300); await page.screenshot({path:out+'/半格退出-390.png'});
+ await page.getByRole('button',{name:'保存为 135 画幅',exact:true}).click();await page.waitForURL('**/#/shoot/normal');ok('half-frame exit uses glass and can preserve 135 photo');
+ await page.goto(BASE+'/#/films');await page.locator('#custom').click();await page.getByRole('dialog').waitFor();
+ await page.locator('.ifc-dialog-action').click();assert.equal(await page.locator('.ifc-form-error').isVisible(),true);
+ await page.locator('#cname').fill('QA Film');
+ let cube='LUT_3D_SIZE 2\n';for(let b=0;b<2;b++)for(let g=0;g<2;g++)for(let r=0;r<2;r++)cube+=`${r} ${g} ${b}\n`;
+ await page.locator('#cfile').setInputFiles({name:'qa.cube',mimeType:'text/plain',buffer:Buffer.from(cube)});
+ await page.waitForTimeout(300); await page.screenshot({path:out+'/LUT导入-390.png'});
+ await page.locator('.ifc-dialog-action').click();await page.waitForFunction(()=>!document.querySelector('.ifc-dialog-backdrop'));ok('LUT glass form validates and imports real .cube');
+ // Fixture rolls are local to the isolated database, no user assets touched.
+ for(let i=0;i<8;i++){const response=await context.request.post(BASE+'/api/rolls',{data:{film_id:'moji400',name:'QA 卷 '+i,half_mode:'full'}});assert.equal(response.ok(),true);}
+ await page.evaluate(()=>{localStorage.setItem('shelf.tab','shooting');localStorage.removeItem('shelf.order');});
+ await page.goto(BASE+'/#/shelf');await page.locator('.shelf-roll-primary').first().waitFor();
+ let cards=page.locator('.shelf-roll-primary');const first=await cards.first().getAttribute('data-roll-id');
+ let box=await cards.first().boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.waitForTimeout(470);await page.mouse.up();
+ assert.equal(await page.locator('.shelf-selection-toolbar').isVisible(),true);assert.equal(await page.locator('.shelf-roll-primary.shelf-roll-selected').count(),1);
+ await page.waitForTimeout(470);await cards.nth(1).click();assert.equal(await page.locator('.shelf-roll-primary.shelf-roll-selected').count(),2);ok('hold selects a roll; tap adds another without navigating');
+ await page.locator('[data-action=after]').click();let order=await page.evaluate(()=>JSON.parse(localStorage.getItem('shelf.order')));assert.equal(order[1],first);ok('selected group moves with accessible control');
+ await page.locator('.shelf-select-button').click();
+ cards=page.locator('.shelf-roll-primary');const dragId=await cards.first().getAttribute('data-roll-id'),targetId=await cards.nth(2).getAttribute('data-roll-id');
+ box=await cards.first().boundingBox();let dest=await cards.nth(2).boundingBox();
+ await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.waitForTimeout(470);
+ await page.mouse.move(dest.x+dest.width*.8,dest.y+dest.height/2,{steps:12});await page.mouse.up();
+ order=await page.evaluate(()=>JSON.parse(localStorage.getItem('shelf.order')));assert(order.indexOf(dragId)>order.indexOf(targetId));
+ await page.reload();await page.locator('.shelf-roll-primary').first().waitFor();assert.equal(await page.locator('.shelf-roll-primary').first().getAttribute('data-roll-id'),order[0]);ok('hold-drag reorders and persists across reload');
+ await page.waitForTimeout(300); await page.screenshot({path:out+'/胶卷架-390.png'});
+ // Narrow-screen checks across both themes and five languages.
+ for(const theme of ['darkroom','cream'])for(const lang of ['zhCN','zhTW','en','ja','ko']) {
+   await page.setViewportSize({width:320,height:740});await page.evaluate(({theme,lang})=>{localStorage.setItem('theme',theme);localStorage.setItem('lang',lang);},{theme,lang});
+   await page.goto(BASE+`/?theme=${theme}&qaLang=${lang}#/films`);await page.locator('#custom').click();
+   await page.waitForTimeout(300);
+   const titles={zhCN:'导入自定义胶卷',zhTW:'匯入自訂膠卷',en:'Import custom film',ja:'カスタムフィルムをインポート',ko:'사용자 필름 가져오기'};
+   assert.equal(await page.evaluate(()=>localStorage.getItem('lang')),lang);
+   assert.equal(await page.locator('html').getAttribute('data-theme'),theme==='darkroom'?'darkroom':'');
+   const dimensions=await page.locator('.ifc-dialog').evaluate(n=>({width:n.scrollWidth,client:n.clientWidth}));assert(dimensions.width<=dimensions.client+1);
+   await page.waitForTimeout(300); await page.screenshot({path:`${out}/LUT-${theme}-${lang}-320.png`});await page.locator('.ifc-dialog-cancel').click();
+ }
+ ok('LUT sheet fits 320px in five languages and both themes');
+ assert.deepEqual(errors,[]);ok('no browser runtime errors');
+ fs.writeFileSync(out+'/results.json',JSON.stringify({results,glass},null,2));await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});

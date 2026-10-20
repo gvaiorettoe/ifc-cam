@@ -4,6 +4,13 @@
   --accent: #b3844a;
   --card: #fffdf6;
   --hairline: #e3dccb;
+  /* 毛玻璃底色兜底（决策：旧浏览器不支持 color-mix 时用，随主题切换） */
+  --glass-bg: rgba(255, 253, 246, .72);
+  --glass-rgb: 255,253,246;
+  --glass-alpha: .68;
+  --glass-blur: 23px;
+  --glass-saturate: 1.45;
+  --glass-stroke: rgba(255,255,255,.34);
   /* 胶卷架层板（浅色主题按参考 UI：浅色橡木） */
   --wood: linear-gradient(#e9dcc1, #ddcda9 60%, #c9b183);
   --wood-shadow: rgba(60,45,25,.28);
@@ -16,6 +23,9 @@
   /* 午夜暗房：纯黑底（#000）+ 中性灰卡 + 琥珀点睛，参照 filmer 设置页的克制 */
   --bg: #000000; --ink: #f2f0eb; --accent: #e8b34b;
   --card: #1c1c1e; --hairline: #38383a;
+  --glass-bg: rgba(28, 28, 30, .72);
+  --glass-rgb: 30,30,33;
+  --glass-stroke: rgba(255,255,255,.19);
   /* 暗色主题胶卷架：黑胡桃深色层板，压入墙面；顶部暖光由 .shelf-wall 承担 */
   --wood: linear-gradient(#4a3b29, #382d1f 60%, #2a2117);
   --wood-shadow: rgba(0,0,0,.55);
@@ -25,6 +35,15 @@
 [data-theme="darkroom"] { --accent: var(--user-accent, #e8b34b); }
 * { box-sizing: border-box; margin: 0; }
 html, body, #app { height: 100%; }
+.location-choice { min-height: 100%; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); text-align: center; }
+.location-choice-card { width: min(100%, 440px); padding: 30px 24px; background: var(--card); border: 1px solid var(--hairline); border-radius: 22px; }
+.location-choice h1 { font-size: 24px; line-height: 1.3; margin-bottom: 16px; }
+.location-choice p { font-size: 16px; line-height: 1.6; }
+.location-choice-actions { display: grid; gap: 12px; margin: 28px 0 20px; }
+.location-choice button { min-height: 48px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--card); color: var(--ink); font-size: 16px; }
+.location-choice button:first-child { background: var(--accent); border-color: var(--accent); color: #fff; }
+.location-choice button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.location-choice small { display: block; font-size: 13px; line-height: 1.5; opacity: .75; }
 body {
   background: var(--bg); color: var(--ink);
   font-family: var(--serif); -webkit-font-smoothing: antialiased;
@@ -32,11 +51,21 @@ body {
 button { font-family: inherit; cursor: pointer; }
 .page { height: 100%; display: flex; flex-direction: column; }
 .glass {                              /* 毛玻璃铬件（决策：仅胶卷架与必要浮层） */
-  background: color-mix(in srgb, var(--card) 72%, transparent);
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  border: 1px solid color-mix(in srgb, var(--hairline) 60%, transparent);
+  background: rgba(var(--glass-rgb),var(--glass-alpha));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-stroke);
   border-radius: var(--radius);
+}
+[data-glass="solid"] .glass { background: var(--card); border-color: var(--hairline); }
+/* 完全不支持 backdrop-filter 的环境（老旧 WebView）：退化为不透明卡片 */
+@supports not (backdrop-filter: blur(1px)) {
+  @supports not (-webkit-backdrop-filter: blur(1px)) {
+    .glass { background: var(--card); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page { animation: none !important; }
 }
 .btn {
   border: 1px solid var(--hairline); background: var(--card); color: var(--ink);
@@ -49,6 +78,60 @@ button { font-family: inherit; cursor: pointer; }
   border: none; background: none; color: inherit; cursor: pointer;
   font-family: inherit; font-size: 27px; line-height: 1; padding: 2px 12px 4px 4px;
 }
+/* 胶卷册与图库：圆形返回键独立于标题、页签。 */
+.page-topbar {
+  flex: none; display: flex; align-items: center; gap: 14px;
+  min-height: 56px; margin: 12px 16px 6px;
+}
+.page-back {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0 0 3px; border: 1px solid var(--hairline); border-radius: 50%;
+  background: var(--card); color: var(--ink); font-size: 28px; line-height: 1;
+}
+.page-back:active { transform: scale(.94); }
+.page-topbar-title { font-size: 20px; font-weight: 600; letter-spacing: .04em; }
+.page-topbar-copy { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.page-topbar-copy .page-topbar-title,.page-topbar-copy .tag {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.page-tabs { display: flex; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.page-tabs::-webkit-scrollbar { display: none; }
+.page-tabs .btn { flex: none; padding: 8px 16px; font-size: 13px;
+  letter-spacing: .04em; white-space: nowrap; }
+.half-choice { display: flex; flex: 1; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; padding: 18px; text-align: center; }
+.half-choice span { color: #716554; font-size: 13px; letter-spacing: .08em; margin-bottom: 4px; }
+.half-choice .btn { min-width: min(190px,100%); letter-spacing: .05em; }
+.half-choice .btn:not(.primary) { background: transparent; border-color: #cbbb9d; color: #4d4130; }
+.half-note-editor { padding: 16px; }
+.half-note-editor textarea { flex: 1; width: 100%; min-height: 0; resize: none;
+  border: 0; outline: none; background: transparent; color: #3a3126;
+  font: 16px/30px var(--serif);
+  background-image: repeating-linear-gradient(180deg,transparent 0 29px,rgba(138,125,99,.35) 29px 30px);
+}
+.note-page { padding: 10px 14px 14px; background: #000; color: #f5f5f7; }
+.note-topbar { flex: none; position: relative; display: grid; place-items: center;
+  min-height: 55px; margin-bottom: 7px; }
+.note-topbar .tag { padding: 0 56px; text-align: center; }
+.note-back,.note-choice-back { display: grid; place-items: center; width: 42px; height: 42px;
+  border: 1px solid #434345; border-radius: 50%; background: #222225;
+  color: #f5f5f7; font: 31px/1 system-ui; }
+.note-back { position: absolute; left: 0; top: 6px; }
+.note-choice-back { flex: none; }
+.note-exit-backdrop { position: fixed; inset: 0; z-index: 90; display: flex;
+  align-items: flex-end; justify-content: center; padding: 15px;
+  background: rgba(0,0,0,.55); }
+.note-exit-card { width: min(100%,430px); padding: 20px 15px 14px;
+  border: 1px solid #444448; border-radius: 22px; background: #222225;
+  color: #f5f5f7; text-align: center; }
+.note-exit-card strong { font-size: 17px; }
+.note-exit-card p { margin: 12px 7px 19px; color: #b7b7bb;
+  font-size: 13px; line-height: 1.5; }
+.note-exit-card button { display: block; width: 100%; min-height: 45px;
+  margin-top: 8px; border: 0; border-radius: 12px; font-size: 15px; }
+.note-exit-save { background: var(--accent); color: white; }
+.note-exit-discard { background: #37373a; color: #ff6965; }
+.note-exit-cancel { background: #37373a; color: #f5f5f7; }
 /* iOS 式开关（设置页） */
 .switch {
   -webkit-appearance: none; appearance: none; width: 48px; height: 29px;
@@ -62,6 +145,13 @@ button { font-family: inherit; cursor: pointer; }
 }
 .switch:checked { background: var(--accent); }
 .switch:checked::after { transform: translateX(19px); }
+.settings-glass-manual { padding: 7px 18px 15px; }
+.settings-glass-manual[hidden],.settings-glass-hint[hidden] { display: none; }
+.settings-glass-manual>div { display: flex; justify-content: space-between;
+  margin-bottom: 6px; color: color-mix(in srgb,var(--ink) 60%,transparent); font-size: 11px; }
+.settings-glass-manual input { width: 100%; accent-color: var(--accent); }
+.settings-glass-hint { padding: 0 18px 14px; color: color-mix(in srgb,var(--ink) 60%,transparent);
+  font-size: 11px; line-height: 1.45; }
 .btn.mode { flex: 1; min-width: 0; padding: 10px 8px; }   /* 选卷页三模式按钮等分不溢出 */
 .tag { font-size: 12px; letter-spacing: .18em; opacity: .66; }
 /* 齿孔条：横向拉卷与底片边框共用（概念稿 05/07：米色孔 + 深色片基） */
@@ -78,6 +168,27 @@ button { font-family: inherit; cursor: pointer; }
   background-color: #15120e;
 }
 .filmstrip { background: #1d1915; }   /* 底片底色 */
+/* 135 全画幅每格是固定 36:24 开口；相邻画格只留窄片基。
+   半格双影与旧随手记保留各自原有宽度和间距。 */
+.film-frame { margin: 0 5px; }
+.film-frame-full { width: 282px; margin-inline: 3px; }
+.film-frame-full .cell { width: 100%; overflow: hidden; }
+.film-frame-full .cell img { display: block; width: 100%; min-width: 0; }
+.twin-pair { flex: 0 0 auto; height: 100%; display: flex; flex-direction: column;
+  margin: 0 5px; color: #e8e1d2; }
+.twin-pair-images { flex: 1; display: flex; gap: 3px; min-height: 0;
+  padding: 3px; border-radius: 3px; background: #141210; }
+.twin-pair-photo,.twin-pair-empty { width: 125px; min-width: 125px; height: 100%;
+  padding: 0; border: 0; background: #090807; color: #8f8570; }
+.twin-pair-photo img { width: 100%; height: 100%; object-fit: contain; }
+.twin-pair-empty { display: grid; place-items: center; }
+.twin-pair-note { flex: none; max-height: 42px; max-width: 256px; overflow: auto;
+  padding: 6px 8px; background: #efe4cb; color: #332a21; font-size: 12px;
+  line-height: 1.45; }
+.twin-pair-note[hidden] { display: none; }
+.twin-pair-note.empty { color: #82786a; cursor: pointer; }
+.twin-pair-label { flex: none; margin-top: 3px; text-align: center; color: #c8bfa8;
+  font: 10px Georgia,serif; letter-spacing: 1px; }
 .viewfinder { position: relative; flex: 1; overflow: hidden; background: #000; }
 .viewfinder video { width: 100%; height: 100%; object-fit: cover; }
 /* 取景器内嵌标记（概念稿 01/02）：深色半透明胶囊，ISO 琥珀字、计数奶油字 */
@@ -115,34 +226,6 @@ button { font-family: inherit; cursor: pointer; }
   max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-size: 11px; letter-spacing: .08em; color: #f8f4e9;
   background: rgba(43,38,32,.55); border-radius: 4px; padding: 1px 6px; }
-/* 拍摄页横屏：底栏转右侧竖排（§5.1） */
-@media (orientation: landscape) {
-  .shoot-page { flex-direction: row; position: relative; }
-  .shoot-page .viewfinder { order: 1; }
-  .shoot-page .shoot-bar {
-    order: 2; flex-direction: column !important; width: 96px;
-    margin: 0 10px 0 0 !important; justify-content: center !important; gap: 14px;
-  }
-  .shoot-page .shoot-topbar {
-    position: absolute; z-index: 5; top: 10px; left: 10px; right: 110px;
-    background: transparent; border: none; backdrop-filter: none;
-    /* 横屏顶栏浮于黑色取景器上：强制浅色字，奶油主题下深墨字会不可见 */
-    color: rgba(240,236,226,.96); text-shadow: 0 1px 3px rgba(0,0,0,.65);
-  }
-  /* film.js 的 EV 曝光行：横屏时浮在取景器底部，避免进入右侧竖排被挤压 */
-  .shoot-page .shoot-ev {
-    position: absolute; z-index: 5; left: 10px; right: 110px; bottom: 10px;
-    background: color-mix(in srgb, var(--card) 60%, transparent);
-    backdrop-filter: blur(12px) saturate(1.3);
-    -webkit-backdrop-filter: blur(12px) saturate(1.3);
-    border-radius: 999px; padding: 6px 14px !important;
-  }
-  /* 半格三模式：横屏浮在 EV 行上方 */
-  .shoot-page .shoot-modes {
-    position: absolute; z-index: 5; left: 10px; right: 110px; bottom: 54px;
-    padding: 0 !important;
-  }
-}
 /* safe-area（灵动岛/刘海，iOS 阶段直接生效） */
 .page { padding: env(safe-area-inset-top) env(safe-area-inset-right)
                 env(safe-area-inset-bottom) env(safe-area-inset-left); }
@@ -153,23 +236,6 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes stripTravel { from { background-position-x: 0; } to { background-position-x: 22px; } }
 .sprocket-x.moving { animation: stripTravel .18s linear 6; }
 @keyframes developFade { 0% { opacity: 1; } 100% { opacity: 0; filter: sepia(1); } }
-/* EV 滑杆主题化：去掉浏览器默认蓝，track 用 hairline、thumb 用 accent */
-.shoot-ev input[type="range"] {
-  -webkit-appearance: none; appearance: none;
-  height: 4px; border-radius: 2px; background: var(--hairline); outline: none;
-}
-.shoot-ev input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none;
-  width: 18px; height: 18px; border-radius: 50%;
-  background: var(--accent); border: none; box-shadow: 0 1px 4px rgba(0,0,0,.35);
-}
-.shoot-ev input[type="range"]::-moz-range-thumb {
-  width: 18px; height: 18px; border-radius: 50%;
-  background: var(--accent); border: none;
-}
-.shoot-ev input[type="range"]::-moz-range-track {
-  height: 4px; border-radius: 2px; background: var(--hairline);
-}
 /* 胶卷架 CSS 回退态（3D 素材缺失时的场景）：整页墙面渐变 + 顶部暗角，让留白读作「墙」 */
 .shelf-wall {
   background:

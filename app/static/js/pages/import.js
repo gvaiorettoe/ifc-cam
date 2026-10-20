@@ -1,3 +1,4 @@
+import { showAlert as alert } from "../dialogs.js";
 import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
@@ -12,7 +13,7 @@ export function renderImport(root) {
   let files = [];
   const page = el(`<div class="page">
     <div class="glass" style="margin:12px;padding:8px 12px;display:flex;align-items:center;gap:8px">
-      <button class="bkbtn" id="backTop" aria-label="返回">‹</button>
+      <button class="bkbtn" id="backTop" aria-label="${t("back")}">‹</button>
       <div><strong style="letter-spacing:.08em" data-i18n="importTitle">导入真实胶卷</strong>
         <p class="tag" style="margin-top:4px" data-i18n="allOptional">全部字段可留空 · 导入即封卷 · 不做调色</p></div>
     </div>

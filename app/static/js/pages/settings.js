@@ -2,7 +2,7 @@ import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, LANGS } from "../i18n.js";
 import { applyTheme, applyGlass } from "../theme.js";
-import { locationEnabled, setCaptureLocationEnabled } from "../capture-location.js";
+import { locationEnabled, prepareCaptureLocation, setCaptureLocationEnabled } from "../capture-location.js";
 
 // 主题三模式：跟随系统（默认）/ 奶油胶片（设计稿色）/ 午夜暗房（纯黑）
 const THEMES = [
@@ -16,8 +16,8 @@ const header = (title) => el(`
   <div style="position:relative;display:flex;justify-content:center;align-items:center;
     padding:18px 18px 10px">
     <h1 style="font-size:20px;font-weight:600">${title}</h1>
-    <button aria-label="${t("close")}" data-back style="position:absolute;left:16px;top:12px;
-      width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;
+    <button aria-label="${t("close")}" data-back style="position:absolute;left:16px;top:10px;
+      width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;
       background:color-mix(in srgb, var(--ink) 9%, transparent);color:var(--ink);
       font-size:18px;line-height:1">✕</button>
   </div>`);
@@ -33,7 +33,18 @@ const row = (inner, withSep = true) => el(`
     padding:11px 16px;${withSep ? "border-top:1px solid var(--hairline);" : ""}">${inner}</div>`);
 
 const chevron = `<span aria-hidden="true" style="color:color-mix(in srgb, var(--ink) 45%, transparent);font-size:18px;line-height:1">⌄</span>`;
-const icon = (g) => `<span style="margin-right:12px;font-size:17px;width:24px;text-align:center">${g}</span>`;
+const SETTINGS_ICONS = {
+  theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z"/>',
+  accent: '<circle cx="12" cy="12" r="8"/><circle cx="9" cy="8" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="8" cy="14" r="1"/><path d="M15 16a2 2 0 1 0 0 4"/>',
+  glass: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M4 12h16"/>',
+  location: '<circle cx="12" cy="10" r="2.5"/><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z"/>',
+  language: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  photos: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1"/><path d="m5 17 5-5 3 3 2-2 4 4"/>',
+  cloud: '<path d="M7 18h11a4 4 0 0 0 .2-8A6 6 0 0 0 6.8 9 4.5 4.5 0 0 0 7 18z"/>',
+};
+const icon = (name) => `<span aria-hidden="true" style="margin-right:12px;width:24px;flex:none;display:grid;place-items:center">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65"
+    stroke-linecap="round" stroke-linejoin="round">${SETTINGS_ICONS[name]}</svg></span>`;
 
 // The current row toggles its menu; only one menu may be open at a time.
 let openPopup = null;
@@ -41,7 +52,7 @@ function popupMenu(anchor, options, current, onPick) {
   if (openPopup?.anchor === anchor) { openPopup.close(); return; }
   openPopup?.close();
   const rect = anchor.getBoundingClientRect();
-  const menu = el(`<div class="glass" style="position:fixed;z-index:60;min-width:200px;border-radius:13px;overflow:hidden;
+  const menu = el(`<div class="glass ifc-glass-surface" style="position:fixed;z-index:60;min-width:200px;border-radius:13px;overflow:hidden;
     box-shadow:0 10px 34px rgba(0,0,0,.38)"></div>`);
   options.forEach(([value, label], i) => {
     const it = el(`<div style="display:flex;align-items:center;gap:8px;padding:11px 16px;font-size:15px;
@@ -78,14 +89,14 @@ export function renderSettings(root) {
 
   // —— 外观 ——
   page.append(section(t("appearance")));
-  const themeRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("◐")}${t("theme")}</span>
+  const themeRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("theme")}${t("theme")}</span>
     <span style="display:flex;align-items:center;gap:6px">
       <span class="tag" style="opacity:.75" id="themeVal"></span>${chevron}</span>`, false);
-  const accentRow = row(`<span style="display:flex;align-items:center">${icon("🎨")}
+  const accentRow = row(`<span style="display:flex;align-items:center">${icon("accent")}
     <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:15px">${t("accentColor")}</span>
     <small class="tag" style="opacity:.55;font-size:11px">${t("accentHint")}</small></span></span>
     <input type="color" id="accent" style="width:44px;height:30px;border:none;background:none;cursor:pointer">`);
-  const glassRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("◌")}${t("glassEffect")}</span>
+  const glassRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("glass")}${t("glassEffect")}</span>
     <span style="display:flex;align-items:center;gap:6px">
       <span class="tag" style="opacity:.75" id="glassVal"></span>${chevron}</span>`);
   const glassManual = el(`<div class="settings-glass-manual" hidden>
@@ -150,7 +161,7 @@ export function renderSettings(root) {
 
   // —— 拍摄 ——
   page.append(section(t("cameraSettings")));
-  const locationRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("◎")}${t("recordLocation")}</span>
+  const locationRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("location")}${t("recordLocation")}</span>
     <span style="display:flex;align-items:center;gap:6px">
       <span class="tag" style="opacity:.75" id="locationVal"></span>${chevron}</span>`, false);
   const cardC = card();
@@ -176,7 +187,12 @@ export function renderSettings(root) {
   locationRow.onclick = () => popupMenu(locationRow,
     [["on", t("locationOn")], ["off", t("locationOff")]],
     locationEnabled() ? "on" : "off",
-    (value) => { setCaptureLocationEnabled(value === "on"); paintLocation(); });
+    (value) => {
+      const enabled = value === "on";
+      setCaptureLocationEnabled(enabled);
+      if (enabled) prepareCaptureLocation();
+      paintLocation();
+    });
   locationRow.onkeydown = (event) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); locationRow.click(); }
   };
@@ -193,7 +209,7 @@ export function renderSettings(root) {
 
   // —— 语言 ——
   page.append(section(t("language")));
-  const langRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("🌐")}${t("language")}</span>
+  const langRow = row(`<span style="font-size:15px;display:flex;align-items:center">${icon("language")}${t("language")}</span>
     <span style="display:flex;align-items:center;gap:6px">
       <span class="tag" style="opacity:.75" id="langVal"></span>${chevron}</span>`, false);
   const cardL = card();
@@ -222,9 +238,9 @@ export function renderSettings(root) {
   page.append(section(t("storage")));
   const cardS = card();
   cardS.append(
-    row(`<span style="font-size:15px;flex:1;display:flex;align-items:center">${icon("🖼")}${t("saveToSystem")}</span>
+    row(`<span style="font-size:15px;flex:1;display:flex;align-items:center">${icon("photos")}${t("saveToSystem")}</span>
          <input type="checkbox" class="switch" id="saveSys">`, false),
-    row(`<span style="display:flex;align-items:flex-start">${icon("☁️")}
+    row(`<span style="display:flex;align-items:flex-start">${icon("cloud")}
       <span class="tag" style="opacity:.6;line-height:1.7">${t("cloudNote")}</span></span>`),
   );
   const sw = cardS.querySelector("#saveSys");

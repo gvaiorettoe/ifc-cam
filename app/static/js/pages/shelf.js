@@ -1,50 +1,17 @@
+import { mountShelfSelection } from "../shelf-selection.js";
 import { api } from "../api.js";
 import { el, go } from "../main.js";
-import { t, applyLanguage } from "../i18n.js";
-import { CAN, assetFor, swapCan, swapLeader } from "../assets.js";
+import { t, applyLanguage, formatFramePosition, formatCount, formatRollStats } from "../i18n.js";
+import { CAN, createCan } from "../assets.js";
 
 const PAGE_ROLLS = 6;   // 架子视图每页两排（2 单元 × 3 罐），摆满翻页
 
 function canister(roll, withLeader, developing = false) {
-  const [a, b] = CAN[roll.film_id] || (roll.kind === "imported" ? ["#8a7a5c", "#f2ead8"] : ["#9a8f78", "#241f16"]);
   const label = roll.kind === "imported" ? t("import") : (roll.film_name || t("filmFallback"));
-  // 冲洗中整罐置灰（决策 D6），成色不变、只降饱和与明度
-  const canFilter = developing
-    ? "grayscale(.85) opacity(.72) drop-shadow(3px 6px 10px rgba(0,0,0,.30))"
-    : "drop-shadow(3px 6px 10px rgba(0,0,0,.30))";
-  const box = el(`<div style="display:flex;flex-direction:column;align-items:center;position:relative">
-    <div class="can cn" style="width:72px;height:104px;filter:${canFilter}">
-      <div class="spool"></div>
-      <div class="capm t"></div>
-      <div class="cbody" style="background:${a}">
-        <div class="band" style="background:${b}"></div>
-        <div class="dx"></div>
-        <div class="cshade"></div>
-        <div class="clabel">${label}</div>
-      </div>
-      <div class="capm b"></div>
-      ${withLeader ? `
-      <div style="position:absolute;right:9px;top:12px;bottom:12px;width:5px;border-radius:2px;z-index:2;
-        background:linear-gradient(90deg,#0d0b09,#241f1a 55%,#0d0b09);box-shadow:inset 0 0 2px #000"></div>
-      <div class="leader" style="position:absolute;left:calc(100% - 12px);top:18px;width:66px;height:64px;z-index:2;
-        background:linear-gradient(180deg,#231e19,#171310 60%,#100d0a);border-radius:2px 3px 3px 2px;
-        transform:rotate(6deg);transform-origin:left center;
-        clip-path:polygon(0 0,78% 0,100% 26%,100% 74%,78% 100%,0 100%);
-        box-shadow:2px 3px 6px rgba(0,0,0,.4)">
-        <div style="position:absolute;top:6px;left:7px;right:16px;height:8px;
-          background:repeating-linear-gradient(90deg,rgba(232,226,214,.85) 0 7px,transparent 7px 13px)"></div>
-        <div style="position:absolute;bottom:6px;left:7px;right:16px;height:8px;
-          background:repeating-linear-gradient(90deg,rgba(232,226,214,.85) 0 7px,transparent 7px 13px)"></div>
-      </div>` : ""}
-    </div>
-    <div style="position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);width:64px;height:9px;
-      border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.32),transparent 68%)"></div>
-  </div>`);   // 胶卷名为 API 数据，不翻译；罐底椭圆接地阴影绝对定位压板面，不抬高罐身
-  swapCan(box.querySelector(".can"), `/assets/cans/${assetFor(roll)}.webp`,
-    "width:100%;height:100%;object-fit:contain;filter:drop-shadow(3px 6px 10px rgba(0,0,0,.35))");
-  if (withLeader) swapLeader(box.querySelector(".leader"), "/assets/cans/leader.webp",
-    "position:absolute;left:calc(100% - 16px);top:15%;width:54px;z-index:2",
-    "width:100%;height:auto;display:block;filter:drop-shadow(2px 3px 5px rgba(0,0,0,.4))");
+  const box = el(`<div class="shelf-can-place${developing ? " shelf-can-developing" : ""}"></div>`);
+  if (withLeader) box.append(el(`<span class="shelf-can-leader" aria-hidden="true"></span>`));
+  box.append(createCan({ filmId: roll.film_id, name: label, iso: roll.iso, capacity: roll.capacity,
+    imported: roll.kind === "imported" }));
   return box;
 }
 
@@ -62,7 +29,8 @@ export async function renderShelf(root, params = new URLSearchParams()) {
   try {
     const response = await api.rolls();
     if (!Array.isArray(response.rolls)) throw new Error("invalid rolls response");
-    rolls = response.rolls;
+    // Empty rewound rolls live under the film picker's “Mine” group until reloaded.
+    rolls = response.rolls.filter((roll) => roll.status !== "rewound");
   } catch (error) {
     console.warn("Could not load rolls", error);
     const failed = el(`<div class="page shelf-wall">
@@ -99,10 +67,10 @@ export async function renderShelf(root, params = new URLSearchParams()) {
 
   const latestDev = rolls.find((r) => r.status === "developed");   // 最新冲扫卷拉片头
   const totalShots = rolls.reduce((s, r) => s + (r.shot_count || 0), 0);
-  const statText = t("rollsStat").replace("{r}", rolls.length).replace("{n}", totalShots);
+  const statText = formatRollStats(rolls.length, totalShots);
   const last = rolls[0];
   const lastText = last ? `${last.name} · ${last.status === "shooting"
-    ? `${t("shootingAt")} ${last.display}`
+    ? `${t("shootingAt")} ${formatFramePosition(last)}`
     : (last.kind === "imported" ? t("imported") : t("developed"))}` : "";
 
   const page$ = el(`<div class="page shelf-wall">
@@ -125,7 +93,7 @@ export async function renderShelf(root, params = new URLSearchParams()) {
     <div style="flex:1;overflow-y:auto;padding:0 18px 18px" id="shelf"></div>
     <div id="pager" style="display:flex;justify-content:center;align-items:center;gap:14px;min-height:24px"></div>
     <div style="padding:10px 12px 14px">
-      <div class="glass" style="border-radius:18px;padding:13px 10px 13px 16px;display:flex;
+      <div class="glass shelf-footer-inner" style="border-radius:18px;padding:13px 10px 13px 16px;display:flex;
         align-items:center;justify-content:space-between;gap:10px">
         <div style="min-width:0">
           <div style="font-size:14px;letter-spacing:.05em">${statText}</div>
@@ -145,7 +113,8 @@ export async function renderShelf(root, params = new URLSearchParams()) {
     const q = query.trim().toLowerCase();
     return !q || `${r.name} ${r.film_name || ""}`.toLowerCase().includes(q);
   };
-  const filtered = () => rolls.filter(TABS.find(([id]) => id === tab)[1]).filter(match);
+  const filtered = () => selection.sorted(rolls.filter(TABS.find(([id]) => id === tab)[1]).filter(match));
+  const selection = mountShelfSelection({ page: page$, shelf, getRolls: () => rolls, getVisible: filtered, render: renderContent });
 
   const paintTabs = () => page$.querySelectorAll("#tabs [data-tab]").forEach((b) => {
     const on = b.dataset.tab === tab;
@@ -154,6 +123,7 @@ export async function renderShelf(root, params = new URLSearchParams()) {
     b.style.borderColor = on ? "var(--ink)" : "";
   });
   page$.querySelectorAll("#tabs [data-tab]").forEach((b) => (b.onclick = () => {
+    selection.reset();
     tab = b.dataset.tab;
     localStorage.setItem("shelf.tab", tab);
     page = 0;
@@ -184,12 +154,13 @@ export async function renderShelf(root, params = new URLSearchParams()) {
   function startPollingIfNeeded() {
     if (pollTimer || !rolls.some((r) => r.status === "developing")) return;
     pollTimer = setInterval(async () => {
+      if (selection.isDragging()) return;
       let fresh;
       try { fresh = (await api.rolls()).rolls; } catch { return; }
       const developingNow = fresh.filter((r) => r.status === "developing");
       const flipped = rolls.some((r) => r.status === "developing"
         && !developingNow.some((f) => f.id === r.id));
-      rolls = fresh;
+      rolls = fresh.filter(r => r.status !== "rewound");
       if (flipped || !developingNow.length) {   // 有卷冲完（或全部完成）：转正常成色，整体重排
         stopPolling();
         renderContent();
@@ -231,15 +202,16 @@ export async function renderShelf(root, params = new URLSearchParams()) {
         padding-top:9px;padding-bottom:22px"></div>`);
       for (const r of line) {
         const developing = r.status === "developing";
-        const cell = el(`<div style="width:110px;display:flex;justify-content:center;cursor:pointer"></div>`);
+        const cell = el(`<div style="flex:1;min-width:0;display:flex;justify-content:center;cursor:pointer"></div>`);
         cell.append(canister(r, latestDev && r.id === latestDev.id, developing));
-        cell.onclick = jumpOf(r);
+        selection.bind(cell, r, jumpOf(r));
         const prog = r.develop_progress || { done: 0, total: r.shot_count || 1 };
         const statusText = r.status === "shooting"
-          ? `${t("shootingAt")} ${r.display}`
+          ? `${t("shootingAt")} ${formatFramePosition(r)}`
           : (r.kind === "imported" ? t("imported") : t("developed"));
-        const cap = el(`<div style="width:110px;text-align:center;cursor:pointer">
+        const cap = el(`<div style="flex:1;min-width:0;text-align:center;cursor:pointer">
           <div class="tag" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85">${r.name}</div>
+          ${r.virtual ? `<div class="tag" style="margin-top:3px;color:var(--accent)">${t("virtualRoll")}</div>` : ""}
           ${developing ? "" : `<div class="tag" style="margin-top:3px">${statusText}</div>`}
         </div>`);   // 卷名为 API 数据，不翻译；单行省略，绝不在日期中间换行
         if (developing) {
@@ -247,14 +219,12 @@ export async function renderShelf(root, params = new URLSearchParams()) {
           cap.append(el(`<div class="tag" data-progtext="${r.id}" style="margin-top:3px">
             ${t("developing")} ${prog.done}/${prog.total}</div>`));
         }
-        cap.onclick = jumpOf(r);
+        selection.bind(cap, r, jumpOf(r), false);
         rowEl.append(cell);
         capRow.append(cap);
       }
       // 木层板：主题化木色（浅色橡木/深色黑胡桃）+ 板下投影，撑起「架子」的空间层次
-      const board = el(`<div style="height:14px;border-radius:3px;
-        background:var(--wood);
-        box-shadow:0 5px 9px var(--wood-shadow), inset 0 1px 0 rgba(255,255,255,.25)"></div>`);
+      const board = el(`<div class="shelf-board"></div>`);
       unit.append(rowEl, board, capRow);
       shelf.append(unit);
     }
@@ -263,7 +233,7 @@ export async function renderShelf(root, params = new URLSearchParams()) {
       const mk = (label, delta, disabled) => {
         const b = el(`<button class="bkbtn" style="font-size:22px;opacity:${disabled ? ".25" : "1"}"
           aria-label="${label}">${label}</button>`);
-        if (!disabled) b.onclick = () => { page += delta; shelf.innerHTML = ""; pager.innerHTML = ""; renderGrid(list); };
+        if (!disabled) b.onclick = () => { page += delta; renderContent(); };
         return b;
       };
       pager.append(
@@ -274,25 +244,26 @@ export async function renderShelf(root, params = new URLSearchParams()) {
   }
 
   function renderList(list) {
-    const box = el(`<div style="display:flex;flex-direction:column;gap:8px;padding-top:6px"></div>`);
+    const box = el(`<div class="shelf-list" style="display:flex;flex-direction:column;gap:8px;padding-top:6px"></div>`);
     for (const r of list) {
       const developing = r.status === "developing";
       const prog = r.develop_progress || { done: 0, total: r.shot_count || 1 };
       const statusText = r.status === "shooting"
-        ? `${t("shootingAt")} ${r.display}`
+        ? `${t("shootingAt")} ${formatFramePosition(r)}`
         : developing ? `${t("developing")} ${prog.done}/${prog.total}`
         : (r.kind === "imported" ? t("imported") : t("developed"));
       const row = el(`<div class="glass" style="display:flex;align-items:center;gap:12px;
         padding:10px 12px;cursor:pointer;${developing ? "filter:grayscale(.7) opacity(.75)" : ""}">
         <div style="flex:1;min-width:0">
           <div style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.name}</div>
+          ${r.virtual ? `<div class="tag" style="color:var(--accent)">${t("virtualRoll")}</div>` : ""}
           <div class="tag" style="margin-top:3px">${r.film_name || (r.kind === "imported" ? t("importedRoll") : "")}
-            · ${statusText} · ${t("photosCount").replace("{n}", r.shot_count)}</div>
+            · ${statusText} · ${formatCount("photosCount", r.shot_count)}</div>
         </div>
         <span style="color:color-mix(in srgb, var(--ink) 35%, transparent)">›</span>
       </div>`);
       row.prepend(miniCan(r));
-      row.onclick = jumpOf(r);
+      selection.bind(row, r, jumpOf(r));
       box.append(row);
     }
     shelf.append(box);
@@ -309,6 +280,7 @@ export async function renderShelf(root, params = new URLSearchParams()) {
       shelf.append(el(`<p class="tag" style="text-align:center;margin-top:40px">${t(key)}</p>`));
     } else if (view === "list") renderList(list);
     else renderGrid(list);
+    selection.paint();
     startPollingIfNeeded();
   }
 

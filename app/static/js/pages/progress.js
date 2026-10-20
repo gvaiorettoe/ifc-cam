@@ -1,3 +1,4 @@
+import { showAlert as alert } from "../dialogs.js";
 import { api } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage } from "../i18n.js";
@@ -14,9 +15,14 @@ export function renderProgress(root, params) {
     <p class="tag" data-i18n="developNote">真实处理进度，不做人为延时</p>
   </div>`);
   root.append(page);
+  let polling = false;
   const timer = setInterval(async () => {
+    if (!page.isConnected) { clearInterval(timer); return; }
+    if (polling) return;
+    polling = true;
     try {
       const t2 = await api.task(taskId);
+      if (!page.isConnected) return;
       page.querySelector("#pct").textContent = `${t2.done_count} / ${t2.total}`;
       page.querySelector("#bar").style.width = t2.total ? `${(t2.done_count / t2.total) * 100}%` : "0";
       if (t2.status === "done") {
@@ -26,9 +32,11 @@ export function renderProgress(root, params) {
         go(`/strip?roll=${rollId}`);
       } else if (t2.status === "failed") {
         clearInterval(timer);
-        alert(t("developFailed").replace("{err}", t2.error));
+        await alert(t("developFailed").replace("{err}", t2.error));
       }
     } catch { /* 网络抖动，下一轮再试 */ }
+    finally { polling = false; }
   }, 600);
+  window.addEventListener("hashchange", () => clearInterval(timer), { once: true });
   applyLanguage(page);
 }

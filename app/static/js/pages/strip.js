@@ -1,3 +1,5 @@
+import { openDialog, showPrompt } from "../dialogs.js";
+import { showAlert as alert } from "../dialogs.js";
 import { api, fileURL } from "../api.js";
 import { el, go } from "../main.js";
 import { t, applyLanguage, formatFramePosition, formatCount } from "../i18n.js";
@@ -16,7 +18,7 @@ function frameEl(f, editable = false, onOpen = openPhoto) {
   const label = f.half_slot ? `${f.seq}${f.half_slot}` : `${f.seq}`;
   const src = fileURL(f.rendered_url || f.photo_url);
   // 概念稿 07B：画格暗框（#141210 + 内描边）装照片，序号在格下衬线居中，固定不可乱序
-  const box = el(`<div style="height:100%;flex:0 0 auto;display:flex;flex-direction:column;margin:0 5px">
+  const box = el(`<div class="film-frame${f.half_type === "full" ? " film-frame-full" : ""}" style="height:100%;flex:0 0 auto;display:flex;flex-direction:column">
     <div class="cell" style="flex:1;min-height:0;background:#141210;border-radius:3px;padding:3px;
       box-shadow:inset 0 0 0 1px #000;display:flex;align-items:stretch"></div>
     <div style="text-align:center;font-size:10px;color:#c8bfa8;margin-top:3px;
@@ -30,7 +32,7 @@ function frameEl(f, editable = false, onOpen = openPhoto) {
     // 决策 #29：封卷前空白文字可随时补写（偷看版里 editable=true）
     if (editable) noteBox.onclick = async (e) => {
       e.stopPropagation();
-      const text = prompt(t("notePlaceholder"), f.note || "");
+      const text = await showPrompt(t("notePlaceholder"), f.note || "");
       if (text !== null) {
         const updated = await api.frameNote(f.id, { note: text.trim() });
         noteBox.textContent = updated.note || "";
@@ -70,7 +72,7 @@ function twinPairEl(first, second, editable = false, onOpen = openPhoto) {
   };
   paintNote(first.note);
   if (editable) note.onclick = async () => {
-    const text = prompt(t("frameNoteShared"), first.note || "");
+    const text = await showPrompt(t("frameNoteShared"), first.note || "");
     if (text === null) return;
     try {
       const updated = await api.frameNote(first.id, { note: text.trim() });
@@ -225,19 +227,8 @@ export async function renderStrip(root, params) {
     page.querySelector("#cont").onclick = () => go(`/shoot/film?roll=${roll.id}`);
     page.querySelector("#back").onclick = () => go(shelfRoute);
     page.querySelector("#peek").onclick = () => {
-      const modal = el(`<div style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;
-        display:flex;align-items:center;justify-content:center">
-        <div class="glass" style="padding:22px;max-width:320px;display:flex;flex-direction:column;gap:14px">
-          <strong>${t("peekTitle")}</strong>
-          <p style="font-size:14px;line-height:1.8">${t("peekWarn")}</p>
-          <div style="display:flex;gap:10px;justify-content:flex-end">
-            <button class="btn" id="c">${t("peekClose")}</button>
-            <button class="btn primary" id="ok">${t("peekOpen")}</button>
-          </div></div></div>`);
-      document.body.append(modal);
-      modal.querySelector("#c").onclick = () => modal.remove();
-      modal.querySelector("#ok").onclick = async () => {
-        modal.remove();
+      const dialog = openDialog({ title: t("peekTitle"), message: t("peekWarn"), cancel: t("peekClose") });
+      dialog.action(t("peekOpen"), async () => {
         const preview = await api.rollPreview(roll.id);   // 拍摄中唯一可见入口（仅呈现潜影）
         const page2 = el(`<div class="page">
           <div class="page-topbar">
@@ -256,7 +247,8 @@ export async function renderStrip(root, params) {
         const strip = page2.querySelector("#strip");
         appendFrames(strip, preview.frames, true);
         page2.querySelector("#back2").onclick = () => go(shelfRoute);
-      };
+        dialog.close(true);
+      });
     };
     return;
   }
