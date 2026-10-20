@@ -1,0 +1,17 @@
+{
+  "results": [
+    "135 real upload saves exactly one synthetic photo and updates thumbnail",
+    "save failure is visible and shutter recovers",
+    "half-frame exit uses glass and can preserve 135 photo",
+    "LUT glass form validates and imports real .cube",
+    "hold selects a roll; tap adds another without navigating",
+    "selected group moves with accessible control",
+    "hold-drag reorders and persists across reload",
+    "LUT sheet fits 320px in five languages and both themes",
+    "no browser runtime errors"
+  ],
+  "glass": {
+    "blur": "blur(23px) saturate(1.45)",
+    "bg": "rgba(30, 30, 33, 0.68)"
+  }
+}

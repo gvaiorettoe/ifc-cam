@@ -1,6 +1,6 @@
 # Kimi Code 启动提示词（复制整段给 Kimi Code）
 
-> 用法：在 Kimi Code 中打开本工作区（`/Users/vaiorettoe/Downloads/科研/djb相册 工程文件`），把下面「提示词正文」整段粘贴为第一条消息。执行完计划 A 后，按计划 B → C → D → E 顺序各开新会话重复同一模式（把「计划 A」换成对应计划）。计划 F 是 iOS 阶段，另议。
+> 用法：在 Kimi Code 中打开本工作区（`/Users/vaiorettoe/Downloads/科研/djb相册 工程文件`），先遵循根目录 `AGENTS.md` 的跨工具流程，再把下面「提示词正文」整段粘贴为第一条消息。本提示词只针对 Web 计划 A；执行后续阶段时读取相应的当前计划。iOS 阶段使用计划 F，不沿用本提示词中的 Web 实施细则。
 
 ---
 
@@ -26,7 +26,7 @@
 
 - 调色管线数学必须与 plan A 一致：.cube 严格校验（拒 1D/2D、非默认 DOMAIN、非有限值，中文错误原因）、EV 在线性光空间计算不提前截断、QC 技术错误与风格警告分类、分级回退（full→no_texture→safe_profile→unprocessed）
 - 媒体目录受限挂载：五个媒体子目录分开挂，数据库文件永不可通过 HTTP 访问
-- 胶卷命名全部原创：nuanyang400 暖阳 400 / qingri100 晴日 100 / moji400 墨纪 400；代码与文案中禁止出现 Kodak、Portra、Fuji 等真实品牌名（用户导入档案的自由文本字段除外）
+- 胶卷命名全部原创：nuanyang400 暖色 400 / qingri100 日光 100 / moji400 黑白 400；代码与文案中禁止出现 Kodak、Portra、Fuji 等真实品牌名（用户导入档案的自由文本字段除外）
 - 所有工作在本工作区内进行，不写工作区外的文件；每个 Task 单独 git commit
 - 依赖只加 plan 里列出的；环境用工作区内 venv（没有就先建：`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`），所有 pytest 用 `.venv/bin/python -m pytest` 运行
 

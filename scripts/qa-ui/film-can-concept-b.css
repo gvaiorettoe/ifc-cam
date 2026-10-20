@@ -1,0 +1,22 @@
+/* Review-only flat paper sleeve; not imported by the product. */
+.film-can { filter: drop-shadow(1px 3px 2px rgba(0,0,0,.17)); }
+.film-can-spindle { background:#333230; border-radius:2px 2px 0 0; }
+.film-can-cap { height:4%; background:#2c2b29; box-shadow:none; border-radius:2px; }
+.film-can-cap-top { top:10%; }
+.film-can-body { top:13%; bottom:3%; border-radius:1px; background:#282724; }
+.film-can-paper { inset:1% 4%; padding:4px 5px; align-items:stretch; justify-content:flex-start;
+  color:#28241f; background:#ede9dd; box-shadow:none; border:1px solid #c7c0ae; }
+.film-can-paper::after { display:none; }
+.film-can-edition { max-width:none; padding:3px 1px 4px; color:var(--can-ink); background:var(--can-base);
+  font-size:5px; text-align:center; opacity:1; }
+.film-can-name { margin-top:9px; font-size:15px; letter-spacing:.08em; text-align:left; }
+.film-can-rule { width:100%; margin-top:7px; opacity:.4; }
+.film-can-iso { margin-top:5px; font-size:10px; text-align:left; }
+.film-can-format { margin-top:auto; font-size:5px; text-align:left; }
+.film-can-picker .film-can-edition { font-size:7px; }
+.film-can-picker .film-can-name { font-size:20px; margin-top:15px; }
+.film-can-picker .film-can-iso { font-size:13px; }
+.shelf-can-place::after { background:rgba(0,0,0,.23); height:3px; filter:blur(1px); }
+.shelf-board { height:7px; border-radius:1px 1px 3px 3px;
+  background:linear-gradient(180deg,#817b70,#55534e); box-shadow:0 4px 6px rgba(0,0,0,.18); }
+.shelf-can-leader { background:#2b2a28; box-shadow:1px 1px 2px rgba(0,0,0,.18); }

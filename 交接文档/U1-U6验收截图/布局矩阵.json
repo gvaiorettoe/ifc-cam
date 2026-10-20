@@ -1,0 +1,566 @@
+{
+  "date": "2026-10-20",
+  "viewportHeight": 700,
+  "cases": [
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "cream",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhCN",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "cream",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "zhTW",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "cream",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "en",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "cream",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ja",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "cream",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/",
+      "width": 430,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 320,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 375,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 390,
+      "fail": []
+    },
+    {
+      "lang": "ko",
+      "theme": "darkroom",
+      "route": "/album",
+      "width": 430,
+      "fail": []
+    }
+  ]
+}

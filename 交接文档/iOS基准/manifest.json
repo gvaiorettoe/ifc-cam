@@ -1,0 +1,309 @@
+{
+  "schema": 1,
+  "generated": "2026-10-19",
+  "seed": 20261019,
+  "size": [
+    128,
+    128
+  ],
+  "mode": "RGB8",
+  "color_space": "sRGB",
+  "python": "3.14.6",
+  "numpy": "2.5.4",
+  "pillow": "13.0.0",
+  "inputs": [
+    {
+      "case": "gradient",
+      "path": "交接文档/iOS基准/inputs/00_gradient.png",
+      "sha256": "e88b19c8f5fb8f57e6ee2d300c7168a07cb561429704f51608afd4ea27e4d8b6",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "low_light",
+      "path": "交接文档/iOS基准/inputs/01_low_light.png",
+      "sha256": "504d3f46eea7d6dad5077b51bcddf56bcfe42afb00ffab295b9a9dffe0d80749",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "high_key",
+      "path": "交接文档/iOS基准/inputs/02_high_key.png",
+      "sha256": "5ba805a832b221c32c04a9f18b1e6eb1878e127375f05e39039f4db1118221ee",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "backlight",
+      "path": "交接文档/iOS基准/inputs/03_backlight.png",
+      "sha256": "e2437fdb0e06ca2ebfefaeefe6cb08f4a59b6c37142ec7782f0c9c9c0b18664a",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "skin_tone_patch",
+      "path": "交接文档/iOS基准/inputs/04_skin_tone_patch.png",
+      "sha256": "4e9c5db39f965e140c3bad805a81a0ffbf6c954c5d48cd09d4c1e5e3c521eb27",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "saturated",
+      "path": "交接文档/iOS基准/inputs/05_saturated.png",
+      "sha256": "18324970c93363d8040f8f73789763231f90bcdc0fd90f6f45e11d0a6047073a",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "grayscale",
+      "path": "交接文档/iOS基准/inputs/06_grayscale.png",
+      "sha256": "f50cc51d6b9115de29f5a3f016dc636117c13444aca0e3c6c7f9e70630b4be3c",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "checker",
+      "path": "交接文档/iOS基准/inputs/07_checker.png",
+      "sha256": "0d14b7c670cee2d03e0669f2eb5bd052257ab77bdfa527c9bb262f67041d6493",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "cool_warm",
+      "path": "交接文档/iOS基准/inputs/08_cool_warm.png",
+      "sha256": "871a691764e0f583fe855c1ffbc6df8f60ff0e10614f5487f4b87b35149f413d",
+      "source": "original deterministic synthetic chart"
+    },
+    {
+      "case": "warm_patch",
+      "path": "交接文档/iOS基准/inputs/09_warm_patch.png",
+      "sha256": "b16c1f3aec1f9548477dfcc67a208d1126c7a4016776fb68fb5f4a86c48a0a9b",
+      "source": "original deterministic synthetic chart"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "nuanyang400",
+      "profile_sha256": "53b75ecd401d61a445429e654c5c38b18fba4029a3dcc958f292b07366f3e77d",
+      "lut_sha256": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
+      "outputs": [
+        {
+          "case": "gradient",
+          "path": "交接文档/iOS基准/nuanyang400/00_gradient.png",
+          "sha256": "672cc9dd9d87929dd7c6538e67e46ca59aeb42b492c99288dfb6b917a74d697b",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "low_light",
+          "path": "交接文档/iOS基准/nuanyang400/01_low_light.png",
+          "sha256": "14ac8d057ad70f960bbcd72fa1d2c2f8fa4fe3afa2acda112ae30ae0cffaebdd",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "high_key",
+          "path": "交接文档/iOS基准/nuanyang400/02_high_key.png",
+          "sha256": "296c03d4beb2590d100cc1f9d4810e411a79d8a617e633a817a8f2ac5860f28b",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "backlight",
+          "path": "交接文档/iOS基准/nuanyang400/03_backlight.png",
+          "sha256": "359c2b0c606e766c89ae30b7cd85e5361de82515543bcb56ce29068daa11d697",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "skin_tone_patch",
+          "path": "交接文档/iOS基准/nuanyang400/04_skin_tone_patch.png",
+          "sha256": "889d8ccce3c5e4ac8b16e463ff5796ebf1c45782497d6f3d5acc4e1464de1eb0",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "saturated",
+          "path": "交接文档/iOS基准/nuanyang400/05_saturated.png",
+          "sha256": "5f51012d1f09789118c7ddfb89cf8fbf086b23f9a6317d9e9b7f073f1719eff2",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "grayscale",
+          "path": "交接文档/iOS基准/nuanyang400/06_grayscale.png",
+          "sha256": "dc99bbbbad98cac438c04d530f0b9e6adb6152a2bca604d909989fd461c4d07e",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "checker",
+          "path": "交接文档/iOS基准/nuanyang400/07_checker.png",
+          "sha256": "617b0d54889869a3cb1abe12457dcee86ccdc85123736ec7faeb15bb48c9b728",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "cool_warm",
+          "path": "交接文档/iOS基准/nuanyang400/08_cool_warm.png",
+          "sha256": "56ca096dd04af71fa5d0adae6f6c6318ed56ea177e51b458be84c8fbe3fb46a0",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "warm_patch",
+          "path": "交接文档/iOS基准/nuanyang400/09_warm_patch.png",
+          "sha256": "9855388f35603aa6e05f89c6e6295009fd21392d702abb2fb9a4fccf727edbc2",
+          "status": "full",
+          "qc_reasons": []
+        }
+      ]
+    },
+    {
+      "id": "qingri100",
+      "profile_sha256": "9725fa2b0127428359eb3350886948e96745add7a1beb39600cf7c4b04689380",
+      "lut_sha256": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
+      "outputs": [
+        {
+          "case": "gradient",
+          "path": "交接文档/iOS基准/qingri100/00_gradient.png",
+          "sha256": "88a4cf5716ea16c59fd123ac3f081cf1eb931bc9e512d5f54611d8014963c1ec",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "low_light",
+          "path": "交接文档/iOS基准/qingri100/01_low_light.png",
+          "sha256": "08e71fe952a0d80c2f18a3e4ac376e236b0f412fdd277ad36a43abef502d6730",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "high_key",
+          "path": "交接文档/iOS基准/qingri100/02_high_key.png",
+          "sha256": "3259986f951aab964cdf971e9a4b65603f318a286c91463e11272ccec4a99a27",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "backlight",
+          "path": "交接文档/iOS基准/qingri100/03_backlight.png",
+          "sha256": "e1c22f963b63877e5b28f91c83b988c5b4f6e79a02f6f50ede6f5e08b9a4e45c",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "skin_tone_patch",
+          "path": "交接文档/iOS基准/qingri100/04_skin_tone_patch.png",
+          "sha256": "0378bfb40c85472a027ba82c7c6840b7a7e6e353fb48d0d11b8325b4ac7b29a1",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "saturated",
+          "path": "交接文档/iOS基准/qingri100/05_saturated.png",
+          "sha256": "9cf9a846b27aa5077bcd19b4980bd1d22147fd4d6b5e3068f93947608bd5c68c",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "grayscale",
+          "path": "交接文档/iOS基准/qingri100/06_grayscale.png",
+          "sha256": "20731370f4b30e0ea6670e6d11e6b25e81b20fdcfb272db5938058fe369d8938",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "checker",
+          "path": "交接文档/iOS基准/qingri100/07_checker.png",
+          "sha256": "406cee4f40b5e5e1a4359b1f42e0df2908a2dd40031f83fc66935e0a94e0c8ad",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "cool_warm",
+          "path": "交接文档/iOS基准/qingri100/08_cool_warm.png",
+          "sha256": "fb70dbaddbe4415c8aabd256753c292e401085e66eab41d02c3c570fc60d259d",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "warm_patch",
+          "path": "交接文档/iOS基准/qingri100/09_warm_patch.png",
+          "sha256": "8eb6ba6d3b57fd4e77b62b68ef16c621c8f534956e403a1b4e6c11f1d0d0b34e",
+          "status": "full",
+          "qc_reasons": []
+        }
+      ]
+    },
+    {
+      "id": "moji400",
+      "profile_sha256": "5e9f365664d491bdcdecdad56c37005828363bc17a5594fa34d303f8b4866e96",
+      "lut_sha256": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
+      "outputs": [
+        {
+          "case": "gradient",
+          "path": "交接文档/iOS基准/moji400/00_gradient.png",
+          "sha256": "c1f3c930e81e6e426fc3c7885164c48ed81d3dd8c0ecde48f50191e677cfda8c",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "low_light",
+          "path": "交接文档/iOS基准/moji400/01_low_light.png",
+          "sha256": "bb6f24990e8930c804956284c11d1e011ba997cb33b2c0dbdd848ab494c6c5cf",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "high_key",
+          "path": "交接文档/iOS基准/moji400/02_high_key.png",
+          "sha256": "703ea2a53b17c184f3d21cddac248b06c1b5adb447e6cd837db4d165783e49f5",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "backlight",
+          "path": "交接文档/iOS基准/moji400/03_backlight.png",
+          "sha256": "4ee11abeb719138044de26d05f32bc2aa6a11129b43bb9ce479e24770833f356",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "skin_tone_patch",
+          "path": "交接文档/iOS基准/moji400/04_skin_tone_patch.png",
+          "sha256": "5b6e0f08b264d095bc9c989d7a5e4c4d4986375006d7fc56bd25e4d0da4311c9",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "saturated",
+          "path": "交接文档/iOS基准/moji400/05_saturated.png",
+          "sha256": "4b31a459459980d1b127e30e96dfc79f6ed123a90cf09be1b383b8115f4df398",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "grayscale",
+          "path": "交接文档/iOS基准/moji400/06_grayscale.png",
+          "sha256": "8c4674c0833e5072ef061bb2bde77bfe2d0dd4725a2a31942398e05437c54237",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "checker",
+          "path": "交接文档/iOS基准/moji400/07_checker.png",
+          "sha256": "ee0f283402e52d2662d4be179ca1dbebd2b488a85180f3fe67aabec10203a1e5",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "cool_warm",
+          "path": "交接文档/iOS基准/moji400/08_cool_warm.png",
+          "sha256": "0ed885a113d6586da4ad5f6216e9f0f8f08d7b0ecb3a68eaaf4e63de12a96620",
+          "status": "full",
+          "qc_reasons": []
+        },
+        {
+          "case": "warm_patch",
+          "path": "交接文档/iOS基准/moji400/09_warm_patch.png",
+          "sha256": "061d91c8a105a81f9544faab41ecfd5d12b42c4df9e4aef93e89981c21ce90bb",
+          "status": "full",
+          "qc_reasons": []
+        }
+      ]
+    }
+  ]
+}
