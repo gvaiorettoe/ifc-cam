@@ -2,7 +2,7 @@
 
 > 2026-10-19。执行入口：先读根目录 `AGENTS.md`、`docs/superpowers/specs/2026-10-18-胶片相机App-design.md`、计划 G 与 `交接文档/iOS前置验收记录.md`。G6 未通过前不启动计划 F。
 
-**iOS App 正式名称：IFC Cam。** IFC = Instant Film Cabinet，Cam = Camera。创建 Xcode 工程时将面向用户的 App 显示名称设为 `IFC Cam`；Bundle Identifier 尚未确定。
+**iOS App 正式名称：IFC Cam。** IFC = Instant Film Cabinet，Cam = Camera。创建 Xcode 工程时将面向用户的 App 显示名称设为 `IFC Cam`；Bundle Identifier 已确定为 `top.ifccam.app`（子 target 追加段名；已注册域名 `ifccam.top`）。
 
 ## 可直接复用的输入
 
@@ -21,6 +21,10 @@
 输入：Pillow 将图片转换 RGB，uint8 → float32 `/255`，按 sRGB 三通道处理。EV 仅在 `apply_ev` 内转换到线性光、乘 `2**ev` 后回 sRGB；随后响应曲线、LUT 三线性插值、可选光晕、QC、颗粒、clip 到 `[0,1]`，最后以 `uint8` 截断存 PNG。LUT 索引为 `[b,g,r]`，R 最快。配方 `ev_bias` 与调用方 EV 相加。基准种子 `20261019`，EV=0。
 
 QC 回退顺序：完整 → 去光晕/颗粒 → 安全配方（仅 LUT）→ 保留原图并标记 `unprocessed`。正常冲扫 API 当前 `process` 默认种子为 0；本基准特意固定为 20261019，因此 iOS 对齐需使用 manifest 种子。跨平台随机颗粒算法若不同，须先比对无颗粒中间层，再单独验证颗粒统计，不能用 PNG 容差直接宣称通过。
+
+**容差定义（计划 F · F2 验证目标，基准包比对同样适用）：** iOS 输出 vs Web 基准输出 mean |Δ| ≤ 2/255、无系统性偏色（分通道均值差 < 0.5/255）；iOS 实时预览 vs 自身成片 mean |Δ| ≤ 1/255（允许 GPU/CPU 浮点差异，不允许管线分叉）。manifest.json 记录输入/输出 SHA-256、生成命令与依赖版本，数值容差以本条为准。
+
+**已知占位事实（2026-10-20 复核）：** 三款首发卷的 `.cube` 均为恒等占位 LUT（`scripts/make_identity_luts.py` 生成，四份 `.cube` 哈希相同），色彩差异全部来自 YAML 的曲线/颗粒/光晕参数。F2 对齐验证因此覆盖 LUT 采样路径但色彩变换很浅；真实 LUT 入库后必须用本基准重跑并更新 manifest。
 
 这 10 张为原创合成图，包含暗部、高光、逆光、肤色**色块**、高饱和、灰阶与边缘图。它们可分享和机器重跑，但没有真实人物皮肤、相机噪声或镜头逆光；F2 真机阶段另补取得授权的实拍，不将 `参考素材/` 的私人 HEIC 复制到公开基准包。
 
