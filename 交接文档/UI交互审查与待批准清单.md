@@ -66,3 +66,36 @@
 | U4 | 160ms 换点、轻量锁定反馈、减少动态效果 | `camera.css`、`camera-focus.js`；MOV 录屏、普通/胶片截图、JS 8/8 | 真相机权限、真实双指触控和硬件 AE/AF 在计划 F 验证 |
 | U5 | 对应按钮的命中区扩大至至少 44px | `home.css`、`album.css`；浏览器测量四类按钮为 44×44px | 真机拇指舒适度在 iOS 阶段再验 |
 | U6 | 首页少数图标统一为线宽 SVG | `home.js`、`home.css`；五语言双主题首页截图 | iOS 原生 SF Symbols 映射另验 |
+
+## 2026-10-21 iOS 首页 U1/U6 同步验收
+
+- 范围仅限 `HomeView`、新建 `HomeLineArt` 及首页测试；未改其他页面、导航去向、卡片文案或 `ActiveRollBanner` 数据逻辑，未新增用户可见文案。
+- 环境：Xcode 27.1；干净 iPhone 17 模拟器 `IFC Home QA`（iOS 27.0，UDID `862729FB-E005-4904-BA0A-C655A88EF9B1`）。使用 SwiftUI `Path`、原生动态 `UIColor`、`UIHostingController`、`XCTAttachment` 与 `xcresulttool`，无新增依赖或位图图标。
+
+| 验收项 | 结果与证据 |
+| --- | --- |
+| U1 两类模式线稿与主题 | 通过：普通=取景构图，胶片=卷轴/胶片条/齿孔；奶油 `#f8f4e9`、暗房 `#191714` 与琥珀 `#e8b34b` 已核对。真实启动图 `交接文档/2026-10-21-首页UI同步验收/home-simulator-zh-Hans-cream.png`、`交接文档/2026-10-21-首页UI同步验收/home-simulator-zh-Hans-darkroom.png` |
+| U6 三入口线稿 | 通过：相册/胶卷册/设置保持原标识与 44pt 命中区；同上两张真实启动图 |
+| 参考图布局复核 | 通过：按用户 2026-10-21 参考图修正后，两个模式卡在标准 iPhone 17 均为 157pt；设置位于右上原生工具栏，相册/胶卷册固定于底部；同上两张真实启动图 |
+| 五语言 × 双主题 × 四宽度 | 通过：zh-Hans/zh-Hant/en/ja/ko × cream/darkroom × 320/375/390/430，共 40 组；逐图未见插画压标题、文字越界或横向溢出。原始图索引 `交接文档/2026-10-21-首页UI同步验收/渲染矩阵/manifest.json` |
+| 长卷名 | 通过：卷名换行，已拍/剩余计数保持可见；`交接文档/2026-10-21-首页UI同步验收/home-long-roll-390.png` |
+| 动态字号 | 通过：320px、日文、darkroom、Accessibility 2；模式文案正常换行，插画退避，导航大标题按系统规则缩略；`交接文档/2026-10-21-首页UI同步验收/home-large-type-ja-320.png` |
+| 44pt 命中区与入口路由 | 通过：`HomeViewEntryTests` 1/1，两个模式卡高度均断言为 157pt，相册/胶卷册/设置命中高度 ≥44pt，三入口实际点按与返回通过；真实启动图同上 |
+
+复核联系表（每张某宽度和主题下均含五语言）：
+
+- `交接文档/2026-10-21-首页UI同步验收/复核-320-cream.png`
+- `交接文档/2026-10-21-首页UI同步验收/复核-320-darkroom.png`
+- `交接文档/2026-10-21-首页UI同步验收/复核-375-cream.png`
+- `交接文档/2026-10-21-首页UI同步验收/复核-375-darkroom.png`
+- `交接文档/2026-10-21-首页UI同步验收/复核-390-cream.png`
+- `交接文档/2026-10-21-首页UI同步验收/复核-390-darkroom.png`
+- `交接文档/2026-10-21-首页UI同步验收/复核-430-cream.png`
+- `交接文档/2026-10-21-首页UI同步验收/复核-430-darkroom.png`
+
+回归结果：
+
+- `xcodebuild build` 通过；首页渲染 `HomeViewRenderingTests` 2/2，导出 40 组矩阵 + 长卷名 + 大字体共 42 张 PNG。
+- `IFC CamTests` 分两批全量运行：批一覆盖 Pipeline/Grain/FilmPreview/EV/LUT/胶片目录，批二覆盖保存/恢复/照片库/卷状态机/本地化/首页；合计 77 通过、0 失败、1 跳过。跳过项为 `EVDeviceTests/hardwareBiasCapture()`，原因是模拟器无相机硬件，与首页无关。
+- `HomeViewEntryTests` 1/1；既有 `MainPathUITests` 4/4（胶片完整流程、普通拍摄后立即进图库、普通图库与设置往返、设置入口）。
+- 真机触控、真实相机硬件及 App Store 外观：待验证（本任务验收环境为模拟器）。

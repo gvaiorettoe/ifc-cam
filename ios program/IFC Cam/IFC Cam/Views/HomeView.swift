@@ -4,92 +4,171 @@
 //
 //  首页：普通/胶片两种模式卡片 + 相册/胶卷册/设置入口。
 //  拍摄中卷的余量常显于胶片卡（§5.5：余量常显放首页，不依赖灵动岛）。
-//  骨架用系统语义色与圆角卡片；模式插画（U1 取景/胶片意象）为后续专项。
+//  模式插画与入口图标使用 HomeLineArt 矢量线稿（U1/U6）。
 //  注意：跨视图传文案一律用 LocalizedStringKey 而非 String，
 //  否则 `.environment(\.locale, …)` 手动切语言时不会跟随刷新。
 //
 
 import SwiftUI
 
+private enum HomePalette {
+    static let background = dynamic(light: 0xF8F4E9, dark: 0x191714)
+    static let card = dynamic(light: 0xFFFDF6, dark: 0x1C1C1E)
+    static let accent = dynamic(light: 0x42678B, dark: 0xE8B34B)
+    static let filmCard = Color(red: 36 / 255, green: 35 / 255, blue: 34 / 255)
+    static let filmInk = Color(red: 246 / 255, green: 241 / 255, blue: 231 / 255)
+
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((hex >> 16) & 0xFF) / 255,
+                green: CGFloat((hex >> 8) & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255,
+                alpha: 1
+            )
+        })
+    }
+}
+
 struct HomeView: View {
     @Environment(MockRollStore.self) private var store
+    @Environment(AppSettings.self) private var settings
+
+    private var accent: Color {
+        settings.accent.color ?? HomePalette.accent
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                Text("home.slogan")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 20) {
+                        Text("home.slogan")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                VStack(spacing: 12) {
-                    NavigationLink(value: AppRoute.normalCamera) {
-                        ModeCard(
-                            title: "home.modeNormal",
-                            subtitle: "home.modeNormalDesc",
-                            systemImage: "camera.fill"
-                        )
+                        VStack(spacing: 12) {
+                            NavigationLink(value: AppRoute.normalCamera) {
+                                ModeCard(
+                                    title: "home.modeNormal",
+                                    subtitle: "home.modeNormalDesc",
+                                    artwork: .normalMode,
+                                    availableWidth: proxy.size.width,
+                                    availableHeight: UIScreen.main.bounds.height,
+                                    accent: accent
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("home.normalCard")
+
+                            NavigationLink(value: store.activeRoll.map { AppRoute.filmCamera($0.id) } ?? .filmPicker) {
+                                ModeCard(
+                                    title: "home.modeFilm",
+                                    subtitle: "home.modeFilmDesc",
+                                    artwork: .filmMode,
+                                    availableWidth: proxy.size.width,
+                                    availableHeight: UIScreen.main.bounds.height,
+                                    accent: accent
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("home.filmCard")
+                        }
+
+                        if let roll = store.activeRoll {
+                            ActiveRollBanner(roll: roll)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home.normalCard")
-
-                    NavigationLink(value: store.activeRoll.map { AppRoute.filmCamera($0.id) } ?? .filmPicker) {
-                        ModeCard(
-                            title: "home.modeFilm",
-                            subtitle: "home.modeFilmDesc",
-                            systemImage: "film.stack"
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("home.filmCard")
+                    .padding()
                 }
 
-                if let roll = store.activeRoll {
-                    ActiveRollBanner(roll: roll)
+                Divider()
+                HStack(spacing: 0) {
+                    EntryRow(title: "home.album", icon: .album, route: .gallery, identifier: "home.entry.gallery", accent: accent)
+                    EntryRow(title: "home.shelf", icon: .shelf, route: .shelf, identifier: "home.entry.shelf", accent: accent)
                 }
-
-                VStack(spacing: 0) {
-                    EntryRow(title: "home.album", systemImage: "photo.on.rectangle.angled", route: .gallery, identifier: "home.entry.gallery")
-                    Divider().padding(.leading, 52)
-                    EntryRow(title: "home.shelf", systemImage: "film.stack", route: .shelf, identifier: "home.entry.shelf")
-                    Divider().padding(.leading, 52)
-                    EntryRow(title: "home.settings", systemImage: "gear", route: .settings, identifier: "home.entry.settings")
-                }
-                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(HomePalette.background)
             }
-            .padding()
         }
-        .background(Color(.systemBackground))
+        .background(HomePalette.background)
         .navigationTitle("home.title")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: AppRoute.settings) {
+                    HomeLineArtView(kind: .settings, size: CGSize(width: 19, height: 19))
+                        .foregroundStyle(accent)
+                        .frame(width: 44, height: 44)
+                        .background(HomePalette.card, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("home.settings")
+                .accessibilityIdentifier("home.entry.settings")
+            }
+        }
     }
 }
 
 private struct ModeCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
-    let systemImage: String
+    let artwork: HomeLineArtKind
+    let availableWidth: CGFloat
+    let availableHeight: CGFloat
+    let accent: Color
+
+    private var artworkSize: CGSize {
+        if dynamicTypeSize.isAccessibilitySize {
+            return CGSize(width: 88, height: 64)
+        }
+        if availableWidth <= 430 {
+            return CGSize(width: 118, height: 82)
+        }
+        return CGSize(width: 146, height: 108)
+    }
+
+    private var minimumHeight: CGFloat {
+        availableHeight <= 820 ? 125 : 157
+    }
 
     var body: some View {
-        HStack(spacing: 16) {
-            Image(systemName: systemImage)
-                .font(.system(size: 30))
-                .foregroundStyle(.tint)
-                .frame(width: 44)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(artwork == .filmMode ? HomePalette.filmInk.opacity(0.64) : Color(uiColor: .secondaryLabel))
+                .padding(.trailing, artworkSize.width)
+            Spacer(minLength: 12)
+            Text(title)
+                .font(.title2)
+                .foregroundStyle(artwork == .filmMode ? HomePalette.filmInk : Color.primary)
+                .padding(.trailing, 32)
         }
-        .padding()
-        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 23)
+        .padding(.vertical, 21)
+        .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .leading)
+        .background(artwork == .filmMode ? HomePalette.filmCard : HomePalette.card, in: .rect(cornerRadius: 19))
+        .overlay(alignment: .topTrailing) {
+            HomeLineArtView(kind: artwork, size: artworkSize)
+                .foregroundStyle(artwork == .filmMode ? accent : Color.primary)
+                .opacity(artwork == .filmMode ? 0.42 : 0.23)
+                .padding(.trailing, 23)
+                .padding(.top, 21)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            Image(systemName: "arrow.up.right")
+                .font(.title3.weight(.medium))
+                .foregroundStyle(artwork == .filmMode ? HomePalette.filmInk : Color.primary)
+                .padding(.trailing, 23)
+                .padding(.bottom, 19)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -115,32 +194,27 @@ private struct ActiveRollBanner: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
-        .background(Color(.tertiarySystemBackground), in: .rect(cornerRadius: 12))
+        .background(HomePalette.card, in: .rect(cornerRadius: 12))
     }
 }
 
 private struct EntryRow: View {
     let title: LocalizedStringKey
-    let systemImage: String
+    let icon: HomeLineArtKind
     let route: AppRoute
     let identifier: String
+    let accent: Color
 
     var body: some View {
         NavigationLink(value: route) {
-            HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .frame(width: 28)
-                    .foregroundStyle(.tint)
+            VStack(spacing: 4) {
+                HomeLineArtView(kind: icon, size: CGSize(width: 21, height: 21))
+                    .foregroundStyle(accent)
                 Text(title)
+                    .font(.caption)
                     .foregroundStyle(.primary)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
             }
-            .padding()
-            // 命中区覆盖整行（含 padding）；accessibilityIdentifier 只能加在
-            // NavigationLink 上——加在外层自定义视图上会导致链接可查找但点按不触发。
+            .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
