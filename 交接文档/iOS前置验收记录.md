@@ -1,6 +1,6 @@
 # 进入 iOS 开发前置验收记录
 
-> 建档：2026-10-19；最近复核：2026-10-20。执行依据：`docs/superpowers/plans/2026-10-19-iOS开发前置工作-计划G.md`。本文件记录已执行的验证与剩余关口；未标记通过的任务仍待验收。
+> 建档：2026-10-19；最近复核：2026-10-21（新增原生模拟器回归与真机安装记录，见文末）。执行依据：`docs/superpowers/plans/2026-10-19-iOS开发前置工作-计划G.md`。本文件记录已执行的验证与剩余关口；未标记通过的任务仍待验收。
 >
 > **2026-10-20 全量复核（Kimi Code）**：按计划 G 逐项复跑——pytest 142/142、`node --test tests/js/*.test.mjs` 16/16、`e2e_walkthrough.py` 43/43；四组浏览器 QA 在 8766 隔离库重建种子数据后复跑全过（shelf-states 5/5、zoom-freeadvance 6/6、c1-c3-fixes 4/4、i18n-matrix 110 态 0 问题 0 运行时错误）；G4 基准包复跑 41/41 文件逐字节一致（含 manifest，numpy 2.5.4 / pillow 13.0.0 / Python 3.14.6）；`gen_locale_mapping.mjs` 重生成与已提交版本零差异（263 键）。新发现并修复一处 G3 缺陷（G3-2）；G4 文档补强三处（G4-1/2/3）；设计文档 §2 与已实施胶卷架方案的口径差异记入 G2-1 待用户决定。真机浏览器（内置 Chromium，iPhone 14 Pro 393×852 视口）抽查首页/胶卷架/图库/设置页渲染正常，截图在 `交接文档/2026-10-20-G5浏览器复核/`。
 
@@ -55,3 +55,31 @@
 ## 阶段结论
 
 **当前：Web 范围证据已齐备，关口待用户最终确认。** G1 主路径（W2/W3/W4/W8/W10-lite）通过，G2 方案 A 视觉证据齐全，G3 五语言 110 态版式 0 问题，G4 基准包复跑逐字节一致，G5 无阻断缺陷（pytest 142/JS 16/E2E 43 + 四组浏览器 QA）。2026-10-20 全量复跑复核结论与上述一致，新增修复 G3-2（页面标题/`lang` 随语言切换）。所有结论均为 Web 样机范围，不外推 iOS 真机。剩余待用户决定：F2 真实场景/肤色样片授权、跨平台颗粒容差口径、.spi3d/Hald CLUT 是否扩展、是否进入计划 F。（G2-1 已于 2026-10-20 由用户确认 DOM/CSS 方案 A 并回写设计文档。）
+
+## 2026-10-21 原生模拟器回归与真机安装（Kimi Code）
+
+**范围说明：** 本节为原生（iOS）范围证据，与上文 Web 范围结论分开记录；模拟器不覆盖相机硬件行为（真实曝光、Live Photo、后台冲扫时机），真机走查仍属后续任务。
+
+**代码状态：** HEAD `d9325c1`（feat(ios): 同步首页线稿与参考布局）+ 工作区未提交改动（`CameraController.swift`、`HomeView.swift`、`MainPathUITests.swift`、`HomeViewEntryTests.swift` 等，为当日首页/拍摄线稿同步工作成果；测试对象即该工作区状态）。
+
+**真机构建与安装：**
+
+| 项目 | 实际值 |
+| --- | --- |
+| 构建 | `xcodebuild -scheme "IFC Cam" -configuration Debug -destination "generic/platform=iOS" build`：**BUILD SUCCEEDED** |
+| 设备 | vaiorettoe的iPhone（iPhone 17 Pro，iOS 27.0.1，UDID 00008150-00016C5836E8C01C，已配对、开发者模式已启用） |
+| 安装 | `xcrun devicectl device install app`：`top.ifccam.app` 0.1.0(1) 安装成功；`device process launch` 启动成功 |
+| 签名 | 自动签名，Team `CZ8G4QYK99`，Apple Development |
+| 备注 | 首次安装因设备锁屏隧道不可用失败（CoreDevice 4016），用户解锁亮屏后重试成功 |
+
+**模拟器回归：**
+
+| 项目 | 实际值 |
+| --- | --- |
+| 环境 | IFC G2 iPhone 17 模拟器（iOS 27.0，UDID 59DECD4A-35FE-42FD-A5C8-53C607D39547）；Xcode 27.1（27A9275）；macOS 27.0.1 |
+| 命令 | `xcodebuild build-for-testing` 后分批 `test-without-building -parallel-testing-worker-count 1 -only-testing:"<目标>/<类>"`（`-parallel-testing-enabled NO` 在本工程会执行 0 用例，须保持并行克隆模式单 worker） |
+| 单元测试 `IFC CamTests` | **15 个测试类、175 用例全部通过、0 失败**：RollStateMachine 8、EV/EVDevice/AppSettings/LanguageResolver/Localization/FilmPreviewConfiguration 20、LUTParser/GrainAndFallback/AtomicSave/FilmPaperPalette 66、HomeViewRendering/DevelopRecovery/NormalPhotoLibrary 12、PipelineParity 10、BundledFilmCatalog 59（参数化） |
+| UI 测试 `IFC CamUITests` | **4 个测试类、11 用例全部通过、0 失败**：MainPathUITests 4（含普通模式拍摄→相册不崩溃）、G2InteractionTests 5（格子柜取出/减少动态效果/第七卷滚动）、HomeViewEntryTests 1、IFC_CamUITests 1 |
+| 运行日志 | `/tmp/ifccam-b2.log`、`/tmp/ifccam-c1.log` … `/tmp/ifccam-c5.log`、`/tmp/ifccam-u1.log`、`/tmp/ifccam-u2.log`（临时目录，重启后需重跑生成） |
+
+**未通过项 / 边界：** 无失败用例。相机硬件、真实曝光、Live Photo、后台行为与真机性能未验证（需真机走查）；测试日志在 `/tmp` 下为易失路径，长期留存以本记录为准。

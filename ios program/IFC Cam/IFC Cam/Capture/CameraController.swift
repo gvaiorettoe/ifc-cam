@@ -175,11 +175,15 @@ final class CameraController: NSObject, ObservableObject {
 
     // MARK: - 拍照
 
-    /// 拍一张照片（支持 HEIF 的设备上落 HEIF）；返回 nil 表示当前不可拍（未运行/上一张未完成）。
+    /// 拍一张照片（支持 HEIF 的设备上落 HEIF）；返回 nil 表示未运行、连接未就绪或上一张未完成。
     func capturePhoto() async -> CapturedPhoto? {
         await withCheckedContinuation { cont in
             sessionQueue.async { [self] in
-                guard session.isRunning, photoContinuation == nil else {
+                guard session.isRunning,
+                      photoContinuation == nil,
+                      let connection = photoOutput.connection(with: .video),
+                      connection.isActive,
+                      connection.isEnabled else {
                     cont.resume(returning: nil)
                     return
                 }

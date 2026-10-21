@@ -75,6 +75,18 @@ final class MainPathUITests: XCTestCase {
     }
 
     @MainActor
+    func testNormalModeCaptureThenImmediateGalleryNavigationDoesNotCrash() throws {
+        app.buttons["home.normalCard"].tap()
+        let shutter = app.buttons["camera.shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+        shutter.tap()
+        app.buttons["camera.galleryLink"].tap()
+
+        XCTAssertTrue(app.navigationBars["Album"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
     func testNormalModeGalleryAndSettings() throws {
         // 首页 → 普通模式 → 拍一张 → 左下缩略图进图库
         app.buttons["home.normalCard"].tap()
