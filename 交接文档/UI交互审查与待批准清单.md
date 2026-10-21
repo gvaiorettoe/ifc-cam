@@ -125,3 +125,10 @@
 - `HomeViewEntryTests` 2/2。
 - `MainPathUITests`：待验证——运行时并行会话的 `DevelopActivityController.swift` 半保存状态打断编译，未能在本批窗口内执行；待其提交后补跑。
 - 真机触控、真实相机硬件及 App Store 外观：待验证（本任务验收环境为模拟器）。
+
+## 2026-10-21 首页模式卡配色统一（用户裁决）
+
+- 裁决：两张模式卡统一跟随主题——浅色主题两张都浅、深色主题两张都深；胶片卡不再固定 `#242322` 深色（该规则来自 Web `home.css` 旧行，用户明确未曾批准一浅一深）。模式区分只依靠插画内容、线稿用色与文案（胶片卡线稿仍为强调色 0.42，普通卡为主题墨色 0.23，与 Web 一致）。
+- 改动：iOS `HomeView`（删除 `filmCard`/`filmInk` 特判，两卡统一 `HomePalette.card` + primary/secondary 文字）；Web `app/static/css/home.css`（删除 `.home-action-film` 固定深色行）；设计文档 §2 记录该裁决。
+- 证据：渲染矩阵已按新配色重新生成并覆盖归档（`交接文档/2026-10-21-首页UI同步验收/回忆卡补同步/渲染矩阵/`，40 组 + 长卷名 + 大字体）；Web 深色主题实拍 `交接文档/2026-10-21-首页UI同步验收/回忆卡补同步/web-home-统一配色-darkroom.png`（本地预览服务 http://127.0.0.1:8765/ 实开页面截图，两卡同为深色）。
+- 回归：`HomeViewRenderingTests` 3/3、`HomeViewEntryTests` 2/2（含回忆卡用例），于并行会话编译窗口内实际运行。

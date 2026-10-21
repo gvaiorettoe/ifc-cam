@@ -6,6 +6,8 @@
 //  拍摄中卷的余量常显于胶片卡（§5.5：余量常显放首页，不依赖灵动岛）。
 //  回忆卡（Web home-memory-card 对应）：显示最近一组按日分组的回忆封面，
 //  空库保留可见入口；数据只读 NormalPhotoLibrary，不改原图。
+//  模式卡配色（2026-10-21 用户裁决）：两张卡统一跟随主题——浅色都浅、
+//  深色都深，胶片卡不再固定深色；模式区分只靠插画内容与文案。
 //  模式插画与入口图标使用 HomeLineArt 矢量线稿（U1/U6）。
 //  注意：跨视图传文案一律用 LocalizedStringKey 而非 String，
 //  否则 `.environment(\.locale, …)` 手动切语言时不会跟随刷新。
@@ -17,8 +19,6 @@ private enum HomePalette {
     static let background = dynamic(light: 0xF8F4E9, dark: 0x191714)
     static let card = dynamic(light: 0xFFFDF6, dark: 0x1C1C1E)
     static let accent = dynamic(light: 0x42678B, dark: 0xE8B34B)
-    static let filmCard = Color(red: 36 / 255, green: 35 / 255, blue: 34 / 255)
-    static let filmInk = Color(red: 246 / 255, green: 241 / 255, blue: 231 / 255)
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -159,19 +159,19 @@ private struct ModeCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(subtitle)
                 .font(.subheadline)
-                .foregroundStyle(artwork == .filmMode ? HomePalette.filmInk.opacity(0.64) : Color(uiColor: .secondaryLabel))
+                .foregroundStyle(Color(uiColor: .secondaryLabel))
                 .padding(.trailing, artworkSize.width)
             Spacer(minLength: 12)
             Text(title)
                 .font(.title2)
-                .foregroundStyle(artwork == .filmMode ? HomePalette.filmInk : Color.primary)
+                .foregroundStyle(Color.primary)
                 .padding(.trailing, 32)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 23)
         .padding(.vertical, 21)
         .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .leading)
-        .background(artwork == .filmMode ? HomePalette.filmCard : HomePalette.card, in: .rect(cornerRadius: 19))
+        .background(HomePalette.card, in: .rect(cornerRadius: 19))
         .overlay(alignment: .topTrailing) {
             HomeLineArtView(kind: artwork, size: artworkSize)
                 .foregroundStyle(artwork == .filmMode ? accent : Color.primary)
@@ -182,7 +182,7 @@ private struct ModeCard: View {
         .overlay(alignment: .bottomTrailing) {
             Image(systemName: "arrow.up.right")
                 .font(.title3.weight(.medium))
-                .foregroundStyle(artwork == .filmMode ? HomePalette.filmInk : Color.primary)
+                .foregroundStyle(Color.primary)
                 .padding(.trailing, 23)
                 .padding(.bottom, 19)
                 .accessibilityHidden(true)
