@@ -4,8 +4,8 @@
 //
 //  胶卷册列表页（§3.4）：三标签（拍摄中/已成片/导入卷）+ 搜索 + 架子/列表切换，
 //  底部「＋导入真实胶卷」。
-//  胶卷架现代拟物（实体胶卷盒/层板/片头）为后续专项，骨架的「架子」视图
-//  仅做语义化网格占位；长按多选/拖动排序（Web G1 修订 #3）待专项。
+//  胶卷架采用三列浅木格子柜、矢量纸标罐与独立片头；点选先取出再按原路由导航。
+//  减少动态效果跳过位移；长按多选/拖动排序（Web G1 修订 #3）仍待专项。
 //  底片可见性：拍摄中/冲扫中的卷只显示卷名/日期/计数/状态（决策 #30）。
 //
 
@@ -13,10 +13,16 @@ import SwiftUI
 
 struct ShelfView: View {
     @Environment(MockRollStore.self) private var store
+    @Environment(AppRouter.self) private var router
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var scope: ShelfScope = .shooting
     @State private var query = ""
     @State private var shelfLayout = true
     @State private var didPickInitialScope = false
+    @State private var extractingRollID: UUID?
+    @State private var extractionTask: Task<Void, Never>?
 
     private var filtered: [MockRoll] {
         store.rolls(matching: query, in: scope)
@@ -34,7 +40,7 @@ struct ShelfView: View {
 
             content
         }
-        .background(Color(.systemBackground))
+        .background(FilmCabinetPalette(colorScheme: colorScheme).wall)
         .navigationTitle("shelf.title")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "shelf.searchPh")
@@ -47,9 +53,13 @@ struct ShelfView: View {
                 scope = .developed
             }
         }
+        .onChange(of: scope) { cancelExtraction() }
+        .onChange(of: query) { cancelExtraction() }
+        .onDisappear(perform: cancelExtraction)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    cancelExtraction()
                     shelfLayout.toggle()
                 } label: {
                     Label(shelfLayout ? "shelf.list" : "shelf.shelf",
@@ -107,18 +117,55 @@ struct ShelfView: View {
         "shelf.emptyHint"
     }
 
-    /// 架子视图占位（拟物专项后续：实体胶卷盒素材 + 层板 + 片头）。
+    private var shelfColumns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    }
+
     private var shelfGrid: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110))], spacing: 16) {
+            LazyVGrid(columns: shelfColumns, spacing: 16) {
                 ForEach(filtered) { roll in
-                    rollLink(roll) {
-                        ShelfCanPlaceholder(roll: roll)
-                    }
+                    rollButton(roll)
                 }
             }
-            .padding()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
+    }
+
+    private func rollButton(_ roll: MockRoll) -> some View {
+        Button {
+            open(roll)
+        } label: {
+            VStack(spacing: 8) {
+                ShelfCubbyCell(
+                    stock: roll.film,
+                    nameKey: roll.kind == .imported ? "shelf.tab.imported" : nil,
+                    capacity: roll.capacity,
+                    isExtracting: extractingRollID == roll.id
+                )
+
+                VStack(spacing: 3) {
+                    Text(roll.name)
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                    Text(roll.startedAt, format: .dateTime.year().month().day())
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Text("roll.shots \(roll.shotCount)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    RollStatusBadge(roll: roll)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("shelf.rollLink")
     }
 
     private var rollList: some View {
@@ -128,40 +175,48 @@ struct ShelfView: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(FilmCabinetPalette(colorScheme: colorScheme).wall)
     }
 
-    /// 拍摄中的卷点按回到拍摄页继续拍；已封卷/导入卷进入卷内拉卷。
     @ViewBuilder
     private func rollLink<Label: View>(_ roll: MockRoll, @ViewBuilder label: () -> Label) -> some View {
-        NavigationLink(value: roll.status == .shooting ? AppRoute.filmCamera(roll.id) : .rollDetail(roll.id)) {
+        NavigationLink(value: route(for: roll)) {
             label()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("shelf.rollLink")
     }
-}
 
-/// 架子占位格：彩色罐体 + 卷名 + 状态。
-private struct ShelfCanPlaceholder: View {
-    let roll: MockRoll
+    private func route(for roll: MockRoll) -> AppRoute {
+        roll.status == .shooting ? .filmCamera(roll.id) : .rollDetail(roll.id)
+    }
 
-    var body: some View {
-        VStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color(hue: roll.film.hue, saturation: roll.film.hue == 0 ? 0 : 0.5, brightness: 0.8).gradient)
-                .frame(height: 120)
-                .overlay(alignment: .bottomLeading) {
-                    RollStatusBadge(roll: roll)
-                        .padding(6)
-                }
-            Text(roll.name)
-                .font(.caption.weight(.medium))
-                .lineLimit(1)
-            // 复数待 String Catalog 变体
-            Text("roll.shots \(roll.shotCount)")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+    private func open(_ roll: MockRoll) {
+        extractionTask?.cancel()
+        let destination = route(for: roll)
+
+        guard !settings.reduceMotion, !accessibilityReduceMotion else {
+            extractingRollID = roll.id
+            router.path.append(destination)
+            return
         }
+
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.9)) {
+            extractingRollID = roll.id
+        }
+        extractionTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(360))
+            guard !Task.isCancelled, extractingRollID == roll.id else { return }
+            router.path.append(destination)
+            extractingRollID = nil
+        }
+    }
+
+    private func cancelExtraction() {
+        extractionTask?.cancel()
+        extractionTask = nil
+        extractingRollID = nil
     }
 }
 
@@ -171,9 +226,15 @@ private struct RollRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color(hue: roll.film.hue, saturation: roll.film.hue == 0 ? 0 : 0.5, brightness: 0.8).gradient)
-                .frame(width: 36, height: 48)
+            FilmCanView(
+                stock: roll.film,
+                nameKey: roll.kind == .imported ? "shelf.tab.imported" : nil,
+                capacity: roll.capacity,
+                size: .shelf
+            )
+            .scaleEffect(0.34)
+            .frame(width: 25, height: 36)
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(roll.name)
                     .font(.subheadline.weight(.medium))
@@ -231,13 +292,16 @@ private struct RollStatusBadge: View {
         ShelfView()
     }
     .environment(MockRollStore.preview)
+    .environment(AppRouter())
     .environment(AppSettings())
 }
 
-#Preview("空") {
+#Preview("空 · 暗房") {
     NavigationStack {
         ShelfView()
     }
     .environment(MockRollStore())
+    .environment(AppRouter())
     .environment(AppSettings())
+    .environment(\.colorScheme, .dark)
 }

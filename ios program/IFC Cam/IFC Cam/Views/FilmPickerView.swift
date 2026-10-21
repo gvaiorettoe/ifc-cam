@@ -5,7 +5,7 @@
 //  选卷页（§3.2 第 1 步）：胶卷罐横滑（3 款免费 + 自定义占位），
 //  选中放大 + 特性说明卡 → 画幅选择（135画幅/半格相机，装卷时预设）→「装入相机」。
 //  选卷界面锁竖屏（§5.1）——待接入方向锁定（需 AppDelegate/Scene 配置）。
-//  胶卷盒拟物素材为后续专项，骨架用占位色块。
+//  横滑罐与胶卷架共用 FilmCanView 矢量纸标罐；其余原生选卷结构保持不变。
 //
 
 import SwiftUI
@@ -62,7 +62,7 @@ struct FilmPickerView: View {
                             selected = stock
                         }
                     } label: {
-                        FilmCanPlaceholder(stock: stock, isSelected: stock == selected)
+                        FilmCanChoice(stock: stock, isSelected: stock == selected)
                     }
                     .buttonStyle(.plain)
                 }
@@ -137,35 +137,24 @@ struct FilmPickerView: View {
     }
 }
 
-/// 胶卷罐占位（拟物素材专项后续；统一透视/光源/罐体比例届时落地）。
-private struct FilmCanPlaceholder: View {
+private struct FilmCanChoice: View {
     let stock: FilmStock
     let isSelected: Bool
 
     var body: some View {
         VStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(Color(hue: stock.hue, saturation: stock.hue == 0 ? 0 : 0.5, brightness: 0.8).gradient)
-                .frame(width: 72, height: 96)
+            FilmCanView(stock: stock, size: .picker)
                 .overlay {
-                    VStack {
-                        Text("film.iso \(stock.iso)")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .shadow(radius: 1)
-                    }
-                    .padding(6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: 5)
                         .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 3)
+                        .frame(width: 96, height: 146)
                 }
-                .scaleEffect(isSelected ? 1.12 : 1.0)
+                .scaleEffect(isSelected ? 1.06 : 1)
             Text(stock.displayName)
                 .font(.caption)
                 .foregroundStyle(isSelected ? .primary : .secondary)
         }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

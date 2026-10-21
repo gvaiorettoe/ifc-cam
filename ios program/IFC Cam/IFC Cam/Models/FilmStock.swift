@@ -9,6 +9,12 @@
 
 import Foundation
 
+struct FilmPaperPalette: Hashable, Sendable {
+    let base: String
+    let secondary: String
+    let ink: String
+}
+
 struct FilmStock: Identifiable, Hashable, Sendable {
     /// 与 Web `films/*.yaml` 一致的内部 ID，配方数据迁移时保持不变。
     let id: String
@@ -18,8 +24,60 @@ struct FilmStock: Identifiable, Hashable, Sendable {
     let iso: Int
     /// 特性说明的本地化键（Localizable.xcstrings）。
     let descriptionKey: String
-    /// 占位包装色（胶卷盒拟物素材为后续专项，此处仅用于骨架区分）。
+    /// 首页等既有缩略图的色相；纸标罐使用独立的 paper 三色定义。
     let hue: Double
+
+    /// 纸标主色 / 辅色 / 油墨色；金属罐盖、卷轴与罐身始终使用中性色。
+    var paper: FilmPaperPalette {
+        switch id {
+        case "nuanyang400":
+            FilmPaperPalette(base: "#EFB845", secondary: "#EFB845", ink: "#2B2118")
+        case "qingri100":
+            FilmPaperPalette(base: "#EDF0E7", secondary: "#EDF0E7", ink: "#2E6B3F")
+        case "moji400":
+            FilmPaperPalette(base: "#181818", secondary: "#181818", ink: "#F0ECE2")
+        case "qingfeng400":
+            FilmPaperPalette(base: "#DDEBD8", secondary: "#5E8D72", ink: "#193C32")
+        case "yinmu250":
+            FilmPaperPalette(base: "#24364C", secondary: "#C6A15B", ink: "#F4EAD8")
+        case "jiushiguang200":
+            FilmPaperPalette(base: "#C9A97C", secondary: "#6E4734", ink: "#33251D")
+        case "haian100":
+            FilmPaperPalette(base: "#B9DDE0", secondary: "#377C8C", ink: "#173C46")
+        case "wanxia100":
+            FilmPaperPalette(base: "#E8A06F", secondary: "#814C63", ink: "#3D2330")
+        case "lenglan400":
+            FilmPaperPalette(base: "#7399B8", secondary: "#233E5B", ink: "#102733")
+        case "fanggu400":
+            FilmPaperPalette(base: "#B99A67", secondary: "#5C4835", ink: "#2B241B")
+        case "qingxin200":
+            FilmPaperPalette(base: "#E3EDD9", secondary: "#87A987", ink: "#254537")
+        case "qiannuan200":
+            FilmPaperPalette(base: "#F0DCC0", secondary: "#C59173", ink: "#503729")
+        case "jietou800":
+            FilmPaperPalette(base: "#39383A", secondary: "#A49B8C", ink: "#F2EDE2")
+        case "manyan100":
+            FilmPaperPalette(base: "#E8C6CF", secondary: "#8D6E91", ink: "#492C40")
+        case "liunian400":
+            FilmPaperPalette(base: "#7A523B", secondary: "#C69B68", ink: "#F6E8CE")
+        case "qingshan400":
+            FilmPaperPalette(base: "#3F6B58", secondary: "#9AB68D", ink: "#F4F0DF")
+        case "yingyuan250":
+            FilmPaperPalette(base: "#3D3156", secondary: "#B25C55", ink: "#F3E7CF")
+        case "wusi500":
+            FilmPaperPalette(base: "#243B4A", secondary: "#D69B52", ink: "#F2E5C4")
+        case "nuanmu250":
+            FilmPaperPalette(base: "#A6523F", secondary: "#E3B65D", ink: "#FCECD4")
+        default:
+            FilmPaperPalette(base: "#9A8F78", secondary: "#9A8F78", ink: "#241F16")
+        }
+    }
+
+    var paperName: String {
+        let suffix = " \(iso)"
+        guard displayName.hasSuffix(suffix) else { return displayName }
+        return String(displayName.dropLast(suffix.count))
+    }
 
     /// 暖色 400 —— 暖色人像方向
     static let nuanyang400 = FilmStock(
