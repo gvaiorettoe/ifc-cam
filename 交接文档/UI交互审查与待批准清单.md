@@ -132,3 +132,12 @@
 - 改动：iOS `HomeView`（删除 `filmCard`/`filmInk` 特判，两卡统一 `HomePalette.card` + primary/secondary 文字）；Web `app/static/css/home.css`（删除 `.home-action-film` 固定深色行）；设计文档 §2 记录该裁决。
 - 证据：渲染矩阵已按新配色重新生成并覆盖归档（`交接文档/2026-10-21-首页UI同步验收/回忆卡补同步/渲染矩阵/`，40 组 + 长卷名 + 大字体）；Web 深色主题实拍 `交接文档/2026-10-21-首页UI同步验收/回忆卡补同步/web-home-统一配色-darkroom.png`（本地预览服务 http://127.0.0.1:8765/ 实开页面截图，两卡同为深色）。
 - 回归：`HomeViewRenderingTests` 3/3、`HomeViewEntryTests` 2/2（含回忆卡用例），于并行会话编译窗口内实际运行。
+
+## 2026-10-21 回忆文字/贴图本地持久化
+
+- 范围：在既有按日回忆卡/列表/详情之上，补齐 Web 详情的核心记录能力——文字、预置表情贴图、自定义贴图、保存与历史记录。原生使用 `PhotoStore` 新增 `photo_memory_entries` 表与 `NormalPhotoLibrary` 可观察缓存；无网络依赖，不改原图或胶片参数。
+- 校验：文字/贴图至少一项非空；贴图最多 20 个、每个最多 24 字符；缺失照片拒绝写入。启动时一次读入回忆记录，保存后立即更新详情，不靠截图前的异步时序。
+- 五语言：`Localizable.xcstrings` 补齐 16 个回忆相关键 × zh-Hans/zh-Hant/en/ja/ko；JSON 结构与逐键语言覆盖检查通过。
+- 证据：30 张原始截图与索引在 `交接文档/2026-10-21-首页UI同步验收/回忆记录持久化/渲染矩阵/manifest.json`；联系表为 `复核-回忆首页.png`、`复核-回忆列表.png`、`复核-回忆详情.png`（五语言 × 明暗两主题；详情含已持久化文字与贴图）。所有 PNG 已无损重压缩。
+- 单元回归：`IFC CamTests` 分五批覆盖现有全部套件，合计 130 项、129 通过、0 失败、1 跳过；跳过项仍为 `EVDeviceTests/hardwareBiasCapture()`（模拟器无相机硬件）。回忆相关 `MemoryGrouperTests` 4/4、`MemoryEntryStoreTests` 2/2。
+- UI/主路径：通过。干净 iPhone 17 模拟器 `IFC Memory QA`（iOS 27.0，UDID `9968FAB9-E9EF-489F-91AD-5D3839CC0D3D`）上 `HomeViewRenderingTests` 3/3、`HomeViewEntryTests` 2/2、`MainPathUITests` 4/4；设置入口可访问框恢复 44pt 后复跑通过。真机触控与真实相机硬件：待验证。

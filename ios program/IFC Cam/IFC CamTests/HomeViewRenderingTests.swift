@@ -83,50 +83,63 @@ final class HomeViewRenderingTests: XCTestCase {
         for record in reopened.photos {
             _ = try await reopened.renderedImageData(for: record, maxPixelSize: 360)
             _ = try await reopened.renderedImageData(for: record, maxPixelSize: 720)
+            _ = try await reopened.renderedImageData(for: record, maxPixelSize: 1200)
         }
         try await Task.sleep(nanoseconds: 700_000_000)
 
-        try renderAndAttach(
-            name: "home-memory-card-zh-Hans-cream-390",
-            width: 390,
-            language: "zh-Hans",
-            scheme: .light,
-            library: reopened
-        )
-        try renderAndAttach(
-            name: "home-memory-card-en-darkroom-390",
-            width: 390,
-            language: "en",
-            scheme: .dark,
-            library: reopened
+        // 回忆详情：同组翻页，并渲染一条已持久化的文字/贴图记录。
+        let groupID = try XCTUnwrap(MemoryGrouper.groups(from: reopened.photos).first?.id)
+        let coverID = try XCTUnwrap(MemoryGrouper.groups(from: reopened.photos).first?.photos.first?.id)
+        _ = try await reopened.addMemoryEntry(
+            to: coverID,
+            memoryID: groupID,
+            text: "海边的风很轻",
+            stickers: ["🌊", "🎞️"]
         )
         let list = NavigationStack {
             MemoriesView()
         }
         .environment(reopened)
         .environment(AppSettings())
-        try renderContentAndAttach(
-            name: "memories-list-zh-Hans-cream-390",
-            width: 390,
-            language: "zh-Hans",
-            scheme: .light,
-            content: list
-        )
-
-        // 回忆详情：翻页范围限定该组照片（NormalPhotoDetailView 子集模式）。
-        let groupID = try XCTUnwrap(MemoryGrouper.groups(from: reopened.photos).first?.id)
         let detail = NavigationStack {
             MemoryDetailView(groupID: groupID)
         }
         .environment(reopened)
         .environment(AppSettings())
-        try renderContentAndAttach(
-            name: "memory-detail-zh-Hans-cream-390",
-            width: 390,
-            language: "zh-Hans",
-            scheme: .light,
-            content: detail
-        )
+
+        for language in ["zh-Hans", "zh-Hant", "en", "ja", "ko"] {
+            for (theme, scheme) in [("cream", ColorScheme.light), ("darkroom", .dark)] {
+                try autoreleasepool {
+                    try renderAndAttach(
+                        name: "home-memory-card-\(language)-\(theme)-390",
+                        width: 390,
+                        language: language,
+                        scheme: scheme,
+                        library: reopened
+                    )
+                }
+                try autoreleasepool {
+                    try renderContentAndAttach(
+                        name: "memories-list-\(language)-\(theme)-390",
+                        width: 390,
+                        language: language,
+                        scheme: scheme,
+                        content: list
+                    )
+                }
+                try autoreleasepool {
+                    try renderContentAndAttach(
+                        name: "memory-detail-\(language)-\(theme)-390",
+                        width: 390,
+                        height: 1400,
+                        language: language,
+                        scheme: scheme,
+                        content: detail,
+                        settle: 0.3
+                    )
+                }
+            }
+        }
     }
 
     /// 把某张照片的 createdAt 回填为指定时间（GRDB .datetime 列为 UTC 文本）。
@@ -184,7 +197,8 @@ final class HomeViewRenderingTests: XCTestCase {
         language: String,
         scheme: ColorScheme,
         dynamicTypeSize: DynamicTypeSize = .large,
-        content: Content
+        content: Content,
+        settle: TimeInterval = 0
     ) throws {
         let root = content
             .environment(\.locale, Locale(identifier: language))
@@ -201,6 +215,9 @@ final class HomeViewRenderingTests: XCTestCase {
         controller.view.setNeedsLayout()
         controller.view.layoutIfNeeded()
         window.layoutIfNeeded()
+        if settle > 0 {
+            RunLoop.current.run(until: Date().addingTimeInterval(settle))
+        }
         defer {
             window.rootViewController = nil
             window.isHidden = true

@@ -1,0 +1,278 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "93F18952-D7B3-4BFC-93F4-E8AAE691A29B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-ko-darkroom-390_0_C1C22059-4C26-47BC-861E-C54C57968A9B.png",
+        "timestamp" : 1792590148.062
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "19216F89-BE87-47C5-B77A-A44DA32F2FBF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-ko-darkroom-390_0_7393631B-79B7-44B5-B282-AE60B3863DAA.png",
+        "timestamp" : 1792590147.547
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "9D212F22-EEFF-4C38-BF48-D8BB6D101726.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-ko-darkroom-390_0_DAD480C3-D292-48C1-BD57-DFD024DB4B68.png",
+        "timestamp" : 1792590147.46
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "45ED7A9A-AA2F-40AD-9750-ED2AADE0C41B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-ko-cream-390_0_06E6C979-10EA-47FC-8E22-6CF53F69C5E3.png",
+        "timestamp" : 1792590147.368
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "712FD5BD-0125-4620-A05B-A76D51C3BD08.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-ko-cream-390_0_69695209-8665-4550-9B8C-C68554BB7135.png",
+        "timestamp" : 1792590146.828
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "A1FB56B0-5895-4B09-A3CB-01194933A0AA.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-ko-cream-390_0_78B07D8D-521C-4EEA-8280-3DC8C6BD7ECA.png",
+        "timestamp" : 1792590146.72
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "047C54E0-D1F2-4DDE-B7C9-E9BFA1C4E957.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-ja-darkroom-390_0_07D66E94-41EE-4B98-AA7A-C699B61D9A1C.png",
+        "timestamp" : 1792590146.55
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "4F8D5BA7-365E-4C28-9081-34E26DA2C3F8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-ja-darkroom-390_0_372EA905-4201-4B64-93E0-F4E30B31E873.png",
+        "timestamp" : 1792590146.072
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "48F26A16-AFFB-4D56-97C1-7E52B754241F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-ja-darkroom-390_0_27529724-8A7E-4E8B-80FD-349911D54CB2.png",
+        "timestamp" : 1792590145.979
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "410EF9B9-18DF-444F-8BA2-04D722986036.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-ja-cream-390_0_673BF4E7-D564-4E30-91E7-5B932D56D86A.png",
+        "timestamp" : 1792590145.884
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "C805D7C8-A189-4568-B895-F1061FF787C2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-ja-cream-390_0_0BAE95B0-1063-4678-9D18-34FE7D029259.png",
+        "timestamp" : 1792590145.315
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "32589B44-00DB-424D-93AB-F8653D56D702.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-ja-cream-390_0_F7C187A0-5630-4CD6-9E87-A3044BC6333C.png",
+        "timestamp" : 1792590145.189
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "31DE5172-8BFC-4411-8031-32195AFB4B50.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-en-darkroom-390_0_E524036B-3660-495A-AF01-28EA29A3611A.png",
+        "timestamp" : 1792590145.095
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "59B11362-0FEF-4D70-9596-D64D43A5D1B9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-en-darkroom-390_0_E3C65677-26C5-45D9-88D2-B2745F17F7D6.png",
+        "timestamp" : 1792590144.618
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "123F0873-2CB3-4256-B3E3-5D3F36C7390C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-en-darkroom-390_0_B0A0426C-0FCE-41C7-9316-172828185C5D.png",
+        "timestamp" : 1792590144.523
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "CC2703E9-122F-4D0E-9CCC-74A1A4DFE669.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-en-cream-390_0_68159D04-0C0F-468D-82C6-78E5DBA6B396.png",
+        "timestamp" : 1792590144.434
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "367B34B3-7DD1-451F-ABBF-84ABFAD0C52F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-en-cream-390_0_CD80780E-F9F6-4AA2-8BB7-DDB15523D62A.png",
+        "timestamp" : 1792590143.948
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "E02E06FD-5835-47A4-B699-7D6ED09F5775.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-en-cream-390_0_12AC7796-B660-4776-8C25-5F2D62B3D641.png",
+        "timestamp" : 1792590143.839
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "4A15BFC3-8610-4A7F-8E71-BE1EF65D365B.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-zh-Hant-darkroom-390_0_2AC8D8C7-C275-479F-9E6A-70161EA742DC.png",
+        "timestamp" : 1792590143.726
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "8F01DBF0-C7EE-46C0-8611-CA5936BCB957.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-zh-Hant-darkroom-390_0_9F649307-0D4E-4DC7-B2F8-E9DA21D6A7FB.png",
+        "timestamp" : 1792590143.235
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "ABEAE322-B322-41A5-B378-B2E73E260CF6.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-zh-Hant-darkroom-390_0_98171734-14EF-4926-B4AD-98BC8880BD98.png",
+        "timestamp" : 1792590143.14
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "176ED0F5-29C2-4046-96BD-2512AC0EC847.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-zh-Hant-cream-390_0_057FA8C0-2367-4233-9300-857E9132E494.png",
+        "timestamp" : 1792590143.043
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "9FE50288-5790-47DF-8E77-4BE9DEB8F986.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-zh-Hant-cream-390_0_B3EEDA12-8EBE-4D74-BC20-5B71DB45E5A8.png",
+        "timestamp" : 1792590142.499
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "676F776E-40EC-4A9B-AE2E-313F8F0836D5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-zh-Hant-cream-390_0_2F21F5EA-CB28-452D-802A-7243A3F33C38.png",
+        "timestamp" : 1792590142.39
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "C59EE019-11D9-4E14-AE8E-0CC2B66A5F47.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-zh-Hans-darkroom-390_0_FA510F33-27C1-4B58-A092-B8A1D5DCBADE.png",
+        "timestamp" : 1792590142.294
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "DC196F88-DC5D-4557-B977-64655A41A40F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-zh-Hans-darkroom-390_0_713E53C6-F9DF-4C00-9A3D-100595A5A653.png",
+        "timestamp" : 1792590141.802
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "806D09ED-708A-4978-8B62-0F4D429BEAC2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-zh-Hans-darkroom-390_0_BF5ADED7-7529-436D-8377-5EAC18657FF3.png",
+        "timestamp" : 1792590141.706
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "B511DBFD-59E4-4F53-9F38-4E0DDC4E9D98.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memory-detail-zh-Hans-cream-390_0_008F8F38-DC1B-43F9-88AC-7A2E2CDFE93F.png",
+        "timestamp" : 1792590141.616
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "60F1AA92-3766-4D90-965F-E328AC80EFEE.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "memories-list-zh-Hans-cream-390_0_5C93B3D0-3C8B-4490-B604-D092146BEC29.png",
+        "timestamp" : 1792590140.883
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "9968FAB9-E9EF-489F-91AD-5D3839CC0D3D",
+        "deviceName" : "IFC Memory QA",
+        "exportedFileName" : "9A77D8A9-CF6D-4AD1-B070-AB0CA4EE4A0A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "home-memory-card-zh-Hans-cream-390_0_424DF95D-7400-4900-AC4D-EC9C72753E9B.png",
+        "timestamp" : 1792590140.734
+      }
+    ],
+    "testIdentifier" : "HomeViewRenderingTests/testMemoryCardAndMemoriesListWithCover()",
+    "testIdentifierURL" : "test://com.apple.xcode/IFC%20Cam/IFC%20CamTests/HomeViewRenderingTests/testMemoryCardAndMemoriesListWithCover"
+  }
+]

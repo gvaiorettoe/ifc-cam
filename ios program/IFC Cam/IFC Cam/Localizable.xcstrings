@@ -2653,6 +2653,123 @@
         }
       }
     },
+    "addEmoji" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add Emoji Stickers" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "絵文字ステッカーを追加" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이모지 스티커 추가" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加表情贴图" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "加入表情貼圖" } }
+      }
+    },
+    "addSticker" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add sticker" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ステッカーを追加" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "스티커 추가" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加贴图" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "加入貼圖" } }
+      }
+    },
+    "customStickerHint" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Type an emoji or short sticker" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "絵文字や短いステッカーを入力" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이모지나 짧은 스티커 입력" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "输入表情或自定义贴图文字" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "輸入表情或自訂貼圖文字" } }
+      }
+    },
+    "memoryEntryLabel" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Memory:" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "思い出：" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "추억:" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "回忆：" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "回憶：" } }
+      }
+    },
+    "memorySaveFailed" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't save this memory. Please try again." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "思い出を保存できませんでした。もう一度お試しください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "추억을 저장하지 못했습니다. 다시 시도해 주세요." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "回忆保存失败，请重试。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "回憶儲存失敗，請重試。" } }
+      }
+    },
+    "next" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Next" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "次へ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "다음" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "下一张" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "下一張" } }
+      }
+    },
+    "noMemoryEntries" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No reflections yet" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ思い出はありません" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 남긴 추억이 없습니다" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有留下回忆" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有留下回憶" } }
+      }
+    },
+    "pastMemories" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your reflections" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "残した思い出" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "남긴 추억" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "留下的回忆" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "留下的回憶" } }
+      }
+    },
+    "previous" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Previous" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前へ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이전" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上一张" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上一張" } }
+      }
+    },
+    "remove" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "外す" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "빼기" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移出" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "移出" } }
+      }
+    },
+    "saveMemory" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save this memory" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今回の思い出を保存" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이번 추억 저장" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存这次回忆" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "儲存這次回憶" } }
+      }
+    },
+    "writeMemory" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "How does this feel today?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今の気持ちを残す" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "지금의 감정을 남기세요" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "写下这次的感受" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "寫下這次的感受" } }
+      }
+    },
+    "memoryTextHint" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write a thought about this moment…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この瞬間に感じたこと…" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이 순간 떠오른 생각…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这一刻想到了什么…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這一刻想到了什麼…" } }
+      }
+    },
     "picker.customPlaceholder": {
       "localizations": {
         "en": {

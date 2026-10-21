@@ -16,7 +16,7 @@
 import SwiftUI
 
 private enum HomePalette {
-    static let background = dynamic(light: 0xF8F4E9, dark: 0x191714)
+    static let background = dynamic(light: 0xF8F4E9, dark: 0x121212)
     static let card = dynamic(light: 0xFFFDF6, dark: 0x1C1C1E)
     static let accent = dynamic(light: 0x42678B, dark: 0xE8B34B)
 
@@ -123,7 +123,8 @@ struct HomeView: View {
                         .background(HomePalette.card, in: Circle())
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
                 .accessibilityLabel("home.settings")
                 .accessibilityIdentifier("home.entry.settings")
             }

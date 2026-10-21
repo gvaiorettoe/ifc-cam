@@ -25,6 +25,13 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var renderEVBias: Float
     /// 普通模式的非破坏性胶片选择；nil 表示无滤镜。胶片卷原片保持 nil。
     var filmSimID: String?
+    /// 实况配对视频文件名（<id>.mov，与照片同目录）；nil = 静态照片（决策 #2）。
+    var liveVideoName: String?
+    /// 拍摄位置（决策 #22 足迹）；nil = 未开启/未授权/定位失败。导出系统相册不带（决策 #21）。
+    var latitude: Double?
+    var longitude: Double?
+    /// 地点名反解析缓存（决策 #22：缓存，不频繁反解析）。
+    var locationName: String?
 
     static let databaseTableName = "photos"
 
@@ -33,7 +40,74 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
         case id, fileName, createdAt, byteSize, sha256, orientation, width, height
         case renderEVBias = "render_ev_bias"
         case filmSimID = "film_sim_id"
+        case liveVideoName = "live_video_name"
+        case latitude, longitude
+        case locationName = "location_name"
     }
+}
+
+struct MemoryEntry: Codable, FetchableRecord, Identifiable, PersistableRecord, Sendable {
+    var id: Int64?
+    var photoID: String
+    var memoryID: String?
+    var createdAt: Date
+    var text: String
+    var stickers: [String]
+
+    static let databaseTableName = "photo_memory_entries"
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case photoID = "photo_id"
+        case memoryID = "memory_id"
+        case createdAt = "created_at"
+        case text
+        case stickersJSON = "stickers_json"
+    }
+
+    init(
+        id: Int64? = nil,
+        photoID: String,
+        memoryID: String? = nil,
+        createdAt: Date,
+        text: String,
+        stickers: [String]
+    ) {
+        self.id = id
+        self.photoID = photoID
+        self.memoryID = memoryID
+        self.createdAt = createdAt
+        self.text = text
+        self.stickers = stickers
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(Int64.self, forKey: .id)
+        photoID = try container.decode(String.self, forKey: .photoID)
+        memoryID = try container.decodeIfPresent(String.self, forKey: .memoryID)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        text = try container.decode(String.self, forKey: .text)
+        let json = try container.decode(String.self, forKey: .stickersJSON)
+        stickers = try JSONDecoder().decode([String].self, from: Data(json.utf8))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(id, forKey: .id)
+        try container.encode(photoID, forKey: .photoID)
+        try container.encodeIfPresent(memoryID, forKey: .memoryID)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(text, forKey: .text)
+        let data = try JSONEncoder().encode(stickers)
+        try container.encode(String(data: data, encoding: .utf8) ?? "[]", forKey: .stickersJSON)
+    }
+}
+
+enum MemoryEntryError: Error, Equatable {
+    case empty
+    case tooManyStickers
+    case stickerTooLong
 }
 
 /// 保存序列的阶段划分，崩溃注入点按此定位。
@@ -66,6 +140,8 @@ struct ConsistencyReport: Sendable, Equatable {
     var recordsMissingFile: [String] = []
     var filesMissingRecord: [String] = []
     var corruptFiles: [String] = []
+    /// 记录声明了实况视频但 .mov 已丢失的照片 id（原图仍可恢复）。
+    var liveVideosMissing: [String] = []
 }
 
 /// 拍摄可靠保存（计划 F1 铁律）：
@@ -117,6 +193,31 @@ nonisolated final class PhotoStore: @unchecked Sendable {
                 t.add(column: "film_sim_id", .text)
             }
         }
+        // 实况配对视频（决策 #2）：<id>.mov 与照片同目录，记录只存文件名。
+        migrator.registerMigration("v4_live_video_name") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "live_video_name", .text)
+            }
+        }
+        // 拍摄位置（决策 #22 足迹）与地点名缓存。
+        migrator.registerMigration("v5_location") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "latitude", .double)
+                t.add(column: "longitude", .double)
+                t.add(column: "location_name", .text)
+            }
+        }
+        migrator.registerMigration("v6_memory_entries") { db in
+            try db.create(table: "photo_memory_entries") { t in
+                t.autoIncrementedPrimaryKey("id")
+                t.column("photo_id", .text).notNull().references("photos", onDelete: .cascade)
+                t.column("memory_id", .text)
+                t.column("created_at", .datetime).notNull()
+                t.column("text", .text).notNull().defaults(to: "")
+                t.column("stickers_json", .text).notNull().defaults(to: "[]")
+            }
+            try db.create(index: "idx_photo_memory_entries_photo", on: "photo_memory_entries", columns: ["photo_id", "id"])
+        }
         try migrator.migrate(dbPool)
     }
 
@@ -124,12 +225,61 @@ nonisolated final class PhotoStore: @unchecked Sendable {
 
     @discardableResult
     func savePhoto(data: Data, orientation: Int32 = 1, width: Int32 = 0, height: Int32 = 0,
-                   renderEVBias: Float = 0, filmSimID: String? = nil) throws -> PhotoRecord {
+                   renderEVBias: Float = 0, filmSimID: String? = nil,
+                   liveVideoData: Data? = nil, location: LocationFix? = nil) throws -> PhotoRecord {
         let id = UUID().uuidString
-        let fileName = "\(id).\(Self.fileExtension(for: data))"
+        // 决策 #22：有定位时把 GPS 写入 EXIF（像素直拷不改；合并失败退回原数据，不阻断保存）。
+        let photoData: Data
+        if let location,
+           let merged = try? PhotoGeotag.embedding(PhotoGeotag.gpsMetadata(for: location), in: data) {
+            photoData = merged
+        } else {
+            photoData = data
+        }
+        let fileName = "\(id).\(Self.fileExtension(for: photoData))"
         let tmpURL = directory.appendingPathComponent("tmp_\(id)")
         let finalURL = directory.appendingPathComponent(fileName)
 
+        // 实况配对视频先行落盘（同一纪律：tmp → F_FULLFSYNC → rename → 目录 fsync）。
+        // 照片或 DB 任一步失败，两个文件一起回滚，不留孤儿。
+        var liveVideoName: String?
+        if let liveVideoData {
+            let videoName = "\(id).mov"
+            let tmpVideoURL = directory.appendingPathComponent("tmp_\(id).mov")
+            let finalVideoURL = directory.appendingPathComponent(videoName)
+            try Self.writeWithFullSync(liveVideoData, to: tmpVideoURL)
+            try fm.moveItem(at: tmpVideoURL, to: finalVideoURL)
+            try Self.fullSync(directory: directory)
+            liveVideoName = videoName
+        }
+
+        let record: PhotoRecord
+        do {
+            record = try savePhotoFileAndCommit(
+                id: id, fileName: fileName, tmpURL: tmpURL, finalURL: finalURL,
+                data: photoData, orientation: orientation, width: width, height: height,
+                renderEVBias: renderEVBias, filmSimID: filmSimID, liveVideoName: liveVideoName,
+                location: location
+            )
+        } catch {
+            // 照片写入/改名/DB 提交任一步失败：配对视频一并回滚
+            if let liveVideoName {
+                try? fm.removeItem(at: directory.appendingPathComponent(liveVideoName))
+                try? Self.fullSync(directory: directory)
+            }
+            throw error
+        }
+        return record
+    }
+
+    /// savePhoto 的照片文件落盘 + DB 提交段（原 F1 三阶段纪律）；
+    /// 拆出供实况路径统一 catch 回滚配对视频。
+    private func savePhotoFileAndCommit(
+        id: String, fileName: String, tmpURL: URL, finalURL: URL,
+        data: Data, orientation: Int32, width: Int32, height: Int32,
+        renderEVBias: Float, filmSimID: String?, liveVideoName: String?,
+        location: LocationFix?
+    ) throws -> PhotoRecord {
         // 1) 写 tmp + F_FULLFSYNC（APFS 掉电屏障）
         try Self.writeWithFullSync(data, to: tmpURL)
         try phaseHook?(.tmpWritten)
@@ -150,7 +300,11 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             width: width,
             height: height,
             renderEVBias: renderEVBias,
-            filmSimID: filmSimID
+            filmSimID: filmSimID,
+            liveVideoName: liveVideoName,
+            latitude: location?.latitude,
+            longitude: location?.longitude,
+            locationName: nil
         )
         do {
             try dbPool.write { db in try record.insert(db) }
@@ -197,6 +351,25 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             report.orphanRecords = missingFiles.count
         }
 
+        // 实况配对视频对账（决策 #2）：
+        // ① 无记录引用的孤儿 .mov 删除；② 记录引用的 .mov 丢失时清空字段（原图仍可恢复）。
+        let liveOnDisk = Set(names.filter { $0.hasSuffix(".mov") })
+        let liveRecorded = Set(records.compactMap(\.liveVideoName))
+        for name in liveOnDisk.subtracting(liveRecorded) {
+            try fm.removeItem(atPath: directory.appendingPathComponent(name).path)
+            report.orphanFiles += 1
+        }
+        let missingLive = liveRecorded.subtracting(liveOnDisk)
+        if !missingLive.isEmpty {
+            try dbPool.write { db in
+                for record in records where record.liveVideoName.map({ missingLive.contains($0) }) == true {
+                    var fixed = record
+                    fixed.liveVideoName = nil
+                    try fixed.update(db)
+                }
+            }
+        }
+
         try Self.fullSync(directory: directory)
         return report
     }
@@ -226,6 +399,14 @@ nonisolated final class PhotoStore: @unchecked Sendable {
                 continue
             }
         }
+
+        // 实况配对视频：记录声明但文件丢失（原图不受影响，字段由 recover() 清空）
+        let liveOnDisk = Set(names.filter { $0.hasSuffix(".mov") })
+        for record in records {
+            if let name = record.liveVideoName, !liveOnDisk.contains(name) {
+                report.liveVideosMissing.append(record.id)
+            }
+        }
         return report
     }
 
@@ -244,6 +425,46 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         try dbPool.read { db in try PhotoRecord.fetchOne(db, key: id) }
     }
 
+    @discardableResult
+    func addMemoryEntry(photoID: String, memoryID: String?, text: String, stickers: [String]) throws -> MemoryEntry {
+        let cleanText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanStickers = stickers.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !cleanText.isEmpty || !cleanStickers.isEmpty else { throw MemoryEntryError.empty }
+        guard cleanStickers.count <= 20 else { throw MemoryEntryError.tooManyStickers }
+        guard cleanStickers.allSatisfy({ $0.count <= 24 }) else { throw MemoryEntryError.stickerTooLong }
+
+        return try dbPool.write { db in
+            guard try PhotoRecord.fetchOne(db, key: photoID) != nil else {
+                throw StoreError.photoNotFound
+            }
+            var entry = MemoryEntry(
+                photoID: photoID,
+                memoryID: memoryID,
+                createdAt: Date(),
+                text: cleanText,
+                stickers: cleanStickers
+            )
+            try entry.insert(db)
+            entry.id = db.lastInsertedRowID
+            return entry
+        }
+    }
+
+    func memoryEntries(photoID: String) throws -> [MemoryEntry] {
+        try dbPool.read { db in
+            try MemoryEntry
+                .filter(Column("photo_id") == photoID)
+                .order(Column("id").desc)
+                .fetchAll(db)
+        }
+    }
+
+    func allMemoryEntries() throws -> [MemoryEntry] {
+        try dbPool.read { db in
+            try MemoryEntry.order(Column("id").desc).fetchAll(db)
+        }
+    }
+
     /// 只更新普通模式的非破坏性胶片参数；原图文件与校验值保持原样。
     func updateFilmSimulation(photoID: String, filmSimID: String?) throws -> PhotoRecord {
         try dbPool.write { db in
@@ -256,6 +477,25 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         }
     }
 
+    /// 足迹点查询（决策 #22）：有经纬度的照片，按拍摄时间升序。
+    func photosWithLocation() throws -> [PhotoRecord] {
+        try dbPool.read { db in
+            try PhotoRecord
+                .filter(Column("latitude") != nil && Column("longitude") != nil)
+                .order(Column("createdAt"))
+                .fetchAll(db)
+        }
+    }
+
+    /// 地点名反解析缓存写回（决策 #22：缓存，不频繁反解析）。
+    func updateLocationName(photoID: String, name: String) throws {
+        try dbPool.write { db in
+            guard var record = try PhotoRecord.fetchOne(db, key: photoID) else { return }
+            record.locationName = name
+            try record.update(db)
+        }
+    }
+
     /// 读照片文件字节。
     func loadData(_ record: PhotoRecord) throws -> Data {
         try Data(contentsOf: fileURL(for: record))
@@ -263,6 +503,11 @@ nonisolated final class PhotoStore: @unchecked Sendable {
 
     func fileURL(for record: PhotoRecord) -> URL {
         directory.appendingPathComponent(record.fileName)
+    }
+
+    /// 实况配对视频地址（无实况 = nil）。
+    func liveVideoURL(for record: PhotoRecord) -> URL? {
+        record.liveVideoName.map { directory.appendingPathComponent($0) }
     }
 
     // MARK: - 底层 I/O

@@ -8,6 +8,7 @@ final class NormalPhotoLibrary {
     private let photoStore: PhotoStore?
     @ObservationIgnored private var renderedCache: [String: Data] = [:]
     private(set) var photos: [PhotoRecord] = []
+    private(set) var memoryEntriesByPhotoID: [String: [MemoryEntry]] = [:]
     private(set) var errorMessage: String?
 
     init(directory: URL? = nil) {
@@ -17,6 +18,7 @@ final class NormalPhotoLibrary {
             let store = try PhotoStore(directory: root)
             _ = try store.recover()
             photos = try store.allPhotos().reversed()
+            memoryEntriesByPhotoID = Dictionary(grouping: try store.allMemoryEntries(), by: \.photoID)
             photoStore = store
         } catch {
             photoStore = nil
@@ -26,8 +28,9 @@ final class NormalPhotoLibrary {
     }
 
     /// 仅在 F1 原子写入及数据库提交成功后，才让照片出现在 UI。
+    /// location 非 nil 时写入 EXIF 与记录列（决策 #22 足迹；导出系统相册不带，决策 #21）。
     @discardableResult
-    func save(_ capture: CapturedPhoto, filmSimID: String?) async throws -> PhotoRecord {
+    func save(_ capture: CapturedPhoto, filmSimID: String?, location: LocationFix? = nil) async throws -> PhotoRecord {
         guard let photoStore else { throw LibraryError.unavailable }
         let record = try await Task.detached(priority: .userInitiated) {
             try photoStore.savePhoto(
@@ -36,11 +39,33 @@ final class NormalPhotoLibrary {
                 width: capture.width,
                 height: capture.height,
                 renderEVBias: 0,
-                filmSimID: filmSimID
+                filmSimID: filmSimID,
+                liveVideoData: capture.livePhotoMovieData,
+                location: location
             )
         }.value
         photos.insert(record, at: 0)
         return record
+    }
+
+    /// 足迹库取数口（决策 #22）：供 FootprintLibrary 共用同一 PhotoStore。
+    var store: PhotoStore? { photoStore }
+
+    func memoryEntries(for photoID: String) async throws -> [MemoryEntry] {
+        guard let photoStore else { throw LibraryError.unavailable }
+        return try await Task.detached(priority: .userInitiated) {
+            try photoStore.memoryEntries(photoID: photoID)
+        }.value
+    }
+
+    @discardableResult
+    func addMemoryEntry(to photoID: String, memoryID: String?, text: String, stickers: [String]) async throws -> MemoryEntry {
+        guard let photoStore else { throw LibraryError.unavailable }
+        let entry = try await Task.detached(priority: .userInitiated) {
+            try photoStore.addMemoryEntry(photoID: photoID, memoryID: memoryID, text: text, stickers: stickers)
+        }.value
+        memoryEntriesByPhotoID[photoID, default: []].insert(entry, at: 0)
+        return entry
     }
 
     /// 原图与配方随时重新生成缩略图；不覆盖原图，也不把缓存当成数据源。
