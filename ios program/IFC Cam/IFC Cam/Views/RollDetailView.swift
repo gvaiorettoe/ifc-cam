@@ -16,6 +16,7 @@ struct RollDetailView: View {
     let rollID: UUID
 
     @Environment(MockRollStore.self) private var store
+    @ScaledMetric(relativeTo: .caption2) private var filmTrackHeight: CGFloat = 270
 
     private var roll: MockRoll? {
         store.roll(id: rollID)
@@ -45,19 +46,23 @@ struct RollDetailView: View {
         let exposed = exposedFrames(roll)
         ScrollViewReader { proxy in
             VStack(spacing: 0) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(exposed) { frame in
-                            FrameCell(frame: frame, halfFormat: roll.format == .twin)
-                                .id(frame.id)
+                ZStack {
+                    Color(.black.opacity(0.92))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 12) {
+                            ForEach(exposed) { frame in
+                                FrameCell(frame: frame, halfFormat: roll.format == .twin)
+                                    .id(frame.id)
+                            }
                         }
+                        .padding(.horizontal)
+                        .padding(.vertical, 10)
                     }
-                    .padding(.horizontal)
-                    .padding(.vertical, 10)
+                    .frame(height: filmTrackHeight)
+                    .overlay(alignment: .top) { SprocketStrip() }
+                    .overlay(alignment: .bottom) { SprocketStrip() }
                 }
-                .overlay(alignment: .top) { SprocketStrip() }
-                .overlay(alignment: .bottom) { SprocketStrip() }
-                .background(Color(.black.opacity(0.92)))
+                .frame(maxHeight: .infinity)
 
                 Text("rollDetail.hint")
                     .font(.caption)
@@ -128,6 +133,7 @@ private struct SprocketStrip: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
         .clipped()
+        .accessibilityHidden(true)
     }
 }
 
