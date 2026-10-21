@@ -1,0 +1,13 @@
+id: fanggu400
+name: 仿古 400
+iso: 400
+kind: builtin
+lut_file: fanggu400.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 做旧胶片感，低饱和暖褪色，颗粒前的旧照片底色

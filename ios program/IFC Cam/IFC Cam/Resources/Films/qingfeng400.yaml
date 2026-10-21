@@ -1,0 +1,13 @@
+id: qingfeng400
+name: 清风 400
+iso: 400
+kind: builtin
+lut_file: qingfeng400.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 清淡通透的彩负人像，空气感高光，适合日常与自然光

@@ -1,0 +1,13 @@
+id: qiannuan200
+name: 浅暖 200
+iso: 200
+kind: builtin
+lut_file: qiannuan200.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 浅暖日常，轻盈肤色与通透高光，室内室外都稳妥

@@ -1,0 +1,13 @@
+id: wanxia100
+name: 晚霞 100
+iso: 100
+kind: builtin
+lut_file: wanxia100.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 晚霞风光，暖橙渐变与浓郁天空，黄昏氛围突出

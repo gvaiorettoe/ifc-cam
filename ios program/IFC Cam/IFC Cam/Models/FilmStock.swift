@@ -39,4 +39,103 @@ struct FilmStock: Identifiable, Hashable, Sendable {
 
     /// 首发三款免费精调卷（决策 #7）；订阅款与自定义 LUT 后续陆续开放。
     static let freeStocks: [FilmStock] = [.nuanyang400, .qingri100, .moji400]
+
+    // MARK: - 实验室卷（2026-10-21 自「0.1.0 lut」素材库接入的 16 款）
+    //
+    // 卷名一律原创：源文件名含真实商标/真实卷名/他人品牌，按包装红线全部重写。
+    // 配方均为纯 LUT 直出（恒等曲线、无颗粒、无光晕），后续可逐卷微调。
+    // 两款 65 尺寸源 LUT 已三线性重采样至 64，两款越界数值已截断至 [0,1]
+    // （转换脚本 scripts/convert_lab_luts.py）。
+
+    /// 清风 400 —— 清淡通透彩负人像
+    static let qingfeng400 = FilmStock(
+        id: "qingfeng400", displayName: "清风 400", iso: 400,
+        descriptionKey: "stock.qingfeng400.desc", hue: 0.38
+    )
+    /// 银幕 250 —— 电影感冷调
+    static let yinmu250 = FilmStock(
+        id: "yinmu250", displayName: "银幕 250", iso: 250,
+        descriptionKey: "stock.yinmu250.desc", hue: 0.60
+    )
+    /// 旧时光 200 —— 复古人像
+    static let jiushiguang200 = FilmStock(
+        id: "jiushiguang200", displayName: "旧时光 200", iso: 200,
+        descriptionKey: "stock.jiushiguang200.desc", hue: 0.08
+    )
+    /// 海岸 100 —— 海边人像
+    static let haian100 = FilmStock(
+        id: "haian100", displayName: "海岸 100", iso: 100,
+        descriptionKey: "stock.haian100.desc", hue: 0.52
+    )
+    /// 晚霞 100 —— 晚霞风光
+    static let wanxia100 = FilmStock(
+        id: "wanxia100", displayName: "晚霞 100", iso: 100,
+        descriptionKey: "stock.wanxia100.desc", hue: 0.03
+    )
+    /// 冷蓝 400 —— 冷蓝电影调
+    static let lenglan400 = FilmStock(
+        id: "lenglan400", displayName: "冷蓝 400", iso: 400,
+        descriptionKey: "stock.lenglan400.desc", hue: 0.58
+    )
+    /// 仿古 400 —— 做旧胶片感
+    static let fanggu400 = FilmStock(
+        id: "fanggu400", displayName: "仿古 400", iso: 400,
+        descriptionKey: "stock.fanggu400.desc", hue: 0.10
+    )
+    /// 清新 200 —— 清新明亮空气感
+    static let qingxin200 = FilmStock(
+        id: "qingxin200", displayName: "清新 200", iso: 200,
+        descriptionKey: "stock.qingxin200.desc", hue: 0.35
+    )
+    /// 浅暖 200 —— 浅暖日常
+    static let qiannuan200 = FilmStock(
+        id: "qiannuan200", displayName: "浅暖 200", iso: 200,
+        descriptionKey: "stock.qiannuan200.desc", hue: 0.09
+    )
+    /// 街头 800 —— 硬朗街头快照
+    static let jietou800 = FilmStock(
+        id: "jietou800", displayName: "街头 800", iso: 800,
+        descriptionKey: "stock.jietou800.desc", hue: 0.75
+    )
+    /// 漫颜 100 —— 动漫感肤色
+    static let manyan100 = FilmStock(
+        id: "manyan100", displayName: "漫颜 100", iso: 100,
+        descriptionKey: "stock.manyan100.desc", hue: 0.95
+    )
+    /// 流年 400 —— 暖棕复古
+    static let liunian400 = FilmStock(
+        id: "liunian400", displayName: "流年 400", iso: 400,
+        descriptionKey: "stock.liunian400.desc", hue: 0.07
+    )
+    /// 青杉 400 —— 青绿彩负
+    static let qingshan400 = FilmStock(
+        id: "qingshan400", displayName: "青杉 400", iso: 400,
+        descriptionKey: "stock.qingshan400.desc", hue: 0.42
+    )
+    /// 影院 250 —— 影院正片感
+    static let yingyuan250 = FilmStock(
+        id: "yingyuan250", displayName: "影院 250", iso: 250,
+        descriptionKey: "stock.yingyuan250.desc", hue: 0.68
+    )
+    /// 钨丝 500 —— 灯光片冷调
+    static let wusi500 = FilmStock(
+        id: "wusi500", displayName: "钨丝 500", iso: 500,
+        descriptionKey: "stock.wusi500.desc", hue: 0.62
+    )
+    /// 暖幕 250 —— 电影暖调
+    static let nuanmu250 = FilmStock(
+        id: "nuanmu250", displayName: "暖幕 250", iso: 250,
+        descriptionKey: "stock.nuanmu250.desc", hue: 0.05
+    )
+
+    /// 实验室 16 卷（当前与免费卷同列展示；订阅/分组展示为后续产品决策）。
+    static let labStocks: [FilmStock] = [
+        .qingfeng400, .yinmu250, .jiushiguang200, .haian100,
+        .wanxia100, .lenglan400, .fanggu400, .qingxin200,
+        .qiannuan200, .jietou800, .manyan100, .liunian400,
+        .qingshan400, .yingyuan250, .wusi500, .nuanmu250,
+    ]
+
+    /// 全部可选卷：首发三款 + 实验室卷。
+    static let allStocks: [FilmStock] = freeStocks + labStocks
 }

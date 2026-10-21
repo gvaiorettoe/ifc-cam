@@ -1,0 +1,13 @@
+id: jietou800
+name: 街头 800
+iso: 800
+kind: builtin
+lut_file: jietou800.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 街头快照，硬朗反差与冷峻色调，适合城市纪实

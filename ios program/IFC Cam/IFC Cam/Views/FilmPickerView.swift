@@ -56,7 +56,7 @@ struct FilmPickerView: View {
     private var stockCarousel: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 16) {
-                ForEach(FilmStock.freeStocks) { stock in
+                ForEach(FilmStock.allStocks) { stock in
                     Button {
                         withAnimation(.spring(duration: 0.3)) {
                             selected = stock

@@ -3945,6 +3945,244 @@
         }
       }
     },
+    "stock.fanggu400.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aged-film look — low-saturation warm fade, like an old print"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エイジドフィルム風。低彩度の暖かな褪色、古い写真の下地"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "에이지드 필름 룩 · 낮은 채도의 웜 페이드"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "做旧胶片感，低饱和暖褪色，旧照片般的底色"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "做舊膠片感，低飽和暖褪色，舊照片般的底色"
+          }
+        }
+      }
+    },
+    "stock.haian100.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seaside portrait stock — crisp blues and clear skin tones for bright days"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "海辺のポートレート。澄んだ青と透明感のある肌、晴天の屋外に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해변 인물 · 맑은 블루와 투명한 피부톤, 강한 햇빛에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "海边人像，清亮蓝色调与通透肤色，适合强光户外"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "海邊人像，清亮藍色調與通透膚色，適合強光戶外"
+          }
+        }
+      }
+    },
+    "stock.jietou800.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Street snapshot stock — hard contrast and cool, gritty tones"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストリートスナップ。硬めのコントラストと冷徹なトーン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스트리트 스냅 · 단단한 명암과 차가운 톤, 도시 기록에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "街头快照，硬朗反差与冷峻色调，适合城市纪实"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "街頭快照，硬朗反差與冷峻色調，適合城市紀實"
+          }
+        }
+      }
+    },
+    "stock.jiushiguang200.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retro portrait stock — faded warm yellows, like an old photo album"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レトロポートレート。暖かな褪色感、古いアルバムのような色"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "레트로 인물 · 바랜 웜톤, 오래된 앨범 같은 색감"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复古人像，暖黄褪色与柔和高光，像旧相册里的颜色"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復古人像，暖黃褪色與柔和高光，像舊相冊裡的顏色"
+          }
+        }
+      }
+    },
+    "stock.lenglan400.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cool-blue cinematic tone with cyan shadows for overcast city and moody portraits"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冷たい青のシネマ調。青みの影、曇りの街やムードある人物に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쿨블루 시네마 톤 · 청록 그림자, 흐린 도시와 무드 인물에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冷蓝电影调，阴影偏青，适合阴天城市与情绪人像"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冷藍電影調，陰影偏青，適合陰天城市與情緒人像"
+          }
+        }
+      }
+    },
+    "stock.liunian400.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vintage warm-brown fade with soft shadows for nostalgic scenes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヴィンテージな暖棕の褪色。柔らかな暗部、ノスタルジックな場面に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "빈티지 웜브라운 페이드 · 부드러운 암부, 노스탤지아에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复古流年，暖棕褪调与柔和暗部，适合怀旧场景"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復古流年，暖棕褪調與柔和暗部，適合懷舊場景"
+          }
+        }
+      }
+    },
+    "stock.manyan100.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anime-inspired skin tones — clear, bright and lightly saturated"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アニメ風スキントーン。透き通る明るい肌、ポートレート向け"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "애니풍 피부톤 · 맑고 화사한 인물용"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动漫感肤色，清透白皙、饱和轻盈，人像向"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動漫感膚色，清透白皙、飽和輕盈，人像向"
+          }
+        }
+      }
+    },
     "stock.moji400.desc": {
       "localizations": {
         "en": {
@@ -3975,6 +4213,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "黑白紀實 · 顆粒分明，街頭與日常的粗糲質感"
+          }
+        }
+      }
+    },
+    "stock.nuanmu250.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warm cinematic tone with golden highlights for dusk portraits and interiors"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暖かなシネマ調。金色のハイライト、夕暮れ人像や室内に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "웜 시네마 톤 · 골든 하이라이트, 황혼 인물과 실내에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电影暖调，金色高光，适合黄昏人像与暖色室内"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電影暖調，金色高光，適合黃昏人像與暖色室內"
           }
         }
       }
@@ -4013,6 +4285,74 @@
         }
       }
     },
+    "stock.qiannuan200.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soft-warm everyday stock — light skin tones and clear highlights"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほんのり暖かな日常向け。軽やかな肌と抜けるハイライト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "은은한 웜톤 데일리 · 가벼운 피부톤과 맑은 하이라이트"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浅暖日常，轻盈肤色与通透高光，室内室外都稳妥"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "淺暖日常，輕盈膚色與通透高光，室內室外都穩妥"
+          }
+        }
+      }
+    },
+    "stock.qingfeng400.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Airy color-negative portrait stock with light, breathable highlights"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "透明感のあるカラーネガ。軽やかなハイライト、日常と自然光に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "맑고 가벼운 컬러 네거티브 인물 · 일상과 자연광에 어울림"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清淡彩负人像，空气感高光，适合日常与自然光"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清淡彩負人像，空氣感高光，適合日常與自然光"
+          }
+        }
+      }
+    },
     "stock.qingri100.desc": {
       "localizations": {
         "en": {
@@ -4043,6 +4383,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "清淡日光 · 低飽和的空氣感，晴天通透"
+          }
+        }
+      }
+    },
+    "stock.qingshan400.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teal-green color-negative look for nature, plants and outdoor portraits"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "青緑のカラーネガ。澄んだ緑、自然・植物・アウトドア人物に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "청록 컬러 네거티브 · 맑은 그린, 자연과 야외 인물에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "青绿彩负，清透绿意，适合自然、植物与户外人像"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "青綠彩負，清透綠意，適合自然、植物與戶外人像"
+          }
+        }
+      }
+    },
+    "stock.qingxin200.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fresh and bright with gentle saturation — airy everyday and greenery"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清新で明るい低彩度。空気感のある日常とグリーンに"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "청량하고 밝은 톤 · 낮은 채도, 일상과 그린에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清新明亮，低饱和空气感，适合日系日常与绿植"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清新明亮，低飽和空氣感，適合日系日常與綠植"
+          }
+        }
+      }
+    },
+    "stock.wanxia100.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunset landscape stock — warm orange gradients and rich dusk skies"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夕焼け風景。暖かなオレンジのグラデーションと濃い空"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "석양 풍경 · 따뜻한 오렌지 그라데이션과 깊은 하늘"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晚霞风光，暖橙渐变与浓郁天空，黄昏氛围突出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "晚霞風光，暖橙漸變與濃郁天空，黃昏氛圍突出"
+          }
+        }
+      }
+    },
+    "stock.wusi500.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tungsten-style cool tone — blue shadows against warm highlights, night friendly"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タングステン調。青い影と暖かなハイライト、夜景の灯りに"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텅스텐 쿨톤 · 블루 섀도와 웜 하이라이트 대비, 야경 조명에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "灯光片冷调，蓝阴影与暖高光的对比，夜景灯光友好"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "燈光片冷調，藍陰影與暖高光的對比，夜景燈光友好"
+          }
+        }
+      }
+    },
+    "stock.yingyuan250.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinema print-film look — rich contrast, warm highlights over teal shadows"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シネマプリント風。濃いコントラスト、暖ハイライト×青シャドウ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시네마 프린트 룩 · 진한 명암, 웜 하이라이트와 틸 섀도"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影院正片感，浓郁反差，暖高光与青阴影的经典搭配"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影院正片感，濃郁反差，暖高光與青陰影的經典搭配"
+          }
+        }
+      }
+    },
+    "stock.yinmu250.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cinematic cool tone with gentle contrast for street, night and storytelling"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シネマ調のクールトーン。柔らかなコントラスト、スナップや夜景に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시네마틱 쿨톤 · 부드러운 명암, 스냅과 야경에"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电影感冷调，柔和反差，适合街拍、夜景与故事感画面"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電影感冷調，柔和反差，適合街拍、夜景與故事感畫面"
           }
         }
       }

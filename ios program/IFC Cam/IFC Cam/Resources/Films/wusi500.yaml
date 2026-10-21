@@ -1,0 +1,13 @@
+id: wusi500
+name: 钨丝 500
+iso: 500
+kind: builtin
+lut_file: wusi500.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 灯光片冷调，蓝阴影与暖高光的对比，夜景灯光友好

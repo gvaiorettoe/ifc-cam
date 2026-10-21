@@ -1,0 +1,13 @@
+id: lenglan400
+name: 冷蓝 400
+iso: 400
+kind: builtin
+lut_file: lenglan400.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 冷蓝电影调，阴影偏青，适合阴天城市与情绪人像

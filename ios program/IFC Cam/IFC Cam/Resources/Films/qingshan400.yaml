@@ -1,0 +1,13 @@
+id: qingshan400
+name: 青杉 400
+iso: 400
+kind: builtin
+lut_file: qingshan400.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 青绿彩负，清透绿意，适合自然、植物与户外人像

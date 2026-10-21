@@ -1,0 +1,13 @@
+id: yinmu250
+name: 银幕 250
+iso: 250
+kind: builtin
+lut_file: yinmu250.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 电影感冷调，柔和反差，适合街拍、夜景与故事感画面

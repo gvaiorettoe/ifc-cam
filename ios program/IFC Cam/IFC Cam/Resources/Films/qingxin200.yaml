@@ -1,0 +1,13 @@
+id: qingxin200
+name: 清新 200
+iso: 200
+kind: builtin
+lut_file: qingxin200.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 清新明亮，低饱和空气感，适合日系日常与绿植

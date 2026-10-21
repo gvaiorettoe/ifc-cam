@@ -34,7 +34,7 @@ struct NormalCameraView: View {
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("camera.filmSim", isPresented: $showSimPicker, titleVisibility: .visible) {
             Button("camera.noFilter") { filmSim = nil }
-            ForEach(FilmStock.freeStocks) { stock in
+            ForEach(FilmStock.allStocks) { stock in
                 Button(stock.displayName) { filmSim = stock }
             }
             Button("common.cancel", role: .cancel) {}

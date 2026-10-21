@@ -71,7 +71,7 @@ struct GalleryView: View {
                             .aspectRatio(1, contentMode: .fit)
                             .overlay(alignment: .bottomLeading) {
                                 if let simID = photo.filmSimID,
-                                   let stock = FilmStock.freeStocks.first(where: { $0.id == simID }) {
+                                   let stock = FilmStock.allStocks.first(where: { $0.id == simID }) {
                                     Text(stock.displayName)
                                         .font(.caption2)
                                         .foregroundStyle(.white)

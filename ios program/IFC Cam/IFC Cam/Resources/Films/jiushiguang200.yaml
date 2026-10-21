@@ -1,0 +1,13 @@
+id: jiushiguang200
+name: 旧时光 200
+iso: 200
+kind: builtin
+lut_file: jiushiguang200.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 复古人像，暖黄褪色与柔和高光，像旧相册里的颜色

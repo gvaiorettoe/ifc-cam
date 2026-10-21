@@ -1,0 +1,13 @@
+id: yingyuan250
+name: 影院 250
+iso: 250
+kind: builtin
+lut_file: yingyuan250.cube
+ev_bias: 0.0
+grain_strength: 0.0
+grain_size: 3
+halation_enabled: false
+halation_strength: 0.0
+halation_radius: 0.0
+halation_tint: [1.0, 0.4, 0.25]
+description: 影院正片感，浓郁反差，暖高光青阴影的经典搭配
