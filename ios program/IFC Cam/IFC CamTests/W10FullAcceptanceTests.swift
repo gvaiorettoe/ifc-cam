@@ -271,6 +271,8 @@ struct W10FullAcceptanceTests {
         var authorized = true
         var fix: LocationFix?
 
+        var isAuthorizationDenied: Bool { !authorized }
+
         func requestWhenInUseAuthorization() async -> Bool { authorized }
         func currentLocation() async -> LocationFix? { authorized ? fix : nil }
     }
@@ -288,10 +290,13 @@ struct W10FullAcceptanceTests {
         let center = LocationCenter(provider: provider, recordLocation: { true })
         await center.prepareForShooting()
         #expect(center.lastFix == fix)
+        #expect(center.authorizationDenied == false)
 
         provider.authorized = false
         await center.prepareForShooting()
         #expect(center.lastFix == nil)
+        // 拒绝态发布：拍摄页据此展示中文引导（2026-10-22 接真阻塞项）
+        #expect(center.authorizationDenied == true)
         #expect(await center.fixForShot() == nil)
         #expect(try rig.photoStore.count() == 1)
         #expect(try rig.photoStore.photo(id: existing.id)?.latitude == fix.latitude)
