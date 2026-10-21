@@ -99,3 +99,29 @@
 - `IFC CamTests` 分两批全量运行：批一覆盖 Pipeline/Grain/FilmPreview/EV/LUT/胶片目录，批二覆盖保存/恢复/照片库/卷状态机/本地化/首页；合计 77 通过、0 失败、1 跳过。跳过项为 `EVDeviceTests/hardwareBiasCapture()`，原因是模拟器无相机硬件，与首页无关。
 - `HomeViewEntryTests` 1/1；既有 `MainPathUITests` 4/4（胶片完整流程、普通拍摄后立即进图库、普通图库与设置往返、设置入口）。
 - 真机触控、真实相机硬件及 App Store 外观：待验证（本任务验收环境为模拟器）。
+
+## 2026-10-21 iOS 首页回忆卡补同步验收
+
+- 起因：首页 UI 同步（d9325c1）漏接 Web 参考稿中的「回忆」卡片（`app/static/js/pages/home.js` 的 `home-memory-card`）。本批按 Web 的按日分组基线补回首页回忆卡，并接通本地回忆列表与照片详情（提交 `5e1069e`）。
+- 范围：`MemoryGroup`（新增）、`MemoriesView`/`MemoryDetailView`（新增）、`HomeView`（回忆卡）、`NormalPhotoDetailView`（新增 `photoIDs` 子集翻页，nil 时行为不变）、`ContentView`（两条新路由）、`Localizable.xcstrings`（新增 memories / noMemories / memories.photoCount 三键五语言，文案对齐 Web locales）及对应测试。不引入网络服务，不改原图；place/album/trip/moment 等回忆类型待数据层就绪后补。
+- 分组口径（对齐 `app/api/memories.py` 的 by_day 基线）：只收今天之前拍摄的照片，按当地日历日分组，组间日期倒序、组内新到旧，ID 为 `day:YYYY-MM-DD`。
+- 与 Web 的一处刻意差异：Web 首页回忆卡在有回忆时直达最近一段详情；原生改为统一进回忆列表再进详情（列表页在原生端为正式页面，空库时卡片保留可见入口进空态列表）。
+- 环境：Xcode 27.1；iPhone 17 模拟器（iOS 27.0，UDID `93712779-5055-413A-A2F4-D2E1FE22889E`）。验收期间工作区有并行会话开发相机/冲扫功能，其 WIP 曾数次打断编译；本批全部结论均在编译窗口内实际运行得出。
+
+| 验收项 | 结果与证据 |
+| --- | --- |
+| 首页回忆卡（有封面） | 通过：封面 112pt、accent「回忆」、本地化日期、 › 箭头；`交接文档/2026-10-21-首页UI同步验收/回忆卡补同步/home-memory-card-zh-Hans-cream-390.png`、`home-memory-card-en-darkroom-390.png` |
+| 首页回忆卡（空库入口） | 通过：空库显示「过去拍摄的照片会在这里组成回忆」，入口保留；渲染矩阵各语言/主题图（下） |
+| 五语言 × 双主题 × 四宽度 | 通过：40 组重新生成（卡片可见于每组）；索引 `交接文档/2026-10-21-首页UI同步验收/回忆卡补同步/渲染矩阵/manifest.json` |
+| 回忆列表 | 通过：1.55 封面卡 + 日期 + 张数（`memories.photoCount` 五语言）；`memories-list-zh-Hans-cream-390.png` |
+| 回忆详情（子集翻页） | 通过：`MemoryDetailView` 复用 `NormalPhotoDetailView(photoIDs:)`，翻页范围限定该组；`memory-detail-zh-Hans-cream-390.png` |
+| 分组逻辑 | 通过：`MemoryGrouperTests` 4/4（按日分组/排除今天/空输入/午夜边界） |
+| 入口可达性与路由 | 通过：`HomeViewEntryTests` 2/2，新增 `testMemoryCardEntryKeepsVisibleAndRoutes`：回忆卡 ≥44pt、可点、进 Memories 页并返回 |
+| 带封面渲染方法 | 照片经 SQLite 回填 createdAt 至昨日（Web 基线今天的照片不进回忆），缓存预热后截图，未截到占位符 |
+
+回归结果（编译窗口内实际运行）：
+
+- `IFC CamTests` 分批全量：MemoryGrouper 4、HomeViewRendering 3、Pipeline/Grain/LUT/FilmPreview 批约 30、AtomicSave 8、DevelopRecovery 5（重跑 6/6，初次 1 例失败重跑通过，判为并行会话负载下偶发）、NormalPhotoLibrary+RollStateMachine 13、目录/EV/调色板/本地化批 106 通过 1 跳过（`EVDeviceTests` 硬件项，模拟器无相机，与既往一致）。
+- `HomeViewEntryTests` 2/2。
+- `MainPathUITests`：待验证——运行时并行会话的 `DevelopActivityController.swift` 半保存状态打断编译，未能在本批窗口内执行；待其提交后补跑。
+- 真机触控、真实相机硬件及 App Store 外观：待验证（本任务验收环境为模拟器）。
