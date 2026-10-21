@@ -46,6 +46,7 @@ final class LabViewModel: ObservableObject {
 
     deinit {
         developMonitor?.cancel()
+        previewTimer?.invalidate()
     }
 
     func captureOne(using camera: CameraController) async {
@@ -105,6 +106,61 @@ final class LabViewModel: ObservableObject {
         } catch {
             lastError = "清空失败：\(error.localizedDescription)"
         }
+    }
+
+    // MARK: - 计划 F2 Step 3：30fps 滤镜预览
+
+    @Published var previewOn = false
+    @Published var previewText = "滤镜预览未开启"
+    private(set) var previewRenderer: MetalPreviewRenderer?
+    private var previewTimer: Timer?
+    private var previewBaseCounts = (graded: 0, drawn: 0)
+
+    /// 开/关滤镜预览（暖阳400；拍摄 EV 已由硬件承载，预览 renderBias=0——与成片共用管线配置语义）。
+    func togglePreview(camera: CameraController) {
+        if previewOn {
+            stopPreview(camera: camera)
+            return
+        }
+        do {
+            let renderer = try MetalPreviewRenderer()
+            let profile = try Profiles.loadBundled(id: "nuanyang400", bundle: .main)
+            guard let url = Bundle.main.url(forResource: "nuanyang400", withExtension: "cube",
+                                            subdirectory: "Resources/Films") else {
+                lastError = "缺少 nuanyang400.cube 资源"
+                return
+            }
+            let lut = try LUTParser.parse(String(contentsOf: url, encoding: .utf8))
+            renderer.setFilm(profile: profile, lut: lut, ev: 0)
+            previewRenderer = renderer
+            camera.videoFrameHandler = { [weak renderer] pixelBuffer in
+                renderer?.grade(pixelBuffer)
+            }
+            previewBaseCounts = renderer.snapshotCounts()
+            previewOn = true
+            previewTimer?.invalidate()
+            previewTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self, weak renderer] _ in
+                Task { @MainActor [weak self, weak renderer] in
+                    guard let self, let renderer else { return }
+                    let counts = renderer.snapshotCounts()
+                    let graded = counts.graded - self.previewBaseCounts.graded
+                    let drawn = counts.drawn - self.previewBaseCounts.drawn
+                    self.previewText = "滤镜预览（暖阳400）：管线 \(graded) fps · 上屏 \(drawn) fps ｜ 目标 30"
+                    self.previewBaseCounts = counts
+                }
+            }
+        } catch {
+            lastError = "滤镜预览启动失败：\(error.localizedDescription)"
+        }
+    }
+
+    func stopPreview(camera: CameraController) {
+        previewTimer?.invalidate()
+        previewTimer = nil
+        camera.videoFrameHandler = nil
+        previewRenderer = nil
+        previewOn = false
+        previewText = "滤镜预览已关闭"
     }
 
     // MARK: - 计划 F4：冲扫持久化 + 断点续冲验证
@@ -274,8 +330,13 @@ struct LabView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            CameraPreview(session: camera.session)
-                .ignoresSafeArea()
+            if lab.previewOn, let renderer = lab.previewRenderer {
+                FilteredPreviewView(renderer: renderer)
+                    .ignoresSafeArea()
+            } else {
+                CameraPreview(session: camera.session)
+                    .ignoresSafeArea()
+            }
 
             VStack(spacing: 12) {
                 if let error = lab.lastError ?? camera.lastError {
@@ -329,6 +390,25 @@ struct LabView: View {
                     .disabled(lab.isBursting)
                 }
 
+                // 计划 F2 Step 3：滤镜预览帧率实测（开启后每秒刷新管线/上屏帧数）
+                Button(lab.previewOn ? "关闭滤镜预览" : "F2：滤镜预览（暖阳400）") {
+                    lab.togglePreview(camera: camera)
+                }
+                .font(.footnote)
+                .disabled(lab.isDeveloping || lab.isBursting)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.ultraThinMaterial, in: Capsule())
+
+                if lab.previewOn {
+                    Text(lab.previewText)
+                        .font(.footnote)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .padding(.horizontal, 24)
+                }
+
                 // 计划 F4：冲扫持久化与断点续冲验证（冲到一半可强杀 App，重开自动续跑）
                 Text(lab.developText)
                     .font(.footnote)
@@ -368,6 +448,7 @@ struct LabView: View {
             camera.start()
         }
         .onDisappear {
+            if lab.previewOn { lab.stopPreview(camera: camera) }
             camera.stop()
         }
     }

@@ -5,7 +5,7 @@
 //  胶片模式拍摄页（§3.2 第 2–5 步）：取景原色所见（不加滤镜）、
 //  计数器「第 N 格·A/B ｜ 已拍 M 张」、ISO 标、闪光灯、画幅紧凑选择（取景器下方）、
 //  过片扳手位、左下常驻「冲洗」入口；拍满自动进入同一封卷确认。
-//  待真机：实时取景、对焦框 + EV 滑动、扳手 120° 拖拽手势与棘轮震动、快门声。
+//  待专项：对焦框 + EV 滑动、扳手 120° 拖拽手势与棘轮震动、快门声。
 //  待接入：可靠保存（F1）、冲扫队列（F4）、暗袋探视（决策 #30）。
 //
 
@@ -21,6 +21,7 @@ struct FilmCameraView: View {
     @Environment(MockRollStore.self) private var store
     @Environment(AppSettings.self) private var settings
     @Environment(AppRouter.self) private var router
+    @StateObject private var camera = CameraController()
 
     @State private var flash: FlashMode = .auto
     @State private var showDevelopConfirm = false
@@ -60,6 +61,11 @@ struct FilmCameraView: View {
             bottomBar(roll)
         }
         .background(Color(.systemBackground))
+        .task {
+            await camera.configureIfNeeded()
+            camera.start()
+        }
+        .onDisappear { camera.stop() }
         .onAppear {
             if roll.isFull { showDevelopConfirm = true }
         }
@@ -137,21 +143,16 @@ struct FilmCameraView: View {
     /// 取景器：胶片模式不加滤镜（原色所见，决策 #19）。
     private func viewfinder(_ roll: MockRoll) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(.black.gradient)
+            CameraPreview(session: camera.session)
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
-            VStack(spacing: 8) {
-                Image(systemName: "camera.viewfinder")
-                    .font(.largeTitle)
-                    .foregroundStyle(.white.opacity(0.6))
-                Text("camera.viewfinderPlaceholder")
+                .background(.black)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            if let error = camera.lastError {
+                Text(error)
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
-                Text("camera.focusHint")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.4))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+                    .foregroundStyle(.white)
+                    .padding(8)
+                    .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
             }
             if roll.format == .twin {
                 // 半格 18×24 构图遮罩占位（决策 #10；待真机取景叠加）

@@ -12,6 +12,7 @@
 
 import AVFoundation
 import Combine
+import CoreVideo
 import ImageIO
 import UIKit
 
@@ -29,6 +30,24 @@ final class CameraController: NSObject, ObservableObject {
     nonisolated(unsafe) let session = AVCaptureSession()
     nonisolated(unsafe) private let photoOutput = AVCapturePhotoOutput()
     nonisolated private let sessionQueue = DispatchQueue(label: "top.ifccam.app.capture")
+    /// F2 Step 3：视频帧输出（滤镜预览用），仅在 videoQueue 上回调。
+    nonisolated(unsafe) private let videoOutput = AVCaptureVideoDataOutput()
+    nonisolated private let videoQueue = DispatchQueue(label: "top.ifccam.app.preview")
+    /// 滤镜预览帧回调（BGRA CVPixelBuffer），在 videoQueue 上调用；nil 时帧直接丢弃。
+    nonisolated private let videoHandlerLock = NSLock()
+    nonisolated(unsafe) private var _videoFrameHandler: ((CVPixelBuffer) -> Void)?
+    nonisolated var videoFrameHandler: ((CVPixelBuffer) -> Void)? {
+        get {
+            videoHandlerLock.lock()
+            defer { videoHandlerLock.unlock() }
+            return _videoFrameHandler
+        }
+        set {
+            videoHandlerLock.lock()
+            _videoFrameHandler = newValue
+            videoHandlerLock.unlock()
+        }
+    }
     /// 仅在 sessionQueue 上读写（含照片回调，见 photoOutput(_:didFinishProcessingPhoto:)）。
     nonisolated(unsafe) private var photoContinuation: CheckedContinuation<CapturedPhoto?, Never>?
     /// 当前相机输入设备（配置时记录，仅 sessionQueue 访问），用于曝光补偿。
@@ -69,6 +88,28 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 session.addOutput(photoOutput)
                 photoOutput.maxPhotoQualityPrioritization = .quality
+
+                // F2 Step 3：视频帧输出（滤镜预览帧率实测）。BGRA 原值，迟到帧直接丢弃。
+                videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+                videoOutput.alwaysDiscardsLateVideoFrames = true
+                videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
+                guard session.canAddOutput(videoOutput) else {
+                    cont.resume(returning: "无法配置视频帧输出")
+                    return
+                }
+                session.addOutput(videoOutput)
+                // 预览测量目标钉在 30fps（设备格式支持时）
+                if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 30 }) {
+                    do {
+                        try device.lockForConfiguration()
+                        device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30)
+                        device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30)
+                        device.unlockForConfiguration()
+                    } catch {
+                        // 保持设备默认帧率；不能在未持有配置锁时写入设备属性。
+                        print("[CameraController] preview frame rate unchanged: \(error)")
+                    }
+                }
                 cont.resume(returning: nil)
             }
         }
@@ -188,5 +229,19 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             photoContinuation?.resume(returning: result)
             photoContinuation = nil
         }
+    }
+}
+
+// MARK: - AVCaptureVideoDataOutputSampleBufferDelegate（F2 Step 3 滤镜预览）
+
+extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
+    nonisolated func captureOutput(
+        _ output: AVCaptureOutput,
+        didOutput sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        guard let handler = videoFrameHandler,
+              let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        handler(pixelBuffer)
     }
 }
