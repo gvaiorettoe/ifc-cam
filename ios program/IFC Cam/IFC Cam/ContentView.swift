@@ -17,6 +17,10 @@ enum AppRoute: Hashable {
     case gallery
     case settings
     case rollDetail(UUID)
+    /// 回忆列表（按日分组）。
+    case memories
+    /// 某段回忆的照片详情（参数为 MemoryGroup.id）。
+    case memoryDetail(String)
     /// 技术验证页（调试）：真机相机采集 + PhotoStore 可靠保存验证。
     case lab
 }
@@ -57,6 +61,10 @@ struct ContentView: View {
                         SettingsView()
                     case .rollDetail(let rollID):
                         RollDetailView(rollID: rollID)
+                    case .memories:
+                        MemoriesView()
+                    case .memoryDetail(let groupID):
+                        MemoryDetailView(groupID: groupID)
                     case .lab:
                         LabView()
                     }

@@ -2,8 +2,10 @@
 //  HomeView.swift
 //  IFC Cam
 //
-//  首页：普通/胶片两种模式卡片 + 相册/胶卷册/设置入口。
+//  首页：普通/胶片两种模式卡片 + 回忆卡 + 相册/胶卷册/设置入口。
 //  拍摄中卷的余量常显于胶片卡（§5.5：余量常显放首页，不依赖灵动岛）。
+//  回忆卡（Web home-memory-card 对应）：显示最近一组按日分组的回忆封面，
+//  空库保留可见入口；数据只读 NormalPhotoLibrary，不改原图。
 //  模式插画与入口图标使用 HomeLineArt 矢量线稿（U1/U6）。
 //  注意：跨视图传文案一律用 LocalizedStringKey 而非 String，
 //  否则 `.environment(\.locale, …)` 手动切语言时不会跟随刷新。
@@ -34,9 +36,15 @@ private enum HomePalette {
 struct HomeView: View {
     @Environment(MockRollStore.self) private var store
     @Environment(AppSettings.self) private var settings
+    @Environment(NormalPhotoLibrary.self) private var normalPhotos
 
     private var accent: Color {
         settings.accent.color ?? HomePalette.accent
+    }
+
+    /// 首页回忆卡取最近一组（Web 基线：今天之前的照片按日分组）。
+    private var latestMemory: MemoryGroup? {
+        MemoryGrouper.groups(from: normalPhotos.photos).first
     }
 
     var body: some View {
@@ -75,6 +83,16 @@ struct HomeView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("home.filmCard")
+
+                            NavigationLink(value: AppRoute.memories) {
+                                MemoryCard(
+                                    group: latestMemory,
+                                    availableHeight: UIScreen.main.bounds.height,
+                                    accent: accent
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("home.memoryCard")
                         }
 
                         if let roll = store.activeRoll {
@@ -172,6 +190,57 @@ private struct ModeCard: View {
     }
 }
 
+/// 首页回忆卡（Web home-memory-card 的原生对应）：有回忆时显示最近一组封面与日期，
+/// 空库也保留可见入口并显示空态文案；点击进入回忆列表。
+private struct MemoryCard: View {
+    let group: MemoryGroup?
+    let availableHeight: CGFloat
+    let accent: Color
+
+    @Environment(\.locale) private var locale
+
+    private var minimumHeight: CGFloat {
+        availableHeight <= 820 ? 76 : 88
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if let cover = group?.photos.first {
+                NormalPhotoImage(record: cover, maxPixelSize: 360)
+                    .frame(width: 112)
+                    .frame(maxHeight: .infinity)
+            }
+            VStack(alignment: .leading, spacing: 7) {
+                Text("memories")
+                    .font(.caption2)
+                    .tracking(1)
+                    .foregroundStyle(accent)
+                if let group {
+                    Text(group.day.formatted(
+                        Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
+                    ))
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                } else {
+                    Text("noMemories")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 17)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .padding(.trailing, 17)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: minimumHeight)
+        .background(HomePalette.card, in: .rect(cornerRadius: 17))
+    }
+}
+
 /// 拍摄中卷余量横幅（首页常显）。
 private struct ActiveRollBanner: View {
     let roll: MockRoll
@@ -227,6 +296,7 @@ private struct EntryRow: View {
         HomeView()
     }
     .environment(MockRollStore.preview)
+    .environment(NormalPhotoLibrary())
     .environment(AppSettings())
 }
 
@@ -235,5 +305,6 @@ private struct EntryRow: View {
         HomeView()
     }
     .environment(MockRollStore())
+    .environment(NormalPhotoLibrary())
     .environment(AppSettings())
 }

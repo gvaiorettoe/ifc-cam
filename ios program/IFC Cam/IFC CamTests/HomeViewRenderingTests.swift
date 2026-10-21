@@ -1,3 +1,4 @@
+import SQLite3
 import SwiftUI
 import XCTest
 @testable import IFC_Cam
@@ -49,6 +50,106 @@ final class HomeViewRenderingTests: XCTestCase {
         )
     }
 
+    /// 有昨日照片时：首页回忆卡显示封面与日期，回忆列表出组卡。
+    /// 照片日期经 SQLite 回填到昨天（Web 基线：今天的照片不进回忆）。
+    func testMemoryCardAndMemoriesListWithCover() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ifccam-home-memory-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let library = NormalPhotoLibrary(directory: directory)
+        var records: [PhotoRecord] = []
+        for index in [1, 2] {
+            let captured = CapturedPhoto(
+                data: try TestImageFactory.makeHEIF(index: index),
+                orientation: 1,
+                width: Int32(TestImageFactory.width),
+                height: Int32(TestImageFactory.height)
+            )
+            records.append(try await library.save(captured, filmSimID: nil))
+        }
+
+        let calendar = Calendar.current
+        let startOfToday = calendar.startOfDay(for: Date())
+        let yesterday = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: startOfToday))
+        for (offset, record) in zip([9, 21], records) {
+            let date = try XCTUnwrap(calendar.date(byAdding: .hour, value: offset, to: yesterday))
+            try backdate(directory: directory, photoID: record.id, to: date)
+        }
+
+        let reopened = NormalPhotoLibrary(directory: directory)
+        XCTAssertEqual(MemoryGrouper.groups(from: reopened.photos).count, 1)
+        // 预热渲染缓存并等 SwiftUI 异步贴图，避免截到占位符。
+        for record in reopened.photos {
+            _ = try await reopened.renderedImageData(for: record, maxPixelSize: 360)
+            _ = try await reopened.renderedImageData(for: record, maxPixelSize: 720)
+        }
+        try await Task.sleep(nanoseconds: 700_000_000)
+
+        try renderAndAttach(
+            name: "home-memory-card-zh-Hans-cream-390",
+            width: 390,
+            language: "zh-Hans",
+            scheme: .light,
+            library: reopened
+        )
+        try renderAndAttach(
+            name: "home-memory-card-en-darkroom-390",
+            width: 390,
+            language: "en",
+            scheme: .dark,
+            library: reopened
+        )
+        let list = NavigationStack {
+            MemoriesView()
+        }
+        .environment(reopened)
+        .environment(AppSettings())
+        try renderContentAndAttach(
+            name: "memories-list-zh-Hans-cream-390",
+            width: 390,
+            language: "zh-Hans",
+            scheme: .light,
+            content: list
+        )
+
+        // 回忆详情：翻页范围限定该组照片（NormalPhotoDetailView 子集模式）。
+        let groupID = try XCTUnwrap(MemoryGrouper.groups(from: reopened.photos).first?.id)
+        let detail = NavigationStack {
+            MemoryDetailView(groupID: groupID)
+        }
+        .environment(reopened)
+        .environment(AppSettings())
+        try renderContentAndAttach(
+            name: "memory-detail-zh-Hans-cream-390",
+            width: 390,
+            language: "zh-Hans",
+            scheme: .light,
+            content: detail
+        )
+    }
+
+    /// 把某张照片的 createdAt 回填为指定时间（GRDB .datetime 列为 UTC 文本）。
+    private func backdate(directory: URL, photoID: String, to date: Date) throws {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        let value = formatter.string(from: date)
+
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(directory.appendingPathComponent("photos.sqlite").path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = "UPDATE photos SET createdAt = '\(value)' WHERE id = '\(photoID)'"
+        XCTAssertEqual(sqlite3_exec(db, sql, nil, nil, nil), SQLITE_OK)
+    }
+
+    private func emptyLibrary() -> NormalPhotoLibrary {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ifccam-home-render-empty", isDirectory: true)
+        return NormalPhotoLibrary(directory: directory)
+    }
+
     private func renderAndAttach(
         name: String,
         width: Int,
@@ -56,19 +157,42 @@ final class HomeViewRenderingTests: XCTestCase {
         language: String,
         scheme: ColorScheme,
         dynamicTypeSize: DynamicTypeSize = .large,
-        store: MockRollStore? = nil
+        store: MockRollStore? = nil,
+        library: NormalPhotoLibrary? = nil
     ) throws {
         let content = NavigationStack {
             HomeView()
         }
             .environment(store ?? .preview)
+            .environment(library ?? emptyLibrary())
             .environment(AppSettings())
+        try renderContentAndAttach(
+            name: name,
+            width: width,
+            height: height,
+            language: language,
+            scheme: scheme,
+            dynamicTypeSize: dynamicTypeSize,
+            content: content
+        )
+    }
+
+    private func renderContentAndAttach<Content: View>(
+        name: String,
+        width: Int,
+        height: Int = 844,
+        language: String,
+        scheme: ColorScheme,
+        dynamicTypeSize: DynamicTypeSize = .large,
+        content: Content
+    ) throws {
+        let root = content
             .environment(\.locale, Locale(identifier: language))
             .environment(\.colorScheme, scheme)
             .environment(\.dynamicTypeSize, dynamicTypeSize)
 
         let bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        let controller = UIHostingController(rootView: content)
+        let controller = UIHostingController(rootView: root)
         controller.view.frame = bounds
         controller.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
         let window = UIWindow(frame: bounds)

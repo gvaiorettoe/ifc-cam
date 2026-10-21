@@ -35,4 +35,28 @@ final class HomeViewEntryTests: XCTestCase {
             XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 5))
         }
     }
+
+    /// 回忆卡：空库也保留可见入口，点击进回忆列表（空态页）。
+    @MainActor
+    func testMemoryCardEntryKeepsVisibleAndRoutes() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AppleLanguages", "(en)",
+            "-settings.language", "system",
+            "-settings.theme", "cream",
+            "-settings.accent", "default",
+        ]
+        app.launch()
+
+        let card = app.buttons["home.memoryCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(card.frame.height, 44)
+        XCTAssertTrue(card.isHittable)
+        card.tap()
+
+        let navigationBar = app.navigationBars["Memories"]
+        XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
+        navigationBar.buttons["Film Camera"].tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+    }
 }
