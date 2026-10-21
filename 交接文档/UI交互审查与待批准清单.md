@@ -123,7 +123,7 @@
 
 - `IFC CamTests` 分批全量：MemoryGrouper 4、HomeViewRendering 3、Pipeline/Grain/LUT/FilmPreview 批约 30、AtomicSave 8、DevelopRecovery 5（重跑 6/6，初次 1 例失败重跑通过，判为并行会话负载下偶发）、NormalPhotoLibrary+RollStateMachine 13、目录/EV/调色板/本地化批 106 通过 1 跳过（`EVDeviceTests` 硬件项，模拟器无相机，与既往一致）。
 - `HomeViewEntryTests` 2/2。
-- `MainPathUITests`：待验证——运行时并行会话的 `DevelopActivityController.swift` 半保存状态打断编译，未能在本批窗口内执行；待其提交后补跑。
+- `MainPathUITests` 4/4 通过（2026-10-21 17:15 补跑，`build-for-testing` 编译通过后执行；iPhone 17 模拟器）：`testFilmModeMainPath` 32.2s、`testNormalModeCaptureThenImmediateGalleryNavigationDoesNotCrash` 9.4s、`testNormalModeGalleryAndSettings` 25.2s、`testSettingsEntryReachable` 7.9s。
 - 真机触控、真实相机硬件及 App Store 外观：待验证（本任务验收环境为模拟器）。
 
 ## 2026-10-21 首页模式卡配色统一（用户裁决）
