@@ -25,6 +25,21 @@ nonisolated enum ImageCodec {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw ImageCodecError.decodeFailed }
+        return try decode(image)
+    }
+
+    /// 仅供相册显示的可重建缩略图；ImageIO 在解码时应用原始 EXIF 方向。
+    static func decodeThumbnail(_ data: Data, maxPixelSize: Int) throws -> FloatImage {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+              ] as CFDictionary) else { throw ImageCodecError.decodeFailed }
+        return try decode(image)
+    }
+
+    private static func decode(_ image: CGImage) throws -> FloatImage {
         let width = image.width
         let height = image.height
         var rgba = [UInt8](repeating: 0, count: width * height * 4)

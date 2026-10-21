@@ -11,16 +11,38 @@ import SwiftUI
 @main
 struct IFC_CamApp: App {
     @State private var store = MockRollStore()
+    @State private var normalPhotos = NormalPhotoLibrary()
     @State private var settings = AppSettings()
+
+    #if DEBUG
+    init() {
+        guard let mode = G2PreviewMode.current else { return }
+        _store = State(initialValue: G2PreviewFixture.makeStore(for: mode))
+    }
+    #endif
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            rootContent
                 .environment(store)
+                .environment(normalPhotos)
                 .environment(settings)
                 .environment(\.locale, settings.resolvedLocale)
                 .preferredColorScheme(settings.theme.colorScheme)
                 .tint(settings.accent.color)
         }
+    }
+
+    @ViewBuilder
+    private var rootContent: some View {
+        #if DEBUG
+        if G2PreviewMode.current == nil {
+            ContentView()
+        } else {
+            G2PreviewRoot()
+        }
+        #else
+        ContentView()
+        #endif
     }
 }

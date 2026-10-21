@@ -184,7 +184,12 @@ final class CameraController: NSObject, ObservableObject {
                     return
                 }
                 photoContinuation = cont
-                let settings = AVCapturePhotoSettings()
+                let settings: AVCapturePhotoSettings
+                if photoOutput.availablePhotoCodecTypes.contains(.hevc) {
+                    settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
+                } else {
+                    settings = AVCapturePhotoSettings()
+                }
                 settings.photoQualityPrioritization = .quality
                 photoOutput.capturePhoto(with: settings, delegate: self)
             }
@@ -216,8 +221,10 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
         let result: CapturedPhoto? = photo.fileDataRepresentation().map { data in
             let meta = photo.metadata
             let orientation = (meta[String(kCGImagePropertyOrientation)] as? NSNumber)?.int32Value ?? 1
-            let width = (meta[String(kCGImagePropertyPixelWidth)] as? NSNumber)?.int32Value ?? 0
-            let height = (meta[String(kCGImagePropertyPixelHeight)] as? NSNumber)?.int32Value ?? 0
+            let source = CGImageSourceCreateWithData(data as CFData, nil)
+            let properties = source.flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [String: Any] }
+            let width = (properties?[String(kCGImagePropertyPixelWidth)] as? NSNumber)?.int32Value ?? 0
+            let height = (properties?[String(kCGImagePropertyPixelHeight)] as? NSNumber)?.int32Value ?? 0
             return CapturedPhoto(data: data, orientation: orientation, width: width, height: height)
         }
         if let error {

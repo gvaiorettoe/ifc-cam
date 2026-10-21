@@ -8,6 +8,8 @@
 import CryptoKit
 import Foundation
 import GRDB
+import ImageIO
+import UniformTypeIdentifiers
 
 /// 一条记录对应一张已提交的照片文件。
 struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
@@ -21,6 +23,8 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var height: Int32
     /// 渲染期 EV 补偿（计划 F3）：拍摄期硬件承载时落盘 0；仅软件回落/后期重调时非零。
     var renderEVBias: Float
+    /// 普通模式的非破坏性胶片选择；nil 表示无滤镜。胶片卷原片保持 nil。
+    var filmSimID: String?
 
     static let databaseTableName = "photos"
 
@@ -28,6 +32,7 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, fileName, createdAt, byteSize, sha256, orientation, width, height
         case renderEVBias = "render_ev_bias"
+        case filmSimID = "film_sim_id"
     }
 }
 
@@ -72,6 +77,10 @@ struct ConsistencyReport: Sendable, Equatable {
 /// （默认 MainActor 隔离会把 deinit 推迟到主线程，重启恢复路径会撞到未释放的 SQLite 句柄）。
 nonisolated final class PhotoStore: @unchecked Sendable {
 
+    enum StoreError: Error {
+        case photoNotFound
+    }
+
     let directory: URL
     let dbPool: DatabasePool
     private let fm = FileManager.default
@@ -103,6 +112,11 @@ nonisolated final class PhotoStore: @unchecked Sendable {
                 t.add(column: "render_ev_bias", .double).notNull().defaults(to: 0.0)
             }
         }
+        migrator.registerMigration("v3_film_sim_id") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "film_sim_id", .text)
+            }
+        }
         try migrator.migrate(dbPool)
     }
 
@@ -110,9 +124,9 @@ nonisolated final class PhotoStore: @unchecked Sendable {
 
     @discardableResult
     func savePhoto(data: Data, orientation: Int32 = 1, width: Int32 = 0, height: Int32 = 0,
-                   renderEVBias: Float = 0) throws -> PhotoRecord {
+                   renderEVBias: Float = 0, filmSimID: String? = nil) throws -> PhotoRecord {
         let id = UUID().uuidString
-        let fileName = "\(id).heic"
+        let fileName = "\(id).\(Self.fileExtension(for: data))"
         let tmpURL = directory.appendingPathComponent("tmp_\(id)")
         let finalURL = directory.appendingPathComponent(fileName)
 
@@ -135,7 +149,8 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             orientation: orientation,
             width: width,
             height: height,
-            renderEVBias: renderEVBias
+            renderEVBias: renderEVBias,
+            filmSimID: filmSimID
         )
         do {
             try dbPool.write { db in try record.insert(db) }
@@ -163,7 +178,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
 
         let records = try dbPool.read { db in try PhotoRecord.fetchAll(db) }
         let recorded = Set(records.map(\.fileName))
-        let onDisk = Set(names.filter { $0.hasSuffix(".heic") })
+        let onDisk = Set(names.filter(Self.isPhotoFile))
 
         // 有文件无记录：rename 后未提交，删除
         for name in onDisk.subtracting(recorded) {
@@ -192,7 +207,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         var report = ConsistencyReport()
         let records = try dbPool.read { db in try PhotoRecord.fetchAll(db) }
         let names = try fm.contentsOfDirectory(atPath: directory.path)
-        let onDisk = Set(names.filter { $0.hasSuffix(".heic") })
+        let onDisk = Set(names.filter(Self.isPhotoFile))
         let recorded = Set(records.map(\.fileName))
 
         report.recordCount = records.count
@@ -229,6 +244,18 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         try dbPool.read { db in try PhotoRecord.fetchOne(db, key: id) }
     }
 
+    /// 只更新普通模式的非破坏性胶片参数；原图文件与校验值保持原样。
+    func updateFilmSimulation(photoID: String, filmSimID: String?) throws -> PhotoRecord {
+        try dbPool.write { db in
+            guard var record = try PhotoRecord.fetchOne(db, key: photoID) else {
+                throw StoreError.photoNotFound
+            }
+            record.filmSimID = filmSimID
+            try record.update(db)
+            return record
+        }
+    }
+
     /// 读照片文件字节。
     func loadData(_ record: PhotoRecord) throws -> Data {
         try Data(contentsOf: fileURL(for: record))
@@ -242,6 +269,17 @@ nonisolated final class PhotoStore: @unchecked Sendable {
 
     static func sha256Hex(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// AVCapturePhotoSettings 的实际输出可能是 JPEG；扩展名必须与字节格式一致。
+    private static func fileExtension(for data: Data) -> String {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let type = CGImageSourceGetType(source) as String? else { return "heic" }
+        return type == UTType.jpeg.identifier ? "jpg" : "heic"
+    }
+
+    private static func isPhotoFile(_ name: String) -> Bool {
+        name.hasSuffix(".heic") || name.hasSuffix(".jpg") || name.hasSuffix(".jpeg")
     }
 
     /// tmp 写入 + F_FULLFSYNC（供本类与 RollStore 成片落盘共用同一纪律）。

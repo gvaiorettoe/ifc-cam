@@ -3,7 +3,7 @@
 //  IFC Cam
 //
 //  相册（§3.4）：四分类分页——照片 / 旅行 / 图库 / 地图。
-//  照片：普通模式非破坏性照片的占位网格（待接入 PhotoStore 与实时渲染）。
+//  照片：普通模式原图与胶片参数的非破坏性实时渲染。
 //  旅行：手动创建占位（智能建议待专项）。图库：自建相簿占位。
 //  地图：MapKit 足迹钉待接入（决策 #22）。
 //  拍摄中的卷内容在所有入口不可见（决策 #30）——照片页只列普通模式照片。
@@ -18,6 +18,7 @@ struct GalleryView: View {
     }
 
     @Environment(MockRollStore.self) private var store
+    @Environment(NormalPhotoLibrary.self) private var normalPhotos
     @State private var category: Category = .photos
 
     var body: some View {
@@ -56,7 +57,7 @@ struct GalleryView: View {
 
     @ViewBuilder
     private var photosGrid: some View {
-        if store.library.isEmpty {
+        if normalPhotos.photos.isEmpty {
             ContentUnavailableView {
                 Label("gallery.noPhotos", systemImage: "photo.on.rectangle.angled")
             } description: {
@@ -65,20 +66,24 @@ struct GalleryView: View {
         } else {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 2)], spacing: 2) {
-                    ForEach(store.library) { photo in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Color(hue: photo.hue, saturation: 0.5, brightness: 0.8).gradient)
-                            .aspectRatio(1, contentMode: .fit)
-                            .overlay(alignment: .bottomLeading) {
-                                if let simID = photo.filmSimID,
-                                   let stock = FilmStock.allStocks.first(where: { $0.id == simID }) {
-                                    Text(stock.displayName)
-                                        .font(.caption2)
-                                        .foregroundStyle(.white)
-                                        .shadow(radius: 1)
-                                        .padding(4)
+                    ForEach(normalPhotos.photos, id: \.id) { photo in
+                        NavigationLink {
+                            NormalPhotoDetailView(photoID: photo.id)
+                        } label: {
+                            NormalPhotoImage(record: photo, maxPixelSize: 360)
+                                .aspectRatio(1, contentMode: .fit)
+                                .overlay(alignment: .bottomLeading) {
+                                    if let simID = photo.filmSimID,
+                                       let stock = FilmStock.allStocks.first(where: { $0.id == simID }) {
+                                        Text(stock.displayName)
+                                            .font(.caption2)
+                                            .foregroundStyle(.white)
+                                            .shadow(radius: 1)
+                                            .padding(4)
+                                    }
                                 }
-                            }
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(2)
@@ -176,5 +181,6 @@ struct GalleryView: View {
         GalleryView()
     }
     .environment(MockRollStore.preview)
+    .environment(NormalPhotoLibrary())
     .environment(AppSettings())
 }

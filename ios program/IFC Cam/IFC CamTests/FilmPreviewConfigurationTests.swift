@@ -61,4 +61,25 @@ struct FilmPreviewConfigurationTests {
                     "\(stock.id) 通道 \(channel)：GPU=\(actual[channel]) CPU=\(expected.pixels[channel])")
         }
     }
+
+    @Test("相册 GPU LUT 与 CPU 完整管线同源，33/64 LUT 像素差 ≤1/255",
+          arguments: [FilmStock.liunian400, FilmStock.qingfeng400])
+    func galleryMetalGradeMatchesCPU(stock: FilmStock) throws {
+        let configuration = try #require(try FilmPreviewConfiguration.load(for: stock))
+        let sampler = try MetalLUTSampler()
+        var pixels: [Float] = []
+        for y in 0..<16 {
+            for x in 0..<16 {
+                pixels += [Float(x) / 15, Float(y) / 15, Float(x + y) / 30]
+            }
+        }
+        let image = FloatImage(width: 16, height: 16, pixels: pixels)
+        let cpu = Pipeline.process(image, configuration: configuration)
+        let gpu = Pipeline.process(image, configuration: configuration, sampler: sampler)
+        #expect(gpu.status == cpu.status)
+        for index in cpu.image.pixels.indices {
+            #expect(abs(cpu.image.pixels[index] - gpu.image.pixels[index]) <= 1.0 / 255.0,
+                    "\(stock.id) pixel \(index)")
+        }
+    }
 }

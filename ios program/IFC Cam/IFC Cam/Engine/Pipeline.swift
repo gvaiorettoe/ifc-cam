@@ -485,12 +485,22 @@ nonisolated enum Pipeline {
 
     /// 四层管线 + 分级回退。每级失败重跑下一级并重新质检；全部失败保留原图。
     /// QC 在颗粒前执行（随机颗粒会掩盖「输出被压平」的技术错误）。
-    static func process(_ image: FloatImage, configuration: Configuration) -> ProcessResult {
+    static func process(_ image: FloatImage, configuration: Configuration,
+                        sampler: MetalLUTSampler? = nil) -> ProcessResult {
         let profile = configuration.profile
         var reasons: [String] = []
 
+        // 相册显示可把同一份配置的 LUT 采样交给 Metal；GPU 不可用时仍走 CPU 参考路径。
+        func gradeBase(_ input: FloatImage) -> FloatImage {
+            if let sampler,
+               let graded = try? previewGrade(input, configuration: configuration, sampler: sampler) {
+                return graded
+            }
+            return baseGrade(input, configuration: configuration)
+        }
+
         // 第一级：完整管线
-        var x = baseGrade(image, configuration: configuration)
+        var x = gradeBase(image)
         if profile.halationEnabled {
             x = addHalation(x, strength: profile.halationStrength,
                             radius: profile.halationRadius, tint: profile.halationTint)
@@ -504,7 +514,7 @@ nonisolated enum Pipeline {
         reasons.append(contentsOf: r1.reasons)
 
         // 第二级：去质感层（保留 EV/曲线/LUT）
-        let out2 = clipped(baseGrade(image, configuration: configuration))
+        let out2 = clipped(gradeBase(image))
         let r2 = qcCheck(original: image, rendered: out2)
         if r2.passed {
             return ProcessResult(image: out2, status: .noTexture, qcReasons: reasons)
@@ -564,7 +574,10 @@ extension MetalLUTError: LocalizedError {
 
 /// 用 Metal compute shader 手写三线性插值采样 3D LUT（不用 CIFilter 近似）。
 /// 关 fast-math 编译，与 CPU Float32 参考实现对齐。nonisolated：GPU 提交不占主 Actor。
-nonisolated final class MetalLUTSampler {
+nonisolated final class MetalLUTSampler: @unchecked Sendable {
+
+    /// 相册各尺寸重绘共用已编译的 compute pipeline，避免每张图重新编译 shader。
+    static let shared = try? MetalLUTSampler()
 
     let device: MTLDevice
     private let queue: MTLCommandQueue

@@ -5,7 +5,7 @@
 //  普通模式拍摄页（§3.1）：顶栏（闪光灯/实况/半格）→ 取景器 → 底栏三段
 //  （相册缩略图 / 快门 / 胶片模拟入口）。非破坏性存储：原图 + 滤镜参数（决策 #8）。
 //  半格同格选择页待专项；此处为可点通的骨架：
-//  快门产出占位照片入库，左下缩略图即时更新，失败语义留待可靠保存接入。
+//  快门经 F1 PhotoStore 可靠保存原图与胶片 ID，提交成功后更新左下缩略图。
 //
 
 import SwiftUI
@@ -15,7 +15,7 @@ struct NormalCameraView: View {
         case auto, on, off
     }
 
-    @Environment(MockRollStore.self) private var store
+    @Environment(NormalPhotoLibrary.self) private var library
     @StateObject private var camera = CameraController()
     @State private var flash: FlashMode = .auto
     @State private var liveOn = false       // 实况占位（约 3 秒视频待接入，决策 #2）
@@ -28,6 +28,8 @@ struct NormalCameraView: View {
     #endif
     @State private var showSimPicker = false
     @State private var savedPulse = false
+    @State private var isCapturing = false
+    @State private var captureError: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -121,7 +123,7 @@ struct NormalCameraView: View {
             .aspectRatio(3.0 / 4.0, contentMode: .fit)
             .background(.black)
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            if let error = previewError ?? camera.lastError {
+            if let error = captureError ?? previewError ?? camera.lastError ?? library.errorMessage {
                 Text(error)
                     .font(.caption)
                     .foregroundStyle(.white)
@@ -223,14 +225,24 @@ struct NormalCameraView: View {
     private var bottomBar: some View {
         HStack {
             NavigationLink(value: AppRoute.gallery) {
-                LastPhotoThumbnail(photo: store.library.first)
+                Group {
+                    if let record = library.photos.first {
+                        NormalPhotoImage(record: record, maxPixelSize: 160)
+                    } else {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color(.tertiarySystemFill))
+                            .overlay { Image(systemName: "photo.on.rectangle").foregroundStyle(.secondary) }
+                    }
+                }
+                .frame(width: 48, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .frame(width: 64)
             .accessibilityIdentifier("camera.galleryLink")
 
             Spacer()
 
-            Button { shoot() } label: {
+            Button { Task { await shoot() } } label: {
                 ZStack {
                     Circle()
                         .strokeBorder(.primary, lineWidth: 4)
@@ -242,6 +254,7 @@ struct NormalCameraView: View {
             }
             .accessibilityLabel("camera.shutter")
             .accessibilityIdentifier("camera.shutter")
+            .disabled(isCapturing || library.errorMessage != nil)
 
             Spacer()
 
@@ -259,9 +272,23 @@ struct NormalCameraView: View {
         .padding(.vertical, 12)
     }
 
-    private func shoot() {
-        // 待接入：原子写入 + 事务的可靠保存（计划 F1 验证成果）；保存中防重复、失败明确提示。
-        store.captureNormal(filmSimID: filmSim?.id)
+    private func shoot() async {
+        guard !isCapturing else { return }
+        isCapturing = true
+        captureError = nil
+        let selectedFilmID = filmSim?.id
+        defer { isCapturing = false }
+        guard let captured = await camera.capturePhoto() else {
+            captureError = String(localized: "camera.captureNotReady")
+            return
+        }
+        do {
+            try await library.save(captured, filmSimID: selectedFilmID)
+        } catch {
+            captureError = String(localized: "camera.saveFailed")
+            print("[NormalCameraView] save failed: \(error)")
+            return
+        }
         withAnimation(.easeInOut(duration: 0.25)) {
             savedPulse = true
         } completion: {
@@ -270,31 +297,10 @@ struct NormalCameraView: View {
     }
 }
 
-private struct LastPhotoThumbnail: View {
-    let photo: MockPhoto?
-
-    var body: some View {
-        Group {
-            if let photo {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(hue: photo.hue, saturation: 0.5, brightness: 0.8).gradient)
-            } else {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color(.tertiarySystemFill))
-                    .overlay {
-                        Image(systemName: "photo.on.rectangle")
-                            .foregroundStyle(.secondary)
-                    }
-            }
-        }
-        .frame(width: 48, height: 48)
-    }
-}
-
 #Preview {
     NavigationStack {
         NormalCameraView()
     }
-    .environment(MockRollStore.preview)
+    .environment(NormalPhotoLibrary())
     .environment(AppSettings())
 }
