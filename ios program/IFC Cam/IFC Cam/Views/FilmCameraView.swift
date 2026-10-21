@@ -349,12 +349,24 @@ private struct NoteTarget: Identifiable {
 }
 
 /// 半格旁注输入：仅显示画格位置与输入状态，不显示原片（决策 #30）。
+/// 语音随手记（决策 #29/#31，2026-10-22 接入生产 UI）：麦克风按钮起停识别，
+/// 识别文字并入草稿；拒绝/中断/失败都保留已识别文字，拒绝时给中文引导与去设置。
 private struct FrameNoteSheet: View {
     let roll: MockRoll
     let seq: Int
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var text: String
+    /// 语音中枢（懒创建）；baseText = 起录时已有草稿，识别文字并接其后。
+    @State private var voice: VoiceNoteCenter?
+    @State private var baseText = ""
+    @State private var voiceNotice: VoiceNotice?
+
+    private enum VoiceNotice {
+        case denied, kept
+    }
 
     init(roll: MockRoll, seq: Int) {
         self.roll = roll
@@ -375,6 +387,23 @@ private struct FrameNoteSheet: View {
                 Section {
                     TextField("frame.notePlaceholder", text: $text, axis: .vertical)
                         .lineLimit(3...6)
+                    HStack(spacing: 12) {
+                        Button {
+                            Task { await toggleVoice() }
+                        } label: {
+                            Label("frame.noteVoice",
+                                  systemImage: voice?.isRecording == true ? "stop.circle.fill" : "mic")
+                        }
+                        .foregroundStyle(voice?.isRecording == true ? Color.accentColor : .primary)
+                        .accessibilityIdentifier("frame.noteVoice")
+                        if voice?.isRecording == true {
+                            ProgressView()
+                                .controlSize(.small)
+                        }
+                    }
+                    if let voiceNotice {
+                        noticeView(voiceNotice)
+                    }
                 }
             }
             .navigationTitle("frame.noteTitle")
@@ -382,13 +411,97 @@ private struct FrameNoteSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("common.done") {
-                        try? roll.setNote(seq: seq, text: text)
-                        dismiss()
+                        if voice?.isRecording == true {
+                            // 录音中点完成：先收尾识别、并入最终文字，再保存
+                            Task {
+                                await voice?.stop()
+                                mergeRecognized(voice?.state.keptText ?? "")
+                                try? roll.setNote(seq: seq, text: text)
+                                dismiss()
+                            }
+                        } else {
+                            try? roll.setNote(seq: seq, text: text)
+                            dismiss()
+                        }
                     }
                 }
             }
         }
         .presentationDetents([.medium])
+        .onChange(of: voice?.state) { _, newState in
+            guard let newState else { return }
+            switch newState {
+            case .recording, .done:
+                mergeRecognized(newState.keptText)
+                if case .done = newState {
+                    voiceNotice = nil
+                    voice?.reset()
+                }
+            case .denied:
+                mergeRecognized(newState.keptText)
+                voiceNotice = .denied
+            case .interrupted, .failed:
+                mergeRecognized(newState.keptText)
+                voiceNotice = .kept
+            case .idle:
+                break
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 退后台/来电：保留已识别文字（决策 #31）
+            if phase != .active, voice?.isRecording == true {
+                voice?.interrupt()
+            }
+        }
+    }
+
+    /// 起停语音识别。
+    private func toggleVoice() async {
+        if voice?.isRecording == true {
+            await voice?.stop()
+            return
+        }
+        if voice == nil {
+            voice = VoiceNoteCenter(transcriber: SystemSpeechTranscriber())
+        }
+        baseText = text
+        voiceNotice = nil
+        await voice?.start()
+    }
+
+    /// 识别文字并入草稿：接在起录前文字之后（重复应用幂等）。
+    private func mergeRecognized(_ recognized: String) {
+        let trimmed = recognized.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if baseText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            text = trimmed
+        } else {
+            text = baseText + " " + trimmed
+        }
+    }
+
+    @ViewBuilder
+    private func noticeView(_ notice: VoiceNotice) -> some View {
+        switch notice {
+        case .denied:
+            // 拒绝/录音中被撤销授权：中文引导 + 去设置，键盘继续输入
+            HStack(spacing: 8) {
+                Text("frame.noteVoiceDenied")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("common.openSettings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                .font(.caption.weight(.medium))
+            }
+        case .kept:
+            Text("frame.noteVoiceKept")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 
