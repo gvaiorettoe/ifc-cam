@@ -26,31 +26,73 @@ struct CapturedPhoto: Sendable {
     var livePhotoMovieData: Data? = nil
 }
 
-/// 变焦能力与档位分组（对齐决策 D3：广角/标准/长焦分组胶囊 + 双指连续缩放；
-/// 无长焦机型去档但保留数码变焦）。纯数据，分组/夹取逻辑可单测。
+/// 变焦锚点分组（决策 D3/#18：广角/标准/长焦三段胶囊；锚点含数码扩展档，如长焦 8x）。
+struct ZoomGroup: Sendable, Equatable, Identifiable {
+    /// "wide" / "standard" / "tele"。
+    let id: String
+    /// 组内焦段倍数，升序。
+    let anchors: [Double]
+}
+
+/// 变焦能力与档位分组（对齐 Web camera-zoom.js：分组胶囊点按循环 + 双指捏合 ±4% 吸附；
+/// 无长焦机型去长焦档但保留数码变焦）。纯数据，分组/夹取/吸附逻辑可单测。
 struct ZoomCapability: Sendable, Equatable {
-    /// 镜头切换点（虚拟多摄设备暴露，如 [0.5, 1, 2, 5]；单摄为 [1]）。
+    /// 镜头切换点（虚拟多摄设备暴露，如 [0.5, 1, 2, 4]；单摄为 [1]）。
     let switchOverFactors: [Double]
-    /// 数码变焦上限（已按产品质量夹取，非硬件无上限值）。
+    /// 数码变焦上限（已按产品质量夹取：有长焦 8x / 无长焦 4x，对齐 Web maxDigitalZoom）。
     let maxFactor: Double
+    /// 胶囊分组（空组不出现；长焦组在上限允许时追加 8x 数码锚点）。
+    let groups: [ZoomGroup]
 
-    /// 广角档（<1x）。
-    var ultrawide: [Double] { switchOverFactors.filter { $0 < 1 } }
-    /// 标准档（1x 起、长焦前的原生/裁切焦段，含 2x）。
-    var standard: [Double] { switchOverFactors.filter { $0 >= 1 && $0 < 3 } }
-    /// 长焦档（≥3x）；空 = 无长焦机型，界面隐藏长焦档。
-    var telephoto: [Double] { switchOverFactors.filter { $0 >= 3 } }
-    var hasTelephoto: Bool { !telephoto.isEmpty }
+    /// 吸附容差（Web SNAP_RATIO：相对偏差 ±4%）。
+    static let snapRatio = 0.04
 
-    /// 夹取到 [1, maxFactor]（广角机型允许 <1 的下界由调用方按 switchOverFactors 首项处理）。
+    /// 全部吸附锚点（分组顺序 = 广角 → 标准 → 长焦，组内升序）。
+    var allAnchors: [Double] { groups.flatMap(\.anchors) }
+    var hasTelephoto: Bool { groups.contains { $0.id == "tele" } }
+
+    /// 夹取到 [首切换点, maxFactor]。
     func clamp(_ factor: Double) -> Double {
         let lower = switchOverFactors.first ?? 1
         return Swift.min(Swift.max(factor, lower), maxFactor)
     }
 
-    /// 距 factor 最近的切换点（胶囊高亮与吸附显示用）。
-    func nearestSwitchOver(to factor: Double) -> Double? {
-        switchOverFactors.min(by: { abs($0 - factor) < abs($1 - factor) })
+    /// 距 factor 最近的锚点（Web 语义：按相对距离 |a−z|/a 比较）。
+    func nearestAnchor(to factor: Double) -> Double? {
+        allAnchors.min(by: { abs($0 - factor) / $0 < abs($1 - factor) / $1 })
+    }
+
+    /// 吸附判定：最近锚点相对偏差 ≤ ±4% 时返回该锚点，否则 nil。
+    func snappedAnchor(for factor: Double) -> Double? {
+        guard let near = nearestAnchor(to: factor),
+              abs(near - factor) / near <= Self.snapRatio else { return nil }
+        return near
+    }
+
+    /// 胶囊点按目标（Web camera-zoom.js 点击规则）：
+    /// 组未激活 → 组内首焦段；组已激活且多焦段 → 循环到组内下一焦段。
+    func nextInGroup(groupID: String, currentZoom: Double) -> Double? {
+        guard let group = groups.first(where: { $0.id == groupID }),
+              let first = group.anchors.first else { return nil }
+        let isActive = snappedAnchor(for: currentZoom).map { group.anchors.contains($0) } == true
+        guard isActive, group.anchors.count > 1,
+              let index = group.anchors.firstIndex(where: { abs($0 - currentZoom) / $0 <= Self.snapRatio })
+        else { return first }
+        return group.anchors[(index + 1) % group.anchors.count]
+    }
+
+    /// 标称焦段 mm（胶囊与读数显示）：已知倍数取标称值，其余按 24mm 等效换算（Web eqMm）。
+    static func focalMM(for factor: Double) -> Int {
+        switch (factor * 100).rounded() / 100 {
+        case 0.5: return 13
+        case 1: return 24
+        case 2: return 48
+        case 3: return 77
+        case 4: return 100
+        case 5: return 120
+        case 8: return 200
+        default: return Int((24 * factor).rounded())
+        }
     }
 }
 
@@ -63,9 +105,12 @@ final class CameraController: NSObject, ObservableObject {
     /// F2 Step 3：视频帧输出（滤镜预览用），仅在 videoQueue 上回调。
     nonisolated(unsafe) private let videoOutput = AVCaptureVideoDataOutput()
     nonisolated private let videoQueue = DispatchQueue(label: "top.ifccam.app.preview")
-    /// 滤镜预览帧回调（BGRA CVPixelBuffer），在 videoQueue 上调用；nil 时帧直接丢弃。
+    /// 滤镜预览帧回调（BGRA CVPixelBuffer），在 videoQueue 上调用；
+    /// handler 为 nil 时帧仍暂存到 latestPreviewFrame（胶片模拟试片抓帧用）。
     nonisolated private let videoHandlerLock = NSLock()
     nonisolated(unsafe) private var _videoFrameHandler: ((CVPixelBuffer) -> Void)?
+    /// 最近一帧预览像素（BGRA），始终暂存；仅经 videoHandlerLock 读写。
+    nonisolated(unsafe) private var _latestPreviewFrame: CVPixelBuffer?
     nonisolated var videoFrameHandler: ((CVPixelBuffer) -> Void)? {
         get {
             videoHandlerLock.lock()
@@ -77,6 +122,13 @@ final class CameraController: NSObject, ObservableObject {
             _videoFrameHandler = newValue
             videoHandlerLock.unlock()
         }
+    }
+
+    /// 最近一帧预览（试片缩略图用）；无相机硬件或会话未运行时返回 nil。
+    nonisolated func latestPreviewFrame() -> CVPixelBuffer? {
+        videoHandlerLock.lock()
+        defer { videoHandlerLock.unlock() }
+        return _latestPreviewFrame
     }
     /// 仅在 sessionQueue 上读写（含照片回调，见 photoOutput(_:didFinishProcessingPhoto:)）。
     nonisolated(unsafe) private var photoContinuation: CheckedContinuation<CapturedPhoto?, Never>?
@@ -242,7 +294,7 @@ final class CameraController: NSObject, ObservableObject {
         return nil
     }
 
-    /// 从设备组装变焦能力：切换点排序去重（含 1x），数码上限夹在 15x 以内。
+    /// 从设备组装变焦能力：切换点排序去重（含 1x），分组与上限按 Web 配置口径生成。
     nonisolated static func makeZoomCapability(device: AVCaptureDevice) -> ZoomCapability {
         makeZoomCapability(
             switchOvers: device.virtualDeviceSwitchOverVideoZoomFactors.map(\.doubleValue),
@@ -250,13 +302,27 @@ final class CameraController: NSObject, ObservableObject {
         )
     }
 
-    /// 纯逻辑版（测试用）：切换点排序去重、保证含 1x、上限取 min(硬件, 15)。
+    /// 纯逻辑版（测试用）：切换点排序去重、保证含 1x；
+    /// 数码上限对齐 Web DEVICE_PROFILES——有长焦机型 8x（200mm 端）、无长焦机型 4x，
+    /// 上限不低于最高镜头切换点（地板规则）；分组 = 广角(<1) / 标准(1..<3) / 长焦(≥3)，
+    /// 长焦组在上限达到 8x 时追加 8x 数码锚点（Web pro 配置的 200mm 档）。
     nonisolated static func makeZoomCapability(switchOvers: [Double], hardwareMax: CGFloat) -> ZoomCapability {
         var factors = Set(switchOvers.map { ($0 * 100).rounded() / 100 })
         factors.insert(1)
         let sorted = factors.sorted()
-        let maxFactor = Swift.min(Double(hardwareMax), 15)
-        return ZoomCapability(switchOverFactors: sorted, maxFactor: Swift.max(maxFactor, sorted.last ?? 1))
+        let hasTelephoto = sorted.contains { $0 >= 3 }
+        let cap = Swift.min(Double(hardwareMax), hasTelephoto ? 8 : 4)
+        let maxFactor = Swift.max(cap, sorted.last ?? 1)
+
+        var groups: [ZoomGroup] = []
+        let wide = sorted.filter { $0 < 1 }
+        if !wide.isEmpty { groups.append(ZoomGroup(id: "wide", anchors: wide)) }
+        let standard = sorted.filter { $0 >= 1 && $0 < 3 }
+        if !standard.isEmpty { groups.append(ZoomGroup(id: "standard", anchors: standard)) }
+        var telephoto = sorted.filter { $0 >= 3 }
+        if !telephoto.isEmpty, maxFactor >= 8, !telephoto.contains(8) { telephoto.append(8) }
+        if !telephoto.isEmpty { groups.append(ZoomGroup(id: "tele", anchors: telephoto)) }
+        return ZoomCapability(switchOverFactors: sorted, maxFactor: maxFactor, groups: groups)
     }
 
     /// 设置变焦倍数（夹取到能力范围）；返回实际生效值。无相机硬件时返回 1 且不产生效果。
@@ -405,8 +471,12 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         didOutput sampleBuffer: CMSampleBuffer,
         from connection: AVCaptureConnection
     ) {
-        guard let handler = videoFrameHandler,
-              let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        handler(pixelBuffer)
+        guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        // 始终暂存最近一帧（试片抓帧不依赖滤镜预览是否开启），再转发给预览回调。
+        videoHandlerLock.lock()
+        _latestPreviewFrame = pixelBuffer
+        let handler = _videoFrameHandler
+        videoHandlerLock.unlock()
+        handler?(pixelBuffer)
     }
 }

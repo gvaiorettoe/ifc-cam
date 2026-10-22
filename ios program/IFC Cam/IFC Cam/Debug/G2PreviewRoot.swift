@@ -42,6 +42,8 @@ struct G2PreviewRoot: View {
                     ShelfView()
                 case .gallery:
                     GalleryView()
+                case .normalTwin(let photoID):
+                    TwinNoteView(photoID: photoID)
                 case .settings:
                     SettingsView()
                 case .rollDetail(let rollID):

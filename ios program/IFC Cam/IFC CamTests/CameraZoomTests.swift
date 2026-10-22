@@ -2,79 +2,129 @@
 //  CameraZoomTests.swift
 //  IFC CamTests
 //
-//  变焦能力分组与夹取（决策 D3：广角/标准/长焦分组；无长焦机型去档留数码变焦）：
-//  ① 三摄机 [0.5, 1, 2, 5]：三档分组正确、上限夹 15、含 1x
-//  ② 单摄机（无切换点）：只有 1x、无长焦档、数码变焦上限仍在
-//  ③ 双摄广角机 [0.5, 1, 2]：无长焦档（2x 归标准）
-//  ④ 夹取：低于首项 / 高于上限 / 档间值保留
-//  ⑤ 焦段标签：整数去小数、一位小数保留
+//  变焦能力分组、吸附与点按循环（对齐 Web camera-zoom.js）：
+//  ① 三摄机 [0.5, 1, 2, 4]：广角/标准/长焦三组，长焦组追加 8x 数码锚点，上限 8
+//  ② 单摄机：只有标准档、上限 4（对齐 Web standard 配置）
+//  ③ 双摄广角机 [0.5, 1, 2]：无长焦档、上限 4
+//  ④ 上限地板规则：不低于最高镜头切换点
+//  ⑤ 夹取 / 相对距离最近锚点 / ±4% 吸附 / 组内循环
+//  ⑥ 标称焦段 mm 映射与 24mm 等效换算回落
 //
 
 import Foundation
 import Testing
 @testable import IFC_Cam
 
-@Suite("变焦能力分组与夹取")
+@Suite("变焦能力分组、吸附与循环")
 struct CameraZoomTests {
 
-    @Test("三摄机：三档分组、上限夹 15、必含 1x")
+    @Test("三摄机 [0.5,1,2,4]：三组分组、长焦含 8x 数码锚点、上限 8")
     func tripleCamera() {
-        let cap = CameraController.makeZoomCapability(switchOvers: [2, 0.5, 5], hardwareMax: 123)
-        #expect(cap.switchOverFactors == [0.5, 1, 2, 5])
-        #expect(cap.ultrawide == [0.5])
-        #expect(cap.standard == [1, 2])
-        #expect(cap.telephoto == [5])
-        #expect(cap.hasTelephoto == true)
-        #expect(cap.maxFactor == 15)
+        let cap = CameraController.makeZoomCapability(switchOvers: [2, 0.5, 4], hardwareMax: 123)
+        #expect(cap.switchOverFactors == [0.5, 1, 2, 4])
+        #expect(cap.groups == [
+            ZoomGroup(id: "wide", anchors: [0.5]),
+            ZoomGroup(id: "standard", anchors: [1, 2]),
+            ZoomGroup(id: "tele", anchors: [4, 8]),
+        ])
+        #expect(cap.allAnchors == [0.5, 1, 2, 4, 8])
+        #expect(cap.hasTelephoto)
+        #expect(cap.maxFactor == 8)
     }
 
-    @Test("单摄机：仅 1x、无长焦档、数码上限保留")
+    @Test("5x 长焦机 [0.5,1,2,5]：长焦组 [5,8]、上限 8")
+    func telephoto5xCamera() {
+        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 5], hardwareMax: 123)
+        #expect(cap.groups.last == ZoomGroup(id: "tele", anchors: [5, 8]))
+        #expect(cap.maxFactor == 8)
+    }
+
+    @Test("单摄机：仅标准档 [1]、无长焦、上限 4")
     func singleCamera() {
         let cap = CameraController.makeZoomCapability(switchOvers: [], hardwareMax: 16)
         #expect(cap.switchOverFactors == [1])
-        #expect(cap.ultrawide.isEmpty)
-        #expect(cap.standard == [1])
-        #expect(cap.hasTelephoto == false)
-        #expect(cap.maxFactor == 15)
+        #expect(cap.groups == [ZoomGroup(id: "standard", anchors: [1])])
+        #expect(!cap.hasTelephoto)
+        #expect(cap.maxFactor == 4)
     }
 
-    @Test("双摄广角机：2x 归标准档、无长焦档")
+    @Test("双摄广角机 [0.5,1,2]：无长焦档、上限 4")
     func dualWideCamera() {
         let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 2], hardwareMax: 90)
-        #expect(cap.switchOverFactors == [0.5, 1, 2])
-        #expect(cap.telephoto.isEmpty)
-        #expect(cap.hasTelephoto == false)
+        #expect(cap.groups == [
+            ZoomGroup(id: "wide", anchors: [0.5]),
+            ZoomGroup(id: "standard", anchors: [1, 2]),
+        ])
+        #expect(!cap.hasTelephoto)
+        #expect(cap.maxFactor == 4)
     }
 
-    @Test("硬件上限不足 15x 时取硬件值；切换点超过上限时上限不低于最高焦段")
+    @Test("上限地板规则：硬件不足时取硬件值，且上限不低于最高切换点")
     func maxFactorRules() {
-        let capped = CameraController.makeZoomCapability(switchOvers: [1], hardwareMax: 8)
-        #expect(capped.maxFactor == 8)
-        let teleFirst = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 5], hardwareMax: 3)
-        #expect(teleFirst.maxFactor == 5)
+        let capped = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 5], hardwareMax: 3)
+        #expect(capped.maxFactor == 5)
+        // 上限未达 8 时不追加 8x 数码锚点
+        #expect(capped.groups.last == ZoomGroup(id: "tele", anchors: [5]))
     }
 
     @Test("夹取：低于首项回首项、高于上限回上限、档间值原样保留")
     func clamping() {
-        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 5], hardwareMax: 123)
+        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 4], hardwareMax: 123)
         #expect(cap.clamp(0.2) == 0.5)
-        #expect(cap.clamp(99) == 15)
+        #expect(cap.clamp(99) == 8)
         #expect(cap.clamp(1.7) == 1.7)
     }
 
-    @Test("最近切换点：胶囊高亮跟随连续缩放")
-    func nearest() {
-        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 5], hardwareMax: 123)
-        #expect(cap.nearestSwitchOver(to: 1.2) == 1)
-        #expect(cap.nearestSwitchOver(to: 3.4) == 2)
-        #expect(cap.nearestSwitchOver(to: 3.6) == 5)
+    @Test("最近锚点：按相对距离 |a−z|/a 比较（Web nearestAnchor）")
+    func nearestAnchor() {
+        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 4], hardwareMax: 123)
+        #expect(cap.nearestAnchor(to: 1.2) == 1)
+        #expect(cap.nearestAnchor(to: 3.4) == 4)
+        #expect(cap.nearestAnchor(to: 3.6) == 4)
+        #expect(cap.nearestAnchor(to: 6.9) == 8)
+        #expect(cap.nearestAnchor(to: 0.55) == 0.5)
     }
 
-    @Test("焦段标签：整数去小数点、小数保留")
-    func labels() {
-        #expect(NormalCameraView.zoomLabel(1) == "1×")
-        #expect(NormalCameraView.zoomLabel(0.5) == "0.5×")
-        #expect(NormalCameraView.zoomLabel(2) == "2×")
-        #expect(NormalCameraView.zoomLabel(2.5) == "2.5×")
+    @Test("吸附判定：相对偏差 ±4% 内吸到锚点，之外不吸")
+    func snapping() {
+        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 4], hardwareMax: 123)
+        #expect(cap.snappedAnchor(for: 1.03) == 1)
+        #expect(cap.snappedAnchor(for: 1.05) == nil)
+        #expect(cap.snappedAnchor(for: 0.519) == 0.5)
+        #expect(cap.snappedAnchor(for: 0.521) == nil)
+        #expect(cap.snappedAnchor(for: 7.7) == 8)
+        #expect(cap.snappedAnchor(for: 7.6) == nil)
+    }
+
+    @Test("胶囊点按：未激活进组内首焦段，已激活在组内循环（Web click 规则）")
+    func groupCycling() {
+        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 4], hardwareMax: 123)
+        // 标准组：1 ↔ 2 循环
+        #expect(cap.nextInGroup(groupID: "standard", currentZoom: 1) == 2)
+        #expect(cap.nextInGroup(groupID: "standard", currentZoom: 2) == 1)
+        // 长焦组：未激活（当前 1x）→ 首焦段 4；4 → 8；8 → 4
+        #expect(cap.nextInGroup(groupID: "tele", currentZoom: 1) == 4)
+        #expect(cap.nextInGroup(groupID: "tele", currentZoom: 4) == 8)
+        #expect(cap.nextInGroup(groupID: "tele", currentZoom: 8) == 4)
+        // 未吸附（捏合中途）点广角 → 首焦段 0.5；单焦段组再点仍回首焦段
+        #expect(cap.nextInGroup(groupID: "wide", currentZoom: 1.3) == 0.5)
+        #expect(cap.nextInGroup(groupID: "wide", currentZoom: 0.5) == 0.5)
+        // 未知组与单摄机
+        #expect(cap.nextInGroup(groupID: "nope", currentZoom: 1) == nil)
+        let single = CameraController.makeZoomCapability(switchOvers: [], hardwareMax: 16)
+        #expect(single.nextInGroup(groupID: "standard", currentZoom: 1) == 1)
+    }
+
+    @Test("标称焦段：已知倍数取标称 mm，其余按 24mm 等效换算")
+    func focalMM() {
+        #expect(ZoomCapability.focalMM(for: 0.5) == 13)
+        #expect(ZoomCapability.focalMM(for: 1) == 24)
+        #expect(ZoomCapability.focalMM(for: 2) == 48)
+        #expect(ZoomCapability.focalMM(for: 3) == 77)
+        #expect(ZoomCapability.focalMM(for: 4) == 100)
+        #expect(ZoomCapability.focalMM(for: 5) == 120)
+        #expect(ZoomCapability.focalMM(for: 8) == 200)
+        #expect(ZoomCapability.focalMM(for: 1.3) == 31)
+        #expect(ZoomCapability.focalMM(for: 2.5) == 60)
     }
 }

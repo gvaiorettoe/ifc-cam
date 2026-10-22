@@ -12,6 +12,7 @@ struct NormalPhotoDetailView: View {
     @State private var selectedPhotoID: String
     @State private var pagingLocked = false
     @State private var changeError: String?
+    @State private var showNoteEditor = false
 
     init(photoID: String, photoIDs: [String]? = nil) {
         self.photoID = photoID
@@ -32,7 +33,7 @@ struct NormalPhotoDetailView: View {
 
     var body: some View {
         Group {
-            if selectedRecord != nil {
+            if let record = selectedRecord {
                 GeometryReader { geometry in
                     TabView(selection: $selectedPhotoID) {
                         ForEach(visiblePhotos, id: \.id) { record in
@@ -47,8 +48,32 @@ struct NormalPhotoDetailView: View {
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     .scrollDisabled(pagingLocked)
                 }
+                // 半格「记录一下」旁注展示（§3.1）：有文字的片在底部贴一条，点按可编辑
+                .overlay(alignment: .bottom) {
+                    if let note = record.note, !note.isEmpty {
+                        Button { showNoteEditor = true } label: {
+                            Text(note)
+                                .font(.callout)
+                                .lineLimit(3)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 9)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 12)
+                        .accessibilityIdentifier("detail.noteBanner")
+                    }
+                }
                 .onChange(of: selectedPhotoID) { _, _ in pagingLocked = false }
                 .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { showNoteEditor = true } label: {
+                            Label("twin.recordNote", systemImage: "text.bubble")
+                        }
+                        .accessibilityIdentifier("detail.noteEdit")
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("camera.noFilter") { selectFilm(nil) }
@@ -59,6 +84,9 @@ struct NormalPhotoDetailView: View {
                             Label("camera.filmSim", systemImage: "camera.filters")
                         }
                     }
+                }
+                .sheet(isPresented: $showNoteEditor) {
+                    NoteEditSheet(photoID: selectedPhotoID)
                 }
             } else {
                 ContentUnavailableView("gallery.noPhotos", systemImage: "photo")

@@ -35,6 +35,10 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var longitude: Double?
     /// 地点名反解析缓存（决策 #22：缓存，不频繁反解析）。
     var locationName: String?
+    /// 半格「记录一下」旁注（§3.1）；nil/空串 = 未写。只存文字，语音不落盘（决策 #31）。
+    var note: String?
+    /// 半格同格分组 ID：同格两张照片共享同一 UUID；nil = 135 画幅单张。
+    var halfframeGroupID: String?
 
     static let databaseTableName = "photos"
 
@@ -47,6 +51,8 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
         case liveVideoName = "live_video_name"
         case latitude, longitude
         case locationName = "location_name"
+        case note
+        case halfframeGroupID = "halfframe_group_id"
     }
 }
 
@@ -230,6 +236,14 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             }
             try db.execute(sql: "UPDATE photos SET taken_at = createdAt WHERE taken_at IS NULL")
         }
+        // §3.1 半格·随拍随记：旁注文字与同格分组 ID（同格两张共享同一 UUID）。
+        migrator.registerMigration("v8_halfframe_note") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "note", .text)
+                t.add(column: "halfframe_group_id", .text)
+            }
+            try db.create(index: "idx_photos_halfframe_group", on: "photos", columns: ["halfframe_group_id"])
+        }
         try migrator.migrate(dbPool)
     }
 
@@ -239,7 +253,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
     func savePhoto(data: Data, orientation: Int32 = 1, width: Int32 = 0, height: Int32 = 0,
                    renderEVBias: Float = 0, filmSimID: String? = nil,
                    liveVideoData: Data? = nil, location: LocationFix? = nil,
-                   takenAt: Date? = nil) throws -> PhotoRecord {
+                   takenAt: Date? = nil, halfframeGroupID: String? = nil) throws -> PhotoRecord {
         let id = UUID().uuidString
         // 决策 #22：有定位时把 GPS 写入 EXIF（像素直拷不改；合并失败退回原数据，不阻断保存）。
         let photoData: Data
@@ -272,7 +286,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
                 id: id, fileName: fileName, tmpURL: tmpURL, finalURL: finalURL,
                 data: photoData, orientation: orientation, width: width, height: height,
                 renderEVBias: renderEVBias, filmSimID: filmSimID, liveVideoName: liveVideoName,
-                location: location, takenAt: takenAt
+                location: location, takenAt: takenAt, halfframeGroupID: halfframeGroupID
             )
         } catch {
             // 照片写入/改名/DB 提交任一步失败：配对视频一并回滚
@@ -291,7 +305,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         id: String, fileName: String, tmpURL: URL, finalURL: URL,
         data: Data, orientation: Int32, width: Int32, height: Int32,
         renderEVBias: Float, filmSimID: String?, liveVideoName: String?,
-        location: LocationFix?, takenAt: Date?
+        location: LocationFix?, takenAt: Date?, halfframeGroupID: String?
     ) throws -> PhotoRecord {
         // 1) 写 tmp + F_FULLFSYNC（APFS 掉电屏障）
         try Self.writeWithFullSync(data, to: tmpURL)
@@ -318,7 +332,9 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             liveVideoName: liveVideoName,
             latitude: location?.latitude,
             longitude: location?.longitude,
-            locationName: nil
+            locationName: nil,
+            note: nil,
+            halfframeGroupID: halfframeGroupID
         )
         do {
             try dbPool.write { db in try record.insert(db) }
@@ -489,6 +505,57 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             try record.update(db)
             return record
         }
+    }
+
+    /// 写入半格「记录一下」旁注（§3.1：只存文字；空串归一为 nil）。
+    @discardableResult
+    func updateNote(photoID: String, note: String?) throws -> PhotoRecord {
+        let cleaned = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try dbPool.write { db in
+            guard var record = try PhotoRecord.fetchOne(db, key: photoID) else {
+                throw StoreError.photoNotFound
+            }
+            record.note = (cleaned?.isEmpty == false) ? cleaned : nil
+            try record.update(db)
+            return record
+        }
+    }
+
+    /// 设置/清除半格同格分组 ID（「保存为 135 画幅」= 清掉分组）。
+    @discardableResult
+    func assignHalfframeGroup(photoID: String, groupID: String?) throws -> PhotoRecord {
+        try dbPool.write { db in
+            guard var record = try PhotoRecord.fetchOne(db, key: photoID) else {
+                throw StoreError.photoNotFound
+            }
+            record.halfframeGroupID = groupID
+            try record.update(db)
+            return record
+        }
+    }
+
+    /// 同格照片查询：按拍摄/落库时间升序（第一张在前）。
+    func pairedPhotos(groupID: String) throws -> [PhotoRecord] {
+        try dbPool.read { db in
+            try PhotoRecord
+                .filter(Column("halfframe_group_id") == groupID)
+                .order(Column("createdAt"))
+                .fetchAll(db)
+        }
+    }
+
+    /// 删除照片：记录 + 原图文件 + 实况配对视频一起移除（memory_entries 外键级联）。
+    /// 供半格「放弃这张照片」；删除后目录 fsync，与保存同一持久化纪律。
+    func deletePhoto(id: String) throws {
+        guard let record = try photo(id: id) else { throw StoreError.photoNotFound }
+        try dbPool.write { db in
+            _ = try PhotoRecord.filter(Column("id") == id).deleteAll(db)
+        }
+        try? fm.removeItem(at: directory.appendingPathComponent(record.fileName))
+        if let liveVideoName = record.liveVideoName {
+            try? fm.removeItem(at: directory.appendingPathComponent(liveVideoName))
+        }
+        try? Self.fullSync(directory: directory)
     }
 
     /// 足迹点查询（决策 #22）：有经纬度的照片，按拍摄时间升序。

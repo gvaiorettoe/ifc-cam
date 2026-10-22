@@ -62,6 +62,10 @@ final class AppSettings {
         static let sounds = "settings.sounds"
         static let haptics = "settings.haptics"
         static let reduceMotion = "settings.reduceMotion"
+        /// 普通模式偏好（对齐 Web localStorage：normal.film / normal.live / normal.halfMode）。
+        static let normalFilmSimID = "normal.filmSimID"
+        static let normalLiveOn = "normal.liveOn"
+        static let normalHalfMode = "normal.halfMode"
     }
 
     private let defaults: UserDefaults
@@ -98,6 +102,24 @@ final class AppSettings {
     var reduceMotion: Bool {
         didSet { defaults.set(reduceMotion, forKey: Key.reduceMotion) }
     }
+    /// 普通模式当前胶片模拟（nil = 无滤镜；Web 选择器只选卷，去滤镜在详情页做）。
+    var normalFilmSimID: String? {
+        didSet {
+            if let normalFilmSimID {
+                defaults.set(normalFilmSimID, forKey: Key.normalFilmSimID)
+            } else {
+                defaults.removeObject(forKey: Key.normalFilmSimID)
+            }
+        }
+    }
+    /// 普通模式实况开关（决策 #2）。
+    var normalLiveOn: Bool {
+        didSet { defaults.set(normalLiveOn, forKey: Key.normalLiveOn) }
+    }
+    /// 普通模式半格开关（true = 半格相机；Web 存 "twin"/"full" 字符串，原生侧归一为 Bool）。
+    var normalHalfMode: Bool {
+        didSet { defaults.set(normalHalfMode, forKey: Key.normalHalfMode) }
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -110,6 +132,9 @@ final class AppSettings {
         self.sounds = defaults.object(forKey: Key.sounds) as? Bool ?? true
         self.haptics = defaults.object(forKey: Key.haptics) as? Bool ?? true
         self.reduceMotion = defaults.bool(forKey: Key.reduceMotion)
+        self.normalFilmSimID = defaults.string(forKey: Key.normalFilmSimID)
+        self.normalLiveOn = defaults.bool(forKey: Key.normalLiveOn)
+        self.normalHalfMode = defaults.bool(forKey: Key.normalHalfMode)
     }
 
     var theme: AppTheme {

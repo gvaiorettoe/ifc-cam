@@ -46,6 +46,11 @@ nonisolated enum ImageCodec {
         return try decode(image)
     }
 
+    /// CGImage → FloatImage（试片缩略图等内存位图入口；与 decode 同一逐字节语义）。
+    static func floatImage(from image: CGImage) throws -> FloatImage {
+        try decode(image)
+    }
+
     private static func decode(_ image: CGImage) throws -> FloatImage {
         let width = image.width
         let height = image.height
@@ -123,6 +128,22 @@ nonisolated enum ImageCodec {
 
     /// FloatImage → HEIF Data（clip → ×255 截断量化，与 Web 成片落盘语义一致）。
     static func encodeHEIF(_ image: FloatImage) throws -> Data {
+        let cgImage = try makeCGImage(image)
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data as CFMutableData, UTType.heic.identifier as CFString, 1, nil)
+        else { throw ImageCodecError.destinationFailed }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        guard CGImageDestinationFinalize(destination) else { throw ImageCodecError.encodeFailed }
+        return data as Data
+    }
+
+    /// FloatImage → CGImage（试片缩略图回显用；量化语义与 encodeHEIF 相同）。
+    static func cgImage(from image: FloatImage) throws -> CGImage {
+        try makeCGImage(image)
+    }
+
+    private static func makeCGImage(_ image: FloatImage) throws -> CGImage {
         let width = image.width
         let height = image.height
         let rgb = image.quantizedRGB8()
@@ -140,12 +161,6 @@ nonisolated enum ImageCodec {
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
               let cgImage = context.makeImage()
         else { throw ImageCodecError.contextCreationFailed }
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(
-            data as CFMutableData, UTType.heic.identifier as CFString, 1, nil)
-        else { throw ImageCodecError.destinationFailed }
-        CGImageDestinationAddImage(destination, cgImage, nil)
-        guard CGImageDestinationFinalize(destination) else { throw ImageCodecError.encodeFailed }
-        return data as Data
+        return cgImage
     }
 }

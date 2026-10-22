@@ -18,6 +18,8 @@ enum AppRoute: Hashable {
     case gallery
     case settings
     case rollDetail(Int64)
+    /// 半格同格选择页（§3.1：半格拍完第一张进入；参数为第一张的照片 ID）。
+    case normalTwin(photoID: String)
     /// 回忆列表（按日分组）。
     case memories
     /// 某段回忆的照片详情（参数为 MemoryGroup.id）。
@@ -61,6 +63,8 @@ struct ContentView: View {
                         ShelfView()
                     case .gallery:
                         GalleryView()
+                    case .normalTwin(let photoID):
+                        TwinNoteView(photoID: photoID)
                     case .settings:
                         SettingsView()
                     case .rollDetail(let rollID):

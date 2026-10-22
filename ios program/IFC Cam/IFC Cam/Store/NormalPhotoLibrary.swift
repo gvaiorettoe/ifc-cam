@@ -29,8 +29,10 @@ final class NormalPhotoLibrary {
 
     /// 仅在 F1 原子写入及数据库提交成功后，才让照片出现在 UI。
     /// location 非 nil 时写入 EXIF 与记录列（决策 #22 足迹；导出系统相册不带，决策 #21）。
+    /// halfframeGroupID 非 nil 时本张归入该半格同格组（§3.1 随拍随记）。
     @discardableResult
-    func save(_ capture: CapturedPhoto, filmSimID: String?, location: LocationFix? = nil) async throws -> PhotoRecord {
+    func save(_ capture: CapturedPhoto, filmSimID: String?, location: LocationFix? = nil,
+              halfframeGroupID: String? = nil) async throws -> PhotoRecord {
         guard let photoStore else { throw LibraryError.unavailable }
         let record = try await Task.detached(priority: .userInitiated) {
             try photoStore.savePhoto(
@@ -42,11 +44,54 @@ final class NormalPhotoLibrary {
                 filmSimID: filmSimID,
                 liveVideoData: capture.livePhotoMovieData,
                 location: location,
-                takenAt: .now   // 本机拍摄：拍摄时间 = 落库此刻（W6 四类时间戳独立）
+                takenAt: .now,   // 本机拍摄：拍摄时间 = 落库此刻（W6 四类时间戳独立）
+                halfframeGroupID: halfframeGroupID
             )
         }.value
         photos.insert(record, at: 0)
         return record
+    }
+
+    /// 半格「记录一下」旁注写库并刷新内存列表（空串归一为 nil）。
+    func updateNote(photoID: String, note: String?) async throws {
+        guard let photoStore else { throw LibraryError.unavailable }
+        let updated = try await Task.detached(priority: .userInitiated) {
+            try photoStore.updateNote(photoID: photoID, note: note)
+        }.value
+        if let index = photos.firstIndex(where: { $0.id == photoID }) {
+            photos[index] = updated
+        }
+    }
+
+    /// 设置/清除半格同格分组（「保存为 135 画幅」= 清分组，照片保留）。
+    func assignHalfframeGroup(photoID: String, groupID: String?) async throws {
+        guard let photoStore else { throw LibraryError.unavailable }
+        let updated = try await Task.detached(priority: .userInitiated) {
+            try photoStore.assignHalfframeGroup(photoID: photoID, groupID: groupID)
+        }.value
+        if let index = photos.firstIndex(where: { $0.id == photoID }) {
+            photos[index] = updated
+        }
+    }
+
+    /// 同格另一张照片（半格再拍一张配对查询）。
+    func pairedPhotos(groupID: String) async throws -> [PhotoRecord] {
+        guard let photoStore else { throw LibraryError.unavailable }
+        return try await Task.detached(priority: .userInitiated) {
+            try photoStore.pairedPhotos(groupID: groupID)
+        }.value
+    }
+
+    /// 删除照片（半格「放弃这张照片」）：记录、原图、实况配对视频与落盘成片一并移除。
+    func delete(photoID: String) async throws {
+        guard let photoStore else { throw LibraryError.unavailable }
+        try await Task.detached(priority: .userInitiated) {
+            try photoStore.deletePhoto(id: photoID)
+        }.value
+        removeFinalFiles(photoID: photoID)
+        renderedCache = renderedCache.filter { !$0.key.hasPrefix("\(photoID)|") }
+        photos.removeAll { $0.id == photoID }
+        memoryEntriesByPhotoID.removeValue(forKey: photoID)
     }
 
     /// 足迹库取数口（决策 #22）：供 FootprintLibrary 共用同一 PhotoStore。
