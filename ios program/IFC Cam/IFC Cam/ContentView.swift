@@ -22,6 +22,8 @@ enum AppRoute: Hashable {
     case memories
     /// 某段回忆的照片详情（参数为 MemoryGroup.id）。
     case memoryDetail(String)
+    /// 旅行详情（参数为 Trip.id）。
+    case tripDetail(String)
     /// 技术验证页（调试）：真机相机采集 + PhotoStore 可靠保存验证。
     case lab
 }
@@ -65,6 +67,8 @@ struct ContentView: View {
                         MemoriesView()
                     case .memoryDetail(let groupID):
                         MemoryDetailView(groupID: groupID)
+                    case .tripDetail(let tripID):
+                        TripDetailView(tripID: tripID)
                     case .lab:
                         LabView()
                     }
@@ -78,5 +82,8 @@ struct ContentView: View {
     ContentView()
         .environment(RollLibrary.preview)
         .environment(MockRollStore.preview)
+        .environment(NormalPhotoLibrary())
+        .environment(TripCenter(library: NormalPhotoLibrary()))
+        .environment(MemoryCenter(library: NormalPhotoLibrary()))
         .environment(AppSettings())
 }

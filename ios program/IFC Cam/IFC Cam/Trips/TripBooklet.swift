@@ -69,14 +69,16 @@ nonisolated enum TripBookletLayout {
     }
 
     /// 照片按日历日分组（拍摄时间升序；地点名取当日第一条非空缓存名）。
+    /// 拍摄时间口径（W6）：takenAt 优先，无则落库时间 createdAt。
     static func dayGroups(for photos: [PhotoRecord],
                           dateLabel: (Date) -> String) -> [TripDayGroup] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        let sorted = photos.sorted { $0.createdAt < $1.createdAt }
+        func taken(_ photo: PhotoRecord) -> Date { photo.takenAt ?? photo.createdAt }
+        let sorted = photos.sorted { taken($0) < taken($1) }
         var groups: [TripDayGroup] = []
         for photo in sorted {
-            let day = calendar.startOfDay(for: photo.createdAt)
+            let day = calendar.startOfDay(for: taken(photo))
             let label = dateLabel(day)
             if let last = groups.last, last.dateLabel == label {
                 let place = last.placeLabel ?? photo.locationName

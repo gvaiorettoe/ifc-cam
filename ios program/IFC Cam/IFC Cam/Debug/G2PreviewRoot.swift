@@ -50,6 +50,8 @@ struct G2PreviewRoot: View {
                     MemoriesView()
                 case .memoryDetail(let groupID):
                     MemoryDetailView(groupID: groupID)
+                case .tripDetail(let tripID):
+                    TripDetailView(tripID: tripID)
                 case .lab:
                     LabView()
                 }

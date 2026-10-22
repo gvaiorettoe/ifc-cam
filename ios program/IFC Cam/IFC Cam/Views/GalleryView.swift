@@ -20,7 +20,9 @@ struct GalleryView: View {
 
     @Environment(MockRollStore.self) private var store
     @Environment(NormalPhotoLibrary.self) private var normalPhotos
+    @Environment(TripCenter.self) private var tripCenter
     @State private var category: Category = .photos
+    @State private var showTripCreate = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,6 +40,10 @@ struct GalleryView: View {
         .background(Color(.systemBackground))
         .navigationTitle("home.album")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showTripCreate) {
+            TripCreateSheet()
+                .environment(tripCenter)
+        }
     }
 
     @ViewBuilder
@@ -92,47 +98,45 @@ struct GalleryView: View {
         }
     }
 
-    // MARK: - 旅行（手动创建占位；智能检测建议待专项，决策 #6）
+    // MARK: - 旅行（真实 TripStore；手动创建为主，决策 #6；智能建议 UI 待专项）
 
     @ViewBuilder
     private var tripsPage: some View {
-        if store.trips.isEmpty {
+        if tripCenter.trips.isEmpty {
             ContentUnavailableView {
                 Label("gallery.noTrips", systemImage: "suitcase")
             } description: {
                 Text("gallery.noTripsHint")
             } actions: {
-                Button(action: addSampleTrip) {
+                Button { showTripCreate = true } label: {
                     Label("gallery.newTrip", systemImage: "plus")
                 }
+                .accessibilityIdentifier("gallery.newTrip")
             }
         } else {
             List {
-                ForEach(store.trips) { trip in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(trip.name)
-                            .font(.subheadline.weight(.medium))
-                        Text("\(trip.startDate.formatted(date: .abbreviated, time: .omitted)) – \(trip.endDate.formatted(date: .abbreviated, time: .omitted))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                ForEach(tripCenter.trips) { trip in
+                    NavigationLink(value: AppRoute.tripDetail(trip.id)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(trip.name)
+                                .font(.subheadline.weight(.medium))
+                            Text("\(trip.startDate.formatted(date: .abbreviated, time: .omitted)) – \(trip.endDate.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("trip.photoCount \(tripCenter.photoCount(in: trip))")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
                     }
+                    .accessibilityIdentifier("gallery.tripLink")
                 }
-                Button(action: addSampleTrip) {
+                Button { showTripCreate = true } label: {
                     Label("gallery.newTrip", systemImage: "plus")
                 }
+                .accessibilityIdentifier("gallery.newTrip")
             }
             .listStyle(.plain)
         }
-    }
-
-    private func addSampleTrip() {
-        // mock 创建；待接入旅行数据层（补录/移出/自动归入）
-        let now = Date.now
-        store.trips.append(MockTrip(
-            name: String(localized: "gallery.sampleTrip"),
-            startDate: now,
-            endDate: now.addingTimeInterval(3 * 24 * 3600)
-        ))
     }
 
     // MARK: - 图库（自建相簿占位）
@@ -170,6 +174,47 @@ struct GalleryView: View {
 
     private var mapPage: some View {
         FootprintMapPage(photoStore: normalPhotos.store)
+    }
+}
+
+/// 新建旅行（最小常规表单：名称 + 起止日期；决策 #6 手动创建为主）。
+private struct TripCreateSheet: View {
+    @Environment(TripCenter.self) private var tripCenter
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var startDate = Date.now
+    @State private var endDate = Date.now
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("trip.nameLabel", text: $name)
+                }
+                Section {
+                    DatePicker("trip.startDate", selection: $startDate, displayedComponents: .date)
+                    DatePicker("trip.endDate", selection: $endDate, displayedComponents: .date)
+                }
+            }
+            .navigationTitle("gallery.newTrip")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common.done") {
+                        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !clean.isEmpty else { return }
+                        _ = try? tripCenter.createTrip(
+                            name: clean, startDate: startDate, endDate: max(endDate, startDate))
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("trip.create.confirm")
+                }
+            }
+        }
     }
 }
 
@@ -220,5 +265,6 @@ private struct FootprintMapPage: View {
     }
     .environment(MockRollStore.preview)
     .environment(NormalPhotoLibrary())
+    .environment(TripCenter(library: NormalPhotoLibrary()))
     .environment(AppSettings())
 }

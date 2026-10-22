@@ -20,6 +20,8 @@ struct IFC_CamApp: App {
     @State private var library: RollLibrary
     /// 回忆会话层（持久化记录 + 状态位；挂在普通模式照片库上）。
     @State private var memories: MemoryCenter
+    /// 旅行会话层（真实 TripStore；小册生成入口）。
+    @State private var trips: TripCenter
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -41,6 +43,7 @@ struct IFC_CamApp: App {
         let normalPhotos = NormalPhotoLibrary()
         _normalPhotos = State(initialValue: normalPhotos)
         _memories = State(initialValue: MemoryCenter(library: normalPhotos))
+        _trips = State(initialValue: TripCenter(library: normalPhotos))
     }
 
     var body: some Scene {
@@ -50,6 +53,7 @@ struct IFC_CamApp: App {
                 .environment(library)
                 .environment(normalPhotos)
                 .environment(memories)
+                .environment(trips)
                 .environment(settings)
                 .environment(library.developCenter)
                 .environment(\.locale, settings.resolvedLocale)

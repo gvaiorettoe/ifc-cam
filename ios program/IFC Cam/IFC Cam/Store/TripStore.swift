@@ -17,7 +17,7 @@ import Foundation
 import GRDB
 
 /// 一次旅行。
-struct Trip: Codable, FetchableRecord, PersistableRecord, Sendable, Equatable {
+struct Trip: Codable, FetchableRecord, PersistableRecord, Sendable, Equatable, Identifiable {
     var id: String
     var name: String
     /// 起止日期（含首尾两天，按日历日比较）。
@@ -160,20 +160,20 @@ nonisolated final class TripStore: @unchecked Sendable {
     /// 旅行内照片（拍摄时间升序）：
     /// 手动指派（trip_id = 本旅行）优先；未指派时按拍摄日落入起止日期自动归入；
     /// trip_id 为空串 = 手动移出，不参与。
+    /// 拍摄时间口径（W6）：COALESCE(taken_at, createdAt)——导入件按 EXIF 原时间归入。
     func photos(in trip: Trip) throws -> [PhotoRecord] {
         guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: trip.endDate) else {
             throw TripStoreError.invalidDateRange
         }
         return try dbPool.read { db in
-            try PhotoRecord
-                .filter(
-                    Column("trip_id") == trip.id ||
-                    (Column("trip_id") == nil &&
-                     Column("createdAt") >= trip.startDate &&
-                     Column("createdAt") < dayEnd)
-                )
-                .order(Column("createdAt"))
-                .fetchAll(db)
+            try PhotoRecord.fetchAll(db, sql: """
+                SELECT * FROM photos
+                WHERE trip_id = ?
+                   OR (trip_id IS NULL
+                       AND COALESCE(taken_at, createdAt) >= ?
+                       AND COALESCE(taken_at, createdAt) < ?)
+                ORDER BY COALESCE(taken_at, createdAt)
+                """, arguments: [trip.id, trip.startDate, dayEnd])
         }
     }
 
