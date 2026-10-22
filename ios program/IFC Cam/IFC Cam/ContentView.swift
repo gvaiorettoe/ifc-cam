@@ -26,6 +26,8 @@ enum AppRoute: Hashable {
     case tripDetail(String)
     /// 技术验证页（调试）：真机相机采集 + PhotoStore 可靠保存验证。
     case lab
+    /// 账号与同步（计划 E 客户端）。
+    case accountSync
 }
 
 @MainActor
@@ -71,6 +73,8 @@ struct ContentView: View {
                         TripDetailView(tripID: tripID)
                     case .lab:
                         LabView()
+                    case .accountSync:
+                        AccountSyncView()
                     }
                 }
         }

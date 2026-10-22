@@ -1,0 +1,616 @@
+# IFC Cam 云同步契约（OpenAPI 3.1）
+#
+# 本文件是服务端实现的唯一真源（single source of truth）。
+# 计划 E / 待办清单 E3：客户端代码先行、接口全部就绪；服务端部署与真实联调后置。
+#
+# 总则：
+# - 除标注「公开」的端点外，一律要求 `Authorization: Bearer <accessJWT>`。
+# - 游客模式纯客户端：无账号、不触网（设计文档 D11）。
+# - 时间一律 RFC 3339 / ISO 8601 UTC；字节量为整数 bytes。
+# - 所有错误响应统一 ErrorResponse schema；HTTP 状态码语义见各端点。
+openapi: 3.1.0
+info:
+  title: IFC Cam Cloud API
+  version: 0.1.0
+  description: |
+    IFC Cam（ifccam.top）账号与云同步契约。
+    同步为**手动单选**（用户挑选要同步的卷/照片；无自动后台同步）。
+    冲突规则：last-writer-wins by (version, deviceOrigin 字典序决胜)；
+    同版本 tombstone 恒胜 update；tombstone 版本更高时胜过一切低版本 update。
+    配额记账：按内容哈希（path-key）去重、按差额记账（算法见 QuotaLedger 说明与 README）。
+servers:
+  - url: https://api.ifccam.top
+    description: 生产（占位；部署后置）
+  - url: http://localhost:8000
+    description: 本地开发（IFC_DEV_MODE=1 时开发能力开启）
+
+paths:
+  # ============================================================ 认证
+  /auth/email/code:
+    post:
+      summary: 发送邮箱验证码（6 位数字，10 分钟有效）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "200":
+          description: 已发送。IFC_DEV_MODE=1 时响应带 devCode（联调便利，生产绝不下发）。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sent: { type: boolean }
+                  devCode: { type: string, description: 仅 IFC_DEV_MODE=1 }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /auth/email/verify:
+      post:
+        summary: 验证码换 JWT（access + refresh）
+        requestBody:
+          required: true
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email, code]
+                properties:
+                  email: { type: string, format: email }
+                  code: { type: string, pattern: "^[0-9]{6}$" }
+        responses:
+          "200":
+            description: 验证通过
+            content:
+              application/json:
+                schema: { $ref: "#/components/schemas/TokenPair" }
+          "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/apple:
+    post:
+      summary: Sign in with Apple（identity token 换 JWT）
+      description: |
+        生产：按 Apple 公钥（JWKS）验证 identityToken 签名与 audience/issuer。
+        本地开发（IFC_DEV_MODE=1）：接受可配置 stub token（见 README）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identityToken]
+              properties:
+                identityToken: { type: string, description: ASAuthorizationAppleIDCredential.identityToken (JWT) }
+                fullName: { type: string, description: 首次授权时的用户全名（可空） }
+      responses:
+        "200":
+          description: 验证通过
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/refresh:
+    post:
+      summary: 刷新 access token（refresh token 轮换：旧 refresh 立即作废）
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        "200":
+          description: 新令牌对
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/logout:
+    post:
+      summary: 登出（吊销当前 refresh token；access 短期自然过期）
+      responses:
+        "200":
+          description: 已登出
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { ok: { type: boolean } }
+
+  /auth/bind/email:
+    post:
+      summary: 互绑：为当前账号绑定邮箱（验证邮箱验证码后绑定）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, pattern: "^[0-9]{6}$" }
+      responses:
+        "200":
+          description: 绑定完成
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountProfile" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /auth/bind/apple:
+    post:
+      summary: 互绑：为当前账号绑定 Apple 凭证
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identityToken]
+              properties:
+                identityToken: { type: string }
+      responses:
+        "200":
+          description: 绑定完成
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountProfile" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ============================================================ 同步（手动单选）
+  /sync/manifest:
+    get:
+      summary: 账号对象清单（增量：since 版本之后有变化的对象）
+      description: |
+        每对象返回 {uuid, kind, version, deviceOrigin, deleted, byteSize, contentHash}。
+        kind ∈ roll | photo | rendered。deleted=true 为 tombstone。
+        since 为客户端已见的最大版本游标（无则全量）。
+      parameters:
+        - name: since
+          in: query
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: 清单
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [objects, serverTime]
+                properties:
+                  objects:
+                    type: array
+                    items: { $ref: "#/components/schemas/SyncObjectMeta" }
+                  serverTime: { type: string, format: date-time }
+
+  /sync/objects:
+    post:
+      summary: 上传对象（元数据 + 字节；uuid+version 幂等）
+      description: |
+        幂等：同一 (uuid, version) 重复上传返回 200 且内容不变（以首个到达为准）。
+        metadata JSON 随字节同传（multipart/form-data：part "meta" + part "bytes"）。
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [meta, bytes]
+              properties:
+                meta:
+                  $ref: "#/components/schemas/SyncObjectUploadMeta"
+                bytes:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: 已受理（含冲突裁决结果）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uuid, version, accepted]
+                properties:
+                  uuid: { type: string }
+                  version: { type: integer }
+                  accepted:
+                    type: boolean
+                    description: false = 被冲突规则拒绝（对端版本更新或为 tombstone）
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/QuotaExceeded" }
+
+  /sync/objects/{uuid}:
+    get:
+      summary: 下载对象字节
+      parameters:
+        - name: uuid
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: 对象字节（Content-Type 按 kind；meta 经响应头 X-IFC-Meta 返回 JSON）
+          content:
+            application/octet-stream: {}
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410":
+          description: 已删除（tombstone）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /sync/delete:
+    post:
+      summary: 删除对象（生成 tombstone；墓碑恒胜同版本 update）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uuid, version]
+              properties:
+                uuid: { type: string }
+                version: { type: integer, description: 删除基于的当前版本；服务端落 tombstone 版本 = version+1 }
+      responses:
+        "200":
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uuid: { type: string }
+                  version: { type: integer }
+                  deleted: { type: boolean }
+
+  # ============================================================ 配额
+  /quota:
+    get:
+      summary: 配额查询
+      description: |
+        usedBytes 算法（按内容去重、按差额记账）：
+        账号内全部未删除对象按 contentHash 去重——同一内容多对象引用只计一次；
+        上传新对象时若其 contentHash 已存在于账号 → 记账增量 0；
+        删除对象时仅当无其他存活对象引用同一 contentHash 才回收其 byteSize。
+        客户端 QuotaLedger 镜像同一算法。
+      responses:
+        "200":
+          description: 配额
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plan, usedBytes, capBytes]
+                properties:
+                  plan: { $ref: "#/components/schemas/PlanID" }
+                  usedBytes: { type: integer }
+                  capBytes: { type: integer }
+
+  # ============================================================ 套餐与 IAP
+  /plans:
+    get:
+      summary: 套餐清单
+      security: []
+      responses:
+        "200":
+          description: 套餐
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plans]
+                properties:
+                  plans:
+                    type: array
+                    items: { $ref: "#/components/schemas/Plan" }
+
+  /iap/verify:
+    post:
+      summary: StoreKit 2 签名交易验证（JWS → 权益）
+      description: |
+        生产：按 Apple 根证书链验证 JWS 并解析 transaction。
+        本地开发（IFC_DEV_MODE=1）：接受可配置 stub JWS（见 README）。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [signedTransaction]
+              properties:
+                signedTransaction: { type: string, description: StoreKit 2 jwsRepresentation }
+      responses:
+        "200":
+          description: 权益状态
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Entitlement" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  # ============================================================ 兑换码（E4）
+  /redeem:
+    post:
+      summary: 兑换码 → 权益绑定
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  description: IFC-XXXX-XXXX-XXXX（Crockford-ish base32，不含 0/O/1/I/L）
+      responses:
+        "200":
+          description: 兑换成功，返回权益
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Entitlement" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: 已被兑换/已撤销
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /admin/codes:
+    post:
+      summary: 生成兑换码批次（管理端，X-IFC-Admin-Token 头）
+      parameters:
+        - name: X-IFC-Admin-Token
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count, plan, durationDays]
+              properties:
+                count: { type: integer, minimum: 1, maximum: 1000 }
+                plan: { $ref: "#/components/schemas/PlanID" }
+                durationDays: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: 生成的码清单
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  codes:
+                    type: array
+                    items: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /admin/codes/{code}:
+    get:
+      summary: 查验兑换码（管理端）
+      parameters:
+        - name: X-IFC-Admin-Token
+          in: header
+          required: true
+          schema: { type: string }
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: 码详情
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RedemptionCode" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /admin/codes/{code}/revoke:
+    post:
+      summary: 撤销兑换码（管理端；已兑换的码撤销不影响既得权益，仅挡未兑换使用）
+      parameters:
+        - name: X-IFC-Admin-Token
+          in: header
+          required: true
+          schema: { type: string }
+        - name: code
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: 已撤销
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RedemptionCode" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ============================================================ 账号
+  /account:
+    get:
+      summary: 账号档案（资料/套餐/绑定/设备）
+      responses:
+        "200":
+          description: 档案
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountProfile" }
+
+  /account/delete:
+    post:
+      summary: 注销账号（7 天宽限期：graceEndsAt 之前可撤销）
+      responses:
+        "200":
+          description: 已排期（宽限期 7 天）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountProfile" }
+    delete:
+      summary: 宽限期内撤销注销
+      responses:
+        "200":
+          description: 已撤销
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountProfile" }
+        "409":
+          description: 已过宽限期（账号已删除）
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+components:
+  schemas:
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, expiresIn]
+      properties:
+        accessToken: { type: string, description: JWT，15 分钟有效 }
+        refreshToken: { type: string, description: 30 天有效，轮换制 }
+        expiresIn: { type: integer, description: access token 秒数 }
+        account: { $ref: "#/components/schemas/AccountProfile" }
+
+    AccountProfile:
+      type: object
+      required: [id, plan, bindings, devices, deletionScheduledAt]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        appleSubject: { type: string }
+        plan: { $ref: "#/components/schemas/PlanID" }
+        planExpiresAt: { type: string, format: date-time }
+        bindings:
+          type: array
+          items: { type: string, enum: [email, apple] }
+        devices:
+          type: array
+          items:
+            type: object
+            properties:
+              deviceOrigin: { type: string }
+              lastSeenAt: { type: string, format: date-time }
+        deletionScheduledAt:
+          type: [string, "null"]
+          format: date-time
+          description: 非 null = 注销排期中（7 天宽限，graceEndsAt = 该时刻）
+
+    SyncObjectMeta:
+      type: object
+      required: [uuid, kind, version, deviceOrigin, deleted, byteSize, contentHash]
+      properties:
+        uuid: { type: string }
+        kind: { type: string, enum: [roll, photo, rendered] }
+        version: { type: integer, minimum: 1 }
+        deviceOrigin: { type: string, description: 设备来源 id（冲突字典序决胜） }
+        deleted: { type: boolean }
+        byteSize: { type: integer }
+        contentHash: { type: string, description: sha256 hex（配额去重的 path-key） }
+
+    SyncObjectUploadMeta:
+      type: object
+      required: [uuid, kind, version, deviceOrigin, byteSize, contentHash]
+      properties:
+        uuid: { type: string }
+        kind: { type: string, enum: [roll, photo, rendered] }
+        version: { type: integer, minimum: 1 }
+        deviceOrigin: { type: string }
+        byteSize: { type: integer }
+        contentHash: { type: string }
+        rollMeta:
+          type: object
+          description: kind=roll 时的卷快照（卷字段 + 帧清单 + 引用照片 uuid）
+
+    PlanID:
+      type: string
+      enum: [free, standard, pro]
+
+    Plan:
+      type: object
+      required: [id, capBytes, losslessOriginals, priceCNYMonthly]
+      properties:
+        id: { $ref: "#/components/schemas/PlanID" }
+        capBytes: { type: integer, description: standard=20GB；pro=无损原底（上限同 20GB 占位，权益见 losslessOriginals） }
+        losslessOriginals: { type: boolean }
+        priceCNYMonthly: { type: number, description: standard=6 }
+        productID:
+          type: string
+          description: App Store 产品 id（top.ifccam.app.plan.standard.monthly / .pro.monthly）
+
+    Entitlement:
+      type: object
+      required: [plan, source, validUntil]
+      properties:
+        plan: { $ref: "#/components/schemas/PlanID" }
+        source: { type: string, enum: [iap, redeem, admin] }
+        validUntil: { type: string, format: date-time }
+        originalTransactionId: { type: string }
+
+    RedemptionCode:
+      type: object
+      required: [code, plan, durationDays, status, createdAt]
+      properties:
+        code: { type: string }
+        plan: { $ref: "#/components/schemas/PlanID" }
+        durationDays: { type: integer }
+        status: { type: string, enum: [active, redeemed, revoked] }
+        createdAt: { type: string, format: date-time }
+        redeemedBy: { type: string }
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+
+  responses:
+    Unauthorized:
+      description: 未认证/令牌无效
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    BadRequest:
+      description: 参数错误
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: 不存在
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Conflict:
+      description: 冲突（绑定已存在/码已兑换等）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    RateLimited:
+      description: 触发限流
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    QuotaExceeded:
+      description: 超出配额
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }

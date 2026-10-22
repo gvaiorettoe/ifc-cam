@@ -54,6 +54,8 @@ struct G2PreviewRoot: View {
                     TripDetailView(tripID: tripID)
                 case .lab:
                     LabView()
+                case .accountSync:
+                    AccountSyncView()
                 }
             }
         }

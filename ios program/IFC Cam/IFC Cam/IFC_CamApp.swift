@@ -22,6 +22,8 @@ struct IFC_CamApp: App {
     @State private var memories: MemoryCenter
     /// 旅行会话层（真实 TripStore；小册生成入口）。
     @State private var trips: TripCenter
+    /// 账号与同步会话层（计划 E；游客默认，登录自愿增强）。
+    @State private var account: AccountCenter
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -44,6 +46,8 @@ struct IFC_CamApp: App {
         _normalPhotos = State(initialValue: normalPhotos)
         _memories = State(initialValue: MemoryCenter(library: normalPhotos))
         _trips = State(initialValue: TripCenter(library: normalPhotos))
+        _account = State(initialValue: AccountCenter.production(
+            library: library, normalPhotos: normalPhotos))
     }
 
     var body: some Scene {
@@ -54,6 +58,7 @@ struct IFC_CamApp: App {
                 .environment(normalPhotos)
                 .environment(memories)
                 .environment(trips)
+                .environment(account)
                 .environment(settings)
                 .environment(library.developCenter)
                 .environment(\.locale, settings.resolvedLocale)

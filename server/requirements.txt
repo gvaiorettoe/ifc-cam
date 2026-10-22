@@ -1,0 +1,10 @@
+# IFC Cam 服务端（计划 E）依赖
+# 运行：pip install -r server/requirements.txt
+# 启动：cd server && IFC_DEV_MODE=1 uvicorn app.main:app --port 8000
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9   # FastAPI Form/File（multipart 上传）硬依赖
+
+# 契约测试（server/tests/）
+pytest>=8
+httpx>=0.27               # TestClient 传输层

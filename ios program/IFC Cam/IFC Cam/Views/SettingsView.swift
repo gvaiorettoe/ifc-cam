@@ -53,6 +53,11 @@ struct SettingsView: View {
                 Text("settings.cloudNote")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                // 账号与同步（计划 E 客户端；游客默认不触网）
+                NavigationLink(value: AppRoute.accountSync) {
+                    Text("settings.accountSync")
+                }
+                .accessibilityIdentifier("settings.accountSync")
                 LabeledContent("settings.version", value: "0.1.0")
             } header: {
                 Text("settings.about")
