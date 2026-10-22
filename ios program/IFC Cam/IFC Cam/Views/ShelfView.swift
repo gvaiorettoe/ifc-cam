@@ -8,8 +8,11 @@
 //  罐体为圆柱纸标罐（长高比 1.71、卷名随柱面弯曲），点选先取出、片头向右甩出再导航。
 //  减少动态效果跳过位移；长按多选/拖动排序（Web G1 修订 #3）仍待专项。
 //  底片可见性：拍摄中/冲扫中的卷只显示卷名/日期/计数/状态（决策 #30）。
+//  导入（D4/D5②/D9 + W5）：系统 PhotosPicker 免授权多选 → ImportRollSheet 表单，
+//  引擎见 Store/ImportEngine.swift（排序/验证/草稿续导/负片翻正/失联占位）。
 //
 
+import PhotosUI
 import SwiftUI
 
 struct ShelfView: View {
@@ -24,6 +27,11 @@ struct ShelfView: View {
     @State private var didPickInitialScope = false
     @State private var extractingRollID: Int64?
     @State private var extractionTask: Task<Void, Never>?
+    /// 导入：新选图暂存中 / 待打开的表单上下文 / 杀进程续导草稿。
+    @State private var importPicks: [PhotosPickerItem] = []
+    @State private var importContext: ImportSheetContext?
+    @State private var resumeDraft: ImportDraft?
+    @State private var showResumePrompt = false
 
     /// 一整架的容量：5 列 × 3 行，一页就一整个大架子。
     private let cabinetCapacity = 15
@@ -60,6 +68,43 @@ struct ShelfView: View {
         .onChange(of: scope) { cancelExtraction() }
         .onChange(of: query) { cancelExtraction() }
         .onDisappear(perform: cancelExtraction)
+        .onChange(of: importPicks) { _, picks in
+            // 选图完成：立即建草稿开表单（暂存相在表单内逐张推进，杀进程可续导）
+            guard !picks.isEmpty, let engine = library.importEngine else {
+                importPicks = []
+                return
+            }
+            let defaultName = String(localized: "import.defaultName")
+            if let draft = try? engine.beginDraft(
+                name: defaultName,
+                format: .full,
+                identifiers: picks.map(\.itemIdentifier)
+            ) {
+                importContext = ImportSheetContext(draft: draft, picks: picks)
+            }
+            importPicks = []
+        }
+        .sheet(item: $importContext) { context in
+            ImportRollSheet(context: context)
+                .environment(library)
+        }
+        .onAppear { checkImportResume() }
+        .alert("import.resumeTitle", isPresented: $showResumePrompt) {
+            Button("import.resumeContinue") {
+                if let resumeDraft {
+                    importContext = ImportSheetContext(draft: resumeDraft, picks: nil)
+                }
+                resumeDraft = nil
+            }
+            Button("import.resumeDiscard", role: .destructive) {
+                if let resumeDraft {
+                    library.discardImportDraft(resumeDraft)
+                }
+                resumeDraft = nil
+            }
+        } message: {
+            Text("import.resumeBody")
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -75,8 +120,13 @@ struct ShelfView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            // 导入真实胶卷（≤36 张可排序、导入即封卷、不调色，决策 #4）——入口占位，待接入 PHPicker 与档案表单
-            Button {} label: {
+            // 导入真实胶卷（导入即封卷、不调色；D4 容量放开至 200 张硬上限）——
+            // 系统 PhotosPicker 进程外选图，无需相册授权
+            PhotosPicker(
+                selection: $importPicks,
+                maxSelectionCount: ImportEngine.hardPhotoCap,
+                matching: .images
+            ) {
                 Label("shelf.importRoll", systemImage: "plus")
                     .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
@@ -86,7 +136,17 @@ struct ShelfView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
             .background(.bar)
-            .disabled(true)
+            .disabled(library.importEngine == nil)
+            .accessibilityIdentifier("shelf.importRoll")
+        }
+    }
+
+    /// 杀进程续导：发现未完成草稿时给「继续 / 放弃」（同一时间至多一份）。
+    private func checkImportResume() {
+        guard importContext == nil, resumeDraft == nil, !showResumePrompt else { return }
+        if let draft = library.pendingImportDraft {
+            resumeDraft = draft
+            showResumePrompt = true
         }
     }
 

@@ -36,9 +36,10 @@ enum UITestFixture {
 
     /// 建库前调用：夹具模式清空生产数据目录（仅 DEBUG，真机 Release 无此路径）。
     static func resetStoreDirectoriesIfRequested() {
-        guard UITestFixtureMode.current != nil else { return }
+        // G2 预览/走查同样要求确定性起点（克隆模拟器可能继承底座机的残留数据）
+        guard UITestFixtureMode.current != nil || G2PreviewMode.current != nil else { return }
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        for name in ["rolls", "photos"] {
+        for name in ["rolls", "photos", "imports"] {
             try? FileManager.default.removeItem(at: docs.appendingPathComponent(name, isDirectory: true))
         }
     }

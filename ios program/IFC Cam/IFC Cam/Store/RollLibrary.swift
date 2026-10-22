@@ -62,6 +62,8 @@ final class RollLibrary {
     let photoStore: PhotoStore
     /// 冲扫中枢（nil 仅存在于预览/纯状态机测试：封卷动作退化为不写任务）。
     let developCenter: DevelopCenter?
+    /// 导入引擎（草稿暂存 + 可读后封卷；nil 时导入入口隐藏——仅兜底装配）。
+    let importEngine: ImportEngine?
 
     /// 卷列表缓存（最新在前，对齐 mock 的 insert(at: 0) 语义）。
     private(set) var rolls: [Roll] = []
@@ -72,10 +74,12 @@ final class RollLibrary {
 
     private var watchTask: Task<Void, Never>?
 
-    init(rollStore: RollStore, photoStore: PhotoStore, developCenter: DevelopCenter?) {
+    init(rollStore: RollStore, photoStore: PhotoStore, developCenter: DevelopCenter?,
+         importEngine: ImportEngine? = nil) {
         self.rollStore = rollStore
         self.photoStore = photoStore
         self.developCenter = developCenter
+        self.importEngine = importEngine
         refresh()
         startWatchingDevelop()
     }
@@ -97,7 +101,8 @@ final class RollLibrary {
         return RollLibrary(
             rollStore: stores.rollStore,
             photoStore: stores.photoStore,
-            developCenter: .production(rollStore: stores.rollStore, photoStore: stores.photoStore)
+            developCenter: .production(rollStore: stores.rollStore, photoStore: stores.photoStore),
+            importEngine: ImportEngine.production()
         )
     }
 
@@ -108,7 +113,9 @@ final class RollLibrary {
         // 临时目录几乎不会失败；失败时无界面可用数据层，直接暴露装配错误
         let rollStore = try! RollStore(directory: root.appendingPathComponent("rolls", isDirectory: true))
         let photoStore = try! PhotoStore(directory: root.appendingPathComponent("photos", isDirectory: true))
-        return RollLibrary(rollStore: rollStore, photoStore: photoStore, developCenter: nil)
+        let importEngine = try? ImportEngine(directory: root.appendingPathComponent("imports", isDirectory: true))
+        return RollLibrary(rollStore: rollStore, photoStore: photoStore, developCenter: nil,
+                           importEngine: importEngine)
     }
 
     // MARK: - 查询
@@ -367,6 +374,28 @@ final class RollLibrary {
         await startDevelop(rollID: rollID)
     }
 
+    // MARK: - 导入真实胶卷（W5：草稿暂存 / 可读后封卷 / 失联占位）
+
+    /// 未完成导入草稿（杀进程续导入口；同一时间至多一份）。
+    var pendingImportDraft: ImportDraft? {
+        importEngine?.incompleteDraft()
+    }
+
+    /// 封卷入架：可读后封卷（引擎复验兜底）→ 清理草稿 → 刷新列表。
+    @discardableResult
+    func finalizeImport(_ draft: ImportDraft) throws -> Roll {
+        guard let importEngine else { throw RollError.sealed }
+        let rollID = try importEngine.createRoll(from: draft, rollStore: rollStore, photoStore: photoStore)
+        importEngine.deleteDraft(draft)
+        refresh()
+        return roll(rollID)!
+    }
+
+    /// 放弃草稿：清理暂存目录。
+    func discardImportDraft(_ draft: ImportDraft) {
+        importEngine?.deleteDraft(draft)
+    }
+
     // MARK: - 冲扫进度跟随
 
     /// 轮询中枢泵状态：泵运行期间与收尾后刷新卷/任务缓存，架徽标与进度条随之更新。
@@ -399,7 +428,9 @@ extension RollLibrary {
         // 预览装配失败 = 引擎/文件系统级问题，直接暴露
         let rollStore = try! RollStore(directory: root.appendingPathComponent("rolls", isDirectory: true))
         let photoStore = try! PhotoStore(directory: root.appendingPathComponent("photos", isDirectory: true))
-        let library = RollLibrary(rollStore: rollStore, photoStore: photoStore, developCenter: nil)
+        let importEngine = try? ImportEngine(directory: root.appendingPathComponent("imports", isDirectory: true))
+        let library = RollLibrary(rollStore: rollStore, photoStore: photoStore, developCenter: nil,
+                                  importEngine: importEngine)
         RollLibrarySeed.seedPreview(rollStore: rollStore, photoStore: photoStore)
         library.refresh()
         return library
