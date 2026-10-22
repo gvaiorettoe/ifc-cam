@@ -2,37 +2,35 @@
 //  MemoriesView.swift
 //  IFC Cam
 //
-//  回忆列表与详情（Web /memories 的原生对应，按日分组基线）。
-//  封面与原图都从 NormalPhotoLibrary 实时重建，不改原图、不引入网络服务。
-//  详情支持组内翻页、文字/贴图记录与历史；右上角可进入限定范围的照片详情。
+//  回忆列表与详情（回忆六件套的视图层）：
+//  列表分区——那年今日 / 我的回忆（手动）/ 往日时光（按日）；
+//  回忆为持久化记录（MemoryStore），seenAt 首浮现与 isSaved 收藏状态位随记录走；
+//  详情（按日/那年今日）沿用组内翻页 + 文字/贴图记录布局，新增收藏切换与 Ken Burns 幻灯片入口；
+//  手动回忆详情支持改名/删除/增删照片（② CRUD）。
+//  决策 #30：照片池只含普通模式照片；拍摄中/冲扫中胶卷内容永不进回忆。
 //
 
 import SwiftUI
 
 struct MemoriesView: View {
     @Environment(NormalPhotoLibrary.self) private var library
+    @Environment(MemoryCenter.self) private var center
     @Environment(\.locale) private var locale
 
-    private var groups: [MemoryGroup] {
-        MemoryGrouper.groups(from: library.photos)
-    }
+    @State private var showCreatePicker = false
 
     var body: some View {
         Group {
-            if groups.isEmpty {
+            if center.memories.isEmpty {
                 ContentUnavailableView {
                     Label("noMemories", systemImage: "photo.on.rectangle.angled")
                 }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        ForEach(groups) { group in
-                            NavigationLink(value: AppRoute.memoryDetail(group.id)) {
-                                MemoryGroupCard(group: group, locale: locale)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("memories.group.\(group.id)")
-                        }
+                        section(title: "memory.sectionOnThisDay", records: center.onThisDay)
+                        section(title: "memory.sectionManual", records: center.manual)
+                        section(title: "memory.sectionDays", records: center.dayGroups)
                     }
                     .padding()
                 }
@@ -41,49 +39,139 @@ struct MemoriesView: View {
         .background(Color(.systemBackground))
         .navigationTitle("memories")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showCreatePicker = true } label: {
+                    Image(systemName: "plus")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("memory.create")
+                .accessibilityIdentifier("memory.create")
+            }
+        }
+        .sheet(isPresented: $showCreatePicker) {
+            MemoryPhotoPickerSheet(title: "memory.create") { ids in
+                guard let record = center.createManual(
+                    title: String(localized: "memory.manualDefault"), photoIDs: ids)
+                else { return }
+                _ = record
+            }
+            .environment(library)
+        }
+        .task { center.refresh() }
+    }
+
+    @ViewBuilder
+    private func section(title: LocalizedStringKey, records: [MemoryRecord]) -> some View {
+        if !records.isEmpty {
+            Text(title)
+                .font(.headline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
+            ForEach(records) { record in
+                NavigationLink(value: AppRoute.memoryDetail(record.id)) {
+                    MemoryRecordCard(
+                        record: record,
+                        cover: center.photos(for: record).first,
+                        locale: locale
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("memories.group.\(record.id)")
+                .onAppear { center.markSeen(record.id) }
+            }
+        }
     }
 }
 
-/// 回忆组卡片（Web .memory-card：1.55 宽高比、封面满幅、底部渐变压字）。
-private struct MemoryGroupCard: View {
-    let group: MemoryGroup
+/// 回忆卡（沿用 .memory-card 口径：1.55 宽高比、封面满幅、底部渐变压字）。
+private struct MemoryRecordCard: View {
+    let record: MemoryRecord
+    let cover: PhotoRecord?
     let locale: Locale
 
     var body: some View {
-        NormalPhotoImage(record: group.photos[0], maxPixelSize: 720)
-            .aspectRatio(1.55, contentMode: .fit)
-            .overlay(alignment: .bottom) {
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.55)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
+        Group {
+            if let cover {
+                NormalPhotoImage(record: cover, maxPixelSize: 720)
+            } else {
+                Rectangle().fill(Color(.tertiarySystemFill))
             }
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(group.day.formatted(
-                        Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
-                    ))
+        }
+        .aspectRatio(1.55, contentMode: .fit)
+        .overlay(alignment: .bottom) {
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.55)],
+                startPoint: .center,
+                endPoint: .bottom
+            )
+        }
+        .overlay(alignment: .bottomLeading) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
                     .font(.title3.weight(.semibold))
-                    Text("memories.photoCount \(group.photos.count)")
-                        .font(.caption)
-                        .opacity(0.8)
-                }
-                .foregroundStyle(.white)
-                .shadow(radius: 2)
-                .padding(18)
+                Text("memories.photoCount \(record.photoIDs.count)")
+                    .font(.caption)
+                    .opacity(0.8)
             }
-            .clipShape(.rect(cornerRadius: 17))
-            .accessibilityElement(children: .combine)
+            .foregroundStyle(.white)
+            .shadow(radius: 2)
+            .padding(18)
+        }
+        .overlay(alignment: .topTrailing) {
+            if record.isSaved {
+                Image(systemName: "bookmark.fill")
+                    .foregroundStyle(.white)
+                    .shadow(radius: 2)
+                    .padding(14)
+            }
+        }
+        .clipShape(.rect(cornerRadius: 17))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: String {
+        switch record.kind {
+        case "onThisDay":
+            let year = Calendar.current.component(.year, from: record.day)
+            return String(localized: "memory.onThisDayTitle \(year)")
+        case "manual":
+            return record.title
+        default:
+            return record.day.formatted(
+                Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale))
+        }
     }
 }
 
-/// 回忆详情：从库里实时解析该组（拍摄/换滤镜后口径始终一致），
-/// 组不存在（如照片被清理）时回到空态而不是死页。
+/// 回忆详情分发：手动回忆走 CRUD 详情；生成类（按日/那年今日）沿用翻页详情。
 struct MemoryDetailView: View {
     let groupID: String
 
+    @Environment(MemoryCenter.self) private var center
+
+    var body: some View {
+        if let record = center.record(groupID) {
+            if record.kind == "manual" {
+                ManualMemoryDetailView(recordID: record.id)
+            } else {
+                GeneratedMemoryDetailView(record: record)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("noMemories", systemImage: "photo.on.rectangle.angled")
+            }
+            .navigationTitle("memories")
+        }
+    }
+}
+
+/// 生成类回忆详情：原有翻页 + 文字/贴图记录布局；新增收藏切换与幻灯片入口。
+private struct GeneratedMemoryDetailView: View {
+    let record: MemoryRecord
+
     @Environment(NormalPhotoLibrary.self) private var library
+    @Environment(MemoryCenter.self) private var center
     @Environment(AppSettings.self) private var settings
     @Environment(\.locale) private var locale
 
@@ -93,17 +181,18 @@ struct MemoryDetailView: View {
     @State private var selectedStickers: [String] = []
     @State private var isSaving = false
     @State private var saveError: String?
+    @State private var showSlideshow = false
 
-    private var group: MemoryGroup? {
-        MemoryGrouper.groups(from: library.photos).first { $0.id == groupID }
+    private var photos: [PhotoRecord] {
+        center.photos(for: record)
     }
 
     private var selectedPhoto: PhotoRecord? {
-        group?.photos.first { $0.id == selectedPhotoID } ?? group?.photos.first
+        photos.first { $0.id == selectedPhotoID } ?? photos.first
     }
 
     private var selectedIndex: Int {
-        group?.photos.firstIndex { $0.id == selectedPhoto?.id } ?? 0
+        photos.firstIndex { $0.id == selectedPhoto?.id } ?? 0
     }
 
     private var entries: [MemoryEntry] {
@@ -113,10 +202,10 @@ struct MemoryDetailView: View {
 
     var body: some View {
         Group {
-            if let group, selectedPhoto != nil {
+            if !photos.isEmpty, selectedPhoto != nil {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        photoStage(group)
+                        photoStage
                         composer
                         history
                     }
@@ -129,13 +218,32 @@ struct MemoryDetailView: View {
             }
         }
         .background(Color(.systemBackground))
-        .navigationTitle(group.map { title(for: $0.day) } ?? String(localized: "memories"))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let group, let selectedPhoto {
-                ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                // 幻灯片（Ken Burns，⑥）：≥2 张可播
+                Button {
+                    showSlideshow = true
+                } label: {
+                    Image(systemName: "play.rectangle")
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(photos.count < 2)
+                .accessibilityLabel("memory.slideshow")
+                .accessibilityIdentifier("memory.slideshow")
+                // 收藏状态位（③ isSaved）
+                Button {
+                    center.toggleSaved(record.id)
+                } label: {
+                    Image(systemName: record.isSaved ? "bookmark.fill" : "bookmark")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("memory.saveMemory")
+                .accessibilityIdentifier("memory.saveMemory")
+                if let selectedPhoto {
                     NavigationLink {
-                        NormalPhotoDetailView(photoID: selectedPhoto.id, photoIDs: group.photos.map(\.id))
+                        NormalPhotoDetailView(photoID: selectedPhoto.id, photoIDs: photos.map(\.id))
                     } label: {
                         Image(systemName: "photo")
                             .frame(width: 44, height: 44)
@@ -144,9 +252,14 @@ struct MemoryDetailView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: $showSlideshow) {
+            MemorySlideshowView(photos: photos)
+                .environment(library)
+        }
         .onAppear {
+            center.markSeen(record.id)
             if selectedPhotoID.isEmpty {
-                selectedPhotoID = group?.photos.first?.id ?? ""
+                selectedPhotoID = photos.first?.id ?? ""
             }
         }
         .onChange(of: selectedPhotoID) { _, _ in
@@ -164,14 +277,19 @@ struct MemoryDetailView: View {
         }
     }
 
-    private func title(for day: Date) -> String {
-        day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale))
+    private var title: String {
+        if record.kind == "onThisDay" {
+            let year = Calendar.current.component(.year, from: record.day)
+            return String(localized: "memory.onThisDayTitle \(year)")
+        }
+        return record.day.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale))
     }
 
-    private func photoStage(_ group: MemoryGroup) -> some View {
+    private var photoStage: some View {
         VStack(spacing: 10) {
             TabView(selection: $selectedPhotoID) {
-                ForEach(group.photos, id: \.id) { photo in
+                ForEach(photos, id: \.id) { photo in
                     NormalPhotoImage(record: photo, maxPixelSize: 1200, contentMode: .fit)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color.black)
@@ -193,7 +311,7 @@ struct MemoryDetailView: View {
                 }
                 .disabled(selectedIndex == 0)
                 .accessibilityIdentifier("memory.previous")
-                Text(verbatim: "\(selectedIndex + 1) / \(group.photos.count)")
+                Text(verbatim: "\(selectedIndex + 1) / \(photos.count)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
@@ -204,7 +322,7 @@ struct MemoryDetailView: View {
                         .labelStyle(.iconOnly)
                         .frame(width: 44, height: 44)
                 }
-                .disabled(selectedIndex >= group.photos.count - 1)
+                .disabled(selectedIndex >= photos.count - 1)
                 .accessibilityIdentifier("memory.next")
             }
             .buttonStyle(.plain)
@@ -319,10 +437,9 @@ struct MemoryDetailView: View {
     }
 
     private func selectPhoto(offset: Int) {
-        guard let group else { return }
         let target = selectedIndex + offset
-        guard group.photos.indices.contains(target) else { return }
-        selectedPhotoID = group.photos[target].id
+        guard photos.indices.contains(target) else { return }
+        selectedPhotoID = photos[target].id
     }
 
     private func addSticker(_ value: String) {
@@ -344,7 +461,7 @@ struct MemoryDetailView: View {
             do {
                 _ = try await library.addMemoryEntry(
                     to: selectedPhoto.id,
-                    memoryID: groupID,
+                    memoryID: record.id,
                     text: draftText,
                     stickers: selectedStickers
                 )
@@ -359,6 +476,161 @@ struct MemoryDetailView: View {
     }
 
     private static let stickerChoices = ["❤️", "✨", "🌸", "☀️", "🎞️", "✈️", "🥹", "🌙", "🎉", "🌈", "🌊", "🌿", "⭐", "🫶", "🍀", "☕", "🎂", "🐈", "🏔️", "🌆", "💛", "📍", "🎵", "🧸"]
+}
+
+/// 手动回忆详情（② CRUD）：改名 / 删除 / 增删照片 / 幻灯片。
+private struct ManualMemoryDetailView: View {
+    let recordID: String
+
+    @Environment(NormalPhotoLibrary.self) private var library
+    @Environment(MemoryCenter.self) private var center
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var editing = false
+    @State private var showAddPhotos = false
+    @State private var showRename = false
+    @State private var showDeleteConfirm = false
+    @State private var renameDraft = ""
+    @State private var showSlideshow = false
+
+    private var record: MemoryRecord? { center.record(recordID) }
+    private var photos: [PhotoRecord] { record.map { center.photos(for: $0) } ?? [] }
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 8)], spacing: 8) {
+                ForEach(photos, id: \.id) { photo in
+                    ZStack(alignment: .topTrailing) {
+                        NormalPhotoImage(record: photo, maxPixelSize: 360)
+                            .aspectRatio(1, contentMode: .fit)
+                            .clipShape(.rect(cornerRadius: 8))
+                        if editing {
+                            Button {
+                                center.removePhotos(from: recordID, [photo.id])
+                            } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .foregroundStyle(.white, .red)
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityIdentifier("memory.manual.remove")
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+        .navigationTitle(record?.title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    showSlideshow = true
+                } label: {
+                    Image(systemName: "play.rectangle")
+                        .frame(width: 44, height: 44)
+                }
+                .disabled(photos.count < 2)
+                .accessibilityLabel("memory.slideshow")
+                Button(editing ? "common.done" : "memory.edit") {
+                    editing.toggle()
+                }
+                .accessibilityIdentifier("memory.manual.edit")
+                Menu {
+                    Button("memory.rename") {
+                        renameDraft = record?.title ?? ""
+                        showRename = true
+                    }
+                    Button("memory.addPhotos") { showAddPhotos = true }
+                    Button("memory.delete", role: .destructive) { showDeleteConfirm = true }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityIdentifier("memory.manual.menu")
+            }
+        }
+        .fullScreenCover(isPresented: $showSlideshow) {
+            MemorySlideshowView(photos: photos)
+                .environment(library)
+        }
+        .sheet(isPresented: $showAddPhotos) {
+            MemoryPhotoPickerSheet(title: "memory.addPhotos") { ids in
+                center.addPhotos(to: recordID, ids)
+            }
+            .environment(library)
+        }
+        .alert("memory.rename", isPresented: $showRename) {
+            TextField("memory.nameLabel", text: $renameDraft)
+            Button("common.done") {
+                let clean = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !clean.isEmpty { center.renameManual(id: recordID, title: clean) }
+            }
+            Button("common.cancel", role: .cancel) {}
+        }
+        .alert("memory.deleteConfirm", isPresented: $showDeleteConfirm) {
+            Button("memory.delete", role: .destructive) {
+                center.deleteManual(id: recordID)
+                dismiss()
+            }
+            Button("common.cancel", role: .cancel) {}
+        }
+    }
+}
+
+/// 库内照片多选（手动回忆选照片：从 App 自己的照片库选，不开系统相册）。
+struct MemoryPhotoPickerSheet: View {
+    let title: LocalizedStringKey
+    let onConfirm: ([String]) -> Void
+
+    @Environment(NormalPhotoLibrary.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: Set<String> = []
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                    ForEach(library.photos, id: \.id) { photo in
+                        Button {
+                            if selected.contains(photo.id) {
+                                selected.remove(photo.id)
+                            } else {
+                                selected.insert(photo.id)
+                            }
+                        } label: {
+                            NormalPhotoImage(record: photo, maxPixelSize: 240)
+                                .aspectRatio(1, contentMode: .fit)
+                                .clipShape(.rect(cornerRadius: 8))
+                                .overlay {
+                                    if selected.contains(photo.id) {
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(Color.accentColor, lineWidth: 3)
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common.done") {
+                        // 保持库内时间序（新→旧 = library.photos 顺序）
+                        onConfirm(library.photos.map(\.id).filter { selected.contains($0) })
+                        dismiss()
+                    }
+                    .disabled(selected.isEmpty)
+                    .accessibilityIdentifier("memory.picker.confirm")
+                }
+            }
+        }
+    }
 }
 
 private struct MemoryEntryCard: View {
@@ -398,5 +670,6 @@ private struct MemoryEntryCard: View {
         MemoriesView()
     }
     .environment(NormalPhotoLibrary())
+    .environment(MemoryCenter(library: NormalPhotoLibrary()))
     .environment(AppSettings())
 }

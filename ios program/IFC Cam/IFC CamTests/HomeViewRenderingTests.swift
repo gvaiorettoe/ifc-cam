@@ -96,15 +96,20 @@ final class HomeViewRenderingTests: XCTestCase {
             text: "海边的风很轻",
             stickers: ["🌊", "🎞️"]
         )
+        // 回忆六件套后详情走 MemoryCenter 持久化记录：先物化候选再渲染
+        let memoryCenter = MemoryCenter(library: reopened)
+        memoryCenter.refresh()
         let list = NavigationStack {
             MemoriesView()
         }
         .environment(reopened)
+        .environment(memoryCenter)
         .environment(AppSettings())
         let detail = NavigationStack {
             MemoryDetailView(groupID: groupID)
         }
         .environment(reopened)
+        .environment(memoryCenter)
         .environment(AppSettings())
 
         for language in ["zh-Hans", "zh-Hant", "en", "ja", "ko"] {

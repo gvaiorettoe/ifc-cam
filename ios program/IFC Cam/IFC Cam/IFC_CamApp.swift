@@ -18,6 +18,8 @@ struct IFC_CamApp: App {
     @State private var settings = AppSettings()
     /// 真实卷库会话层：生产库 + 冲扫中枢（装配失败兜底临时库，界面可用但数据不跨启动）。
     @State private var library: RollLibrary
+    /// 回忆会话层（持久化记录 + 状态位；挂在普通模式照片库上）。
+    @State private var memories: MemoryCenter
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -36,6 +38,9 @@ struct IFC_CamApp: App {
         #endif
         _library = State(initialValue: library)
         library.refresh()
+        let normalPhotos = NormalPhotoLibrary()
+        _normalPhotos = State(initialValue: normalPhotos)
+        _memories = State(initialValue: MemoryCenter(library: normalPhotos))
     }
 
     var body: some Scene {
@@ -44,6 +49,7 @@ struct IFC_CamApp: App {
                 .environment(store)
                 .environment(library)
                 .environment(normalPhotos)
+                .environment(memories)
                 .environment(settings)
                 .environment(library.developCenter)
                 .environment(\.locale, settings.resolvedLocale)
