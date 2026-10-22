@@ -60,6 +60,25 @@ struct G2PreviewRoot: View {
 }
 
 enum G2PreviewFixture {
+    /// 胶卷架预览种子：写入真实持久层（RollLibrary），视图接真后夹具同步迁移。
+    static func seed(rollStore: RollStore, photoStore: PhotoStore, for mode: G2PreviewMode) {
+        let stocks: ArraySlice<FilmStock>
+        switch mode {
+        case .shelf:
+            stocks = FilmStock.allStocks.prefix(6)
+        case .shelfMiddle:
+            stocks = FilmStock.allStocks.dropFirst(6).prefix(6)
+        case .shelfTail:
+            stocks = FilmStock.allStocks.dropFirst(12)
+        case .picker, .empty:
+            return
+        }
+        try? RollLibrarySeed.seedDevelopedShelf(
+            rollStore: rollStore, photoStore: photoStore,
+            stocks: stocks, longNameFirst: mode == .shelf
+        )
+    }
+
     @MainActor
     static func makeStore(for mode: G2PreviewMode) -> MockRollStore {
         let store = MockRollStore(autoCompleteDevelop: false)

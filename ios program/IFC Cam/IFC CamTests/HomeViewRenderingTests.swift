@@ -31,14 +31,14 @@ final class HomeViewRenderingTests: XCTestCase {
             descriptionKey: "stock.nuanyang400.desc",
             hue: 0.07
         )
-        let store = MockRollStore()
-        store.loadFilm(stock, format: .full)
+        let library = RollLibrary.fallback()
+        _ = try library.loadFilm(stock, format: .full)
         try renderAndAttach(
             name: "home-long-roll-390",
             width: 390,
             language: "zh-Hans",
             scheme: .light,
-            store: store
+            rollLibrary: library
         )
         try renderAndAttach(
             name: "home-large-type-ja-320",
@@ -163,6 +163,9 @@ final class HomeViewRenderingTests: XCTestCase {
         return NormalPhotoLibrary(directory: directory)
     }
 
+    /// 空卷库（本测试类实例级复用；临时目录，不触生产数据）。
+    private lazy var emptyRollLibrary = RollLibrary.fallback()
+
     private func renderAndAttach(
         name: String,
         width: Int,
@@ -170,13 +173,13 @@ final class HomeViewRenderingTests: XCTestCase {
         language: String,
         scheme: ColorScheme,
         dynamicTypeSize: DynamicTypeSize = .large,
-        store: MockRollStore? = nil,
+        rollLibrary: RollLibrary? = nil,
         library: NormalPhotoLibrary? = nil
     ) throws {
         let content = NavigationStack {
             HomeView()
         }
-            .environment(store ?? .preview)
+            .environment(rollLibrary ?? emptyRollLibrary)
             .environment(library ?? emptyLibrary())
             .environment(AppSettings())
         try renderContentAndAttach(

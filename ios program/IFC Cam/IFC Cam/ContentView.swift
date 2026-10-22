@@ -3,7 +3,8 @@
 //  IFC Cam
 //
 //  根视图：单 NavigationStack + 类型化路由（swiftui-patterns：MV、NavigationStack）。
-//  页面间跳转经 AppRouter（环境注入），各页数据只读 MockRollStore/AppSettings。
+//  页面间跳转经 AppRouter（环境注入）；胶卷相关页面读 RollLibrary（真实持久层），
+//  普通模式/设置读 NormalPhotoLibrary/AppSettings。
 //
 
 import SwiftUI
@@ -12,11 +13,11 @@ import SwiftUI
 enum AppRoute: Hashable {
     case normalCamera
     case filmPicker
-    case filmCamera(UUID)
+    case filmCamera(Int64)
     case shelf
     case gallery
     case settings
-    case rollDetail(UUID)
+    case rollDetail(Int64)
     /// 回忆列表（按日分组）。
     case memories
     /// 某段回忆的照片详情（参数为 MemoryGroup.id）。
@@ -38,7 +39,6 @@ final class AppRouter {
 }
 
 struct ContentView: View {
-    @Environment(MockRollStore.self) private var store
     @State private var router = AppRouter()
 
     var body: some View {
@@ -76,6 +76,7 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+        .environment(RollLibrary.preview)
         .environment(MockRollStore.preview)
         .environment(AppSettings())
 }

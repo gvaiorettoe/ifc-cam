@@ -3,8 +3,8 @@
 //  IFC Cam
 //
 //  内存 mock 数据层：胶卷、普通模式照片库、旅行/图库占位集合。
-//  待接入本工程 Store/PhotoStore（本地数据库+文件系统，铁律：原图永不改/封卷只读/缓存可重建）、
-//  Engine 滤镜引擎（均已迁入，F1/F2 验证通过）与 F4 冲扫队列后整体替换；视图只依赖本类型的接口。
+//  任务 A 起胶卷相关视图改由 Store/RollLibrary（真实持久层）供数；
+//  本类型保留给图库 trips/albums 占位集合、#Preview 与既有单元测试。
 //
 
 import Foundation

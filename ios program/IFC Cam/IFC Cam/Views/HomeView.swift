@@ -34,7 +34,7 @@ private enum HomePalette {
 }
 
 struct HomeView: View {
-    @Environment(MockRollStore.self) private var store
+    @Environment(RollLibrary.self) private var library
     @Environment(AppSettings.self) private var settings
     @Environment(NormalPhotoLibrary.self) private var normalPhotos
 
@@ -71,7 +71,7 @@ struct HomeView: View {
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("home.normalCard")
 
-                            NavigationLink(value: store.activeRoll.map { AppRoute.filmCamera($0.id) } ?? .filmPicker) {
+                            NavigationLink(value: library.activeRoll.map { AppRoute.filmCamera($0.requireID) } ?? .filmPicker) {
                                 ModeCard(
                                     title: "home.modeFilm",
                                     subtitle: "home.modeFilmDesc",
@@ -95,8 +95,8 @@ struct HomeView: View {
                             .accessibilityIdentifier("home.memoryCard")
                         }
 
-                        if let roll = store.activeRoll {
-                            ActiveRollBanner(roll: roll)
+                        if let roll = library.activeRoll {
+                            ActiveRollBanner(roll: roll, stock: library.stock(for: roll))
                         }
                     }
                     .padding()
@@ -244,14 +244,15 @@ private struct MemoryCard: View {
 
 /// 拍摄中卷余量横幅（首页常显）。
 private struct ActiveRollBanner: View {
-    let roll: MockRoll
+    let roll: Roll
+    let stock: FilmStock
 
     var body: some View {
         HStack(spacing: 12) {
             Circle()
-                .fill(Color(hue: roll.film.hue, saturation: 0.55, brightness: 0.85))
+                .fill(Color(hue: stock.hue, saturation: 0.55, brightness: 0.85))
                 .frame(width: 12, height: 12)
-            Text(roll.film.displayName)
+            Text(stock.displayName)
                 .font(.subheadline.weight(.medium))
             Spacer()
             // 复数待 String Catalog 变体（one/other）
@@ -296,7 +297,7 @@ private struct EntryRow: View {
     NavigationStack {
         HomeView()
     }
-    .environment(MockRollStore.preview)
+    .environment(RollLibrary.preview)
     .environment(NormalPhotoLibrary())
     .environment(AppSettings())
 }
@@ -305,7 +306,7 @@ private struct EntryRow: View {
     NavigationStack {
         HomeView()
     }
-    .environment(MockRollStore())
+    .environment(RollLibrary.fallback())
     .environment(NormalPhotoLibrary())
     .environment(AppSettings())
 }

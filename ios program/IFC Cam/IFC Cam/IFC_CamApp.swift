@@ -2,8 +2,11 @@
 //  IFC_CamApp.swift
 //  IFC Cam
 //
-//  App 入口：注入内存 mock 数据层与设置；语言经 `.environment(\.locale, …)`
-//  全局生效（跟随系统/手动切换，重启后保留）；主题映射明暗外观；强调色经 tint。
+//  App 入口：注入真实持久层（RollLibrary：RollStore + PhotoStore + DevelopCenter，
+//  启动即建、一次持有）与设置；MockRollStore 保留给图库占位集合与 #Preview/单元测试。
+//  语言经 `.environment(\.locale, …)` 全局生效（跟随系统/手动切换，重启后保留）；
+//  主题映射明暗外观；强调色经 tint。
+//  DEBUG 夹具：-UITestFixture（empty/seeded，先清库再种子）与 -G2Preview（格子柜种子）。
 //
 
 import SwiftUI
@@ -13,32 +16,41 @@ struct IFC_CamApp: App {
     @State private var store = MockRollStore()
     @State private var normalPhotos = NormalPhotoLibrary()
     @State private var settings = AppSettings()
-    /// 生产冲扫中枢：后台任务 + 完成通知 + 进度发布（装配失败时降级为 nil，不影响拍摄）。
-    @State private var developCenter: DevelopCenter?
+    /// 真实卷库会话层：生产库 + 冲扫中枢（装配失败兜底临时库，界面可用但数据不跨启动）。
+    @State private var library: RollLibrary
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         // BGTaskScheduler 注册必须在启动完成前（background-processing skill 硬性要求）。
         DevelopBackgroundController.bootstrap()
         #if DEBUG
-        guard let mode = G2PreviewMode.current else { return }
-        _store = State(initialValue: G2PreviewFixture.makeStore(for: mode))
+        UITestFixture.resetStoreDirectoriesIfRequested()
         #endif
+        let library = RollLibrary.production() ?? RollLibrary.fallback()
+        #if DEBUG
+        UITestFixture.seedIfRequested(rollStore: library.rollStore, photoStore: library.photoStore)
+        if let mode = G2PreviewMode.current {
+            G2PreviewFixture.seed(rollStore: library.rollStore, photoStore: library.photoStore, for: mode)
+            _store = State(initialValue: G2PreviewFixture.makeStore(for: mode))
+        }
+        #endif
+        _library = State(initialValue: library)
+        library.refresh()
     }
 
     var body: some Scene {
         WindowGroup {
             rootContent
                 .environment(store)
+                .environment(library)
                 .environment(normalPhotos)
                 .environment(settings)
-                .environment(developCenter)
+                .environment(library.developCenter)
                 .environment(\.locale, settings.resolvedLocale)
                 .preferredColorScheme(settings.theme.colorScheme)
                 .tint(settings.accent.color)
                 .task {
-                    guard developCenter == nil, let center = DevelopCenter.production() else { return }
-                    developCenter = center
+                    guard let center = library.developCenter else { return }
                     DevelopBackgroundController.shared.onBackgroundWake = { sink in
                         await center.pumpFromBackground(progressSink: sink)
                     }
@@ -46,7 +58,7 @@ struct IFC_CamApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
-                        developCenter?.appEnteredBackground()
+                        library.developCenter?.appEnteredBackground()
                     }
                 }
         }

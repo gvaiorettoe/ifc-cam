@@ -11,7 +11,7 @@
 import SwiftUI
 
 struct FilmPickerView: View {
-    @Environment(MockRollStore.self) private var store
+    @Environment(RollLibrary.self) private var library
     @Environment(AppRouter.self) private var router
     @State private var selected: FilmStock = .nuanyang400
     @State private var format: FilmFormat = .full
@@ -30,8 +30,9 @@ struct FilmPickerView: View {
                 formatSection
 
                 Button {
-                    let roll = store.loadFilm(selected, format: format)
-                    router.path.append(AppRoute.filmCamera(roll.id))
+                    if let roll = try? library.loadFilm(selected, format: format) {
+                        router.path.append(AppRoute.filmCamera(roll.requireID))
+                    }
                 } label: {
                     Text("picker.load")
                         .font(.headline)
@@ -162,7 +163,7 @@ private struct FilmCanChoice: View {
     NavigationStack {
         FilmPickerView()
     }
-    .environment(MockRollStore())
+    .environment(RollLibrary.fallback())
     .environment(AppRouter())
     .environment(AppSettings())
 }

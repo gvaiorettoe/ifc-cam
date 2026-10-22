@@ -19,7 +19,8 @@ final class MainPathUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(en)"]
+        // 接真实持久层后走夹具：每次启动清库，保证确定性空 App（DEBUG-only 路径）
+        app.launchArguments = ["-AppleLanguages", "(en)", "-UITestFixture", "empty"]
         app.launch()
     }
 
@@ -35,16 +36,17 @@ final class MainPathUITests: XCTestCase {
         // 拍摄页：计数器「Frame N ｜ M shots」
         XCTAssertTrue(app.staticTexts["Frame 1 ｜ 0 shots"].waitForExistence(timeout: 5))
 
-        // 第一张：快门 → 计数更新 → 过片
+        // 第一张：快门 → 计数更新（真实采集+可靠保存为异步，留足余量）→ 过片
         app.buttons["film.shutter"].tap()
-        XCTAssertTrue(app.staticTexts["Frame 1 ｜ 1 shots"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Frame 1 ｜ 1 shots"].waitForExistence(timeout: 10))
         app.buttons["film.advance"].tap()
-        XCTAssertTrue(app.staticTexts["Frame 2 ｜ 1 shots"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Frame 2 ｜ 1 shots"].waitForExistence(timeout: 5))
 
-        // 第二张
+        // 第二张（真实路径为异步：先等落库再过片，否则扳手未启用会被空点）
         app.buttons["film.shutter"].tap()
+        XCTAssertTrue(app.staticTexts["Frame 2 ｜ 2 shots"].waitForExistence(timeout: 10))
         app.buttons["film.advance"].tap()
-        XCTAssertTrue(app.staticTexts["Frame 3 ｜ 2 shots"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Frame 3 ｜ 2 shots"].waitForExistence(timeout: 5))
 
         // 冲洗确认：列出已拍张数（多条 message 可能合并为一个 staticText，用 CONTAINS 谓词）
         app.buttons["film.develop"].tap()

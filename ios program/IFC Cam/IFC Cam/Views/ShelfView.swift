@@ -13,7 +13,7 @@
 import SwiftUI
 
 struct ShelfView: View {
-    @Environment(MockRollStore.self) private var store
+    @Environment(RollLibrary.self) private var library
     @Environment(AppRouter.self) private var router
     @Environment(AppSettings.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
@@ -22,14 +22,14 @@ struct ShelfView: View {
     @State private var query = ""
     @State private var shelfLayout = true
     @State private var didPickInitialScope = false
-    @State private var extractingRollID: UUID?
+    @State private var extractingRollID: Int64?
     @State private var extractionTask: Task<Void, Never>?
 
     /// 一整架的容量：5 列 × 3 行，一页就一整个大架子。
     private let cabinetCapacity = 15
 
-    private var filtered: [MockRoll] {
-        store.rolls(matching: query, in: scope)
+    private var filtered: [Roll] {
+        library.rolls(matching: query, in: scope)
     }
 
     var body: some View {
@@ -52,8 +52,8 @@ struct ShelfView: View {
             // 封卷后落地：没有在拍的卷但有已成片时直接落到「已成片」
             guard !didPickInitialScope else { return }
             didPickInitialScope = true
-            if store.rolls(matching: "", in: .shooting).isEmpty,
-               !store.rolls(matching: "", in: .developed).isEmpty {
+            if library.rolls(matching: "", in: .shooting).isEmpty,
+               !library.rolls(matching: "", in: .developed).isEmpty {
                 scope = .developed
             }
         }
@@ -147,13 +147,13 @@ struct ShelfView: View {
         }
     }
 
-    private func rollCell(_ roll: MockRoll, canWidth: CGFloat) -> some View {
+    private func rollCell(_ roll: Roll, canWidth: CGFloat) -> some View {
         Button {
             open(roll)
         } label: {
             ShelfCubbyCell(
-                stock: roll.film,
-                isImported: roll.kind == .imported,
+                stock: library.stock(for: roll),
+                isImported: roll.kind == "imported",
                 capacity: roll.capacity,
                 canWidth: canWidth,
                 isExtracting: extractingRollID == roll.id,
@@ -167,9 +167,9 @@ struct ShelfView: View {
     }
 
     private var rollList: some View {
-        List(filtered) { roll in
+        List(filtered, id: \.id) { roll in
             rollLink(roll) {
-                RollRow(roll: roll)
+                RollRow(roll: roll, stock: library.stock(for: roll))
             }
         }
         .listStyle(.plain)
@@ -178,7 +178,7 @@ struct ShelfView: View {
     }
 
     @ViewBuilder
-    private func rollLink<Label: View>(_ roll: MockRoll, @ViewBuilder label: () -> Label) -> some View {
+    private func rollLink<Label: View>(_ roll: Roll, @ViewBuilder label: () -> Label) -> some View {
         NavigationLink(value: route(for: roll)) {
             label()
         }
@@ -186,11 +186,11 @@ struct ShelfView: View {
         .accessibilityIdentifier("shelf.rollLink")
     }
 
-    private func route(for roll: MockRoll) -> AppRoute {
-        roll.status == .shooting ? .filmCamera(roll.id) : .rollDetail(roll.id)
+    private func route(for roll: Roll) -> AppRoute {
+        roll.status == "shooting" ? .filmCamera(roll.requireID) : .rollDetail(roll.requireID)
     }
 
-    private func open(_ roll: MockRoll) {
+    private func open(_ roll: Roll) {
         extractionTask?.cancel()
         let destination = route(for: roll)
 
@@ -223,13 +223,14 @@ struct ShelfView: View {
 private struct RollRow: View {
     @Environment(\.locale) private var locale
 
-    let roll: MockRoll
+    let roll: Roll
+    let stock: FilmStock
 
     var body: some View {
         HStack(spacing: 12) {
             FilmCanView(
-                stock: roll.film,
-                nameOverride: roll.kind == .imported
+                stock: stock,
+                nameOverride: roll.kind == "imported"
                     ? String(localized: "shelf.tab.imported", locale: locale)
                     : nil,
                 capacity: roll.capacity,
@@ -239,10 +240,10 @@ private struct RollRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(roll.name)
                     .font(.subheadline.weight(.medium))
-                Text(roll.film.displayName)
+                Text(stock.displayName)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(roll.startedAt, format: .dateTime.year().month().day())
+                Text(roll.startedAt ?? .now, format: .dateTime.year().month().day())
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -258,7 +259,7 @@ private struct RollRow: View {
 }
 
 private struct RollStatusBadge: View {
-    let roll: MockRoll
+    let roll: Roll
 
     var body: some View {
         Text(title)
@@ -270,20 +271,20 @@ private struct RollStatusBadge: View {
 
     private var title: LocalizedStringKey {
         switch roll.status {
-        case .shooting:
-            roll.kind == .imported ? "shelf.tab.imported" : "shelf.tab.shooting"
-        case .developing:
+        case "shooting":
+            roll.kind == "imported" ? "shelf.tab.imported" : "shelf.tab.shooting"
+        case "developing":
             "film.developing"
-        case .developed:
+        default:
             "shelf.tab.developed"
         }
     }
 
     private var background: Color {
         switch roll.status {
-        case .shooting: Color.accentColor.opacity(0.15)
-        case .developing: Color.orange.opacity(0.15)
-        case .developed: Color.green.opacity(0.15)
+        case "shooting": Color.accentColor.opacity(0.15)
+        case "developing": Color.orange.opacity(0.15)
+        default: Color.green.opacity(0.15)
         }
     }
 }
@@ -292,7 +293,7 @@ private struct RollStatusBadge: View {
     NavigationStack {
         ShelfView()
     }
-    .environment(MockRollStore.preview)
+    .environment(RollLibrary.preview)
     .environment(AppRouter())
     .environment(AppSettings())
 }
@@ -301,7 +302,7 @@ private struct RollStatusBadge: View {
     NavigationStack {
         ShelfView()
     }
-    .environment(MockRollStore())
+    .environment(RollLibrary.fallback())
     .environment(AppRouter())
     .environment(AppSettings())
     .environment(\.colorScheme, .dark)

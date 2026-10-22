@@ -65,17 +65,27 @@ final class DevelopCenter {
 
     /// 生产装配：Documents/rolls + Documents/photos（真管线 CPU 参考路径，与 F2/F4 同一纪律）。
     static func production() -> DevelopCenter? {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        guard let rollStore = try? RollStore(directory: docs.appendingPathComponent("rolls", isDirectory: true)),
-              let photoStore = try? PhotoStore(directory: docs.appendingPathComponent("photos", isDirectory: true))
-        else { return nil }
+        guard let stores = RollLibrary.makeProductionStores() else { return nil }
+        return production(rollStore: stores.rollStore, photoStore: stores.photoStore)
+    }
+
+    /// 生产装配（既有库对版）：RollLibrary 持有生产库时经此共用同一对库构建中枢。
+    static func production(rollStore: RollStore, photoStore: PhotoStore) -> DevelopCenter {
         let continued: Bool
         if #available(iOS 26.0, *) { continued = true } else { continued = false }
+        #if DEBUG
+        // UI 测试夹具运行：通知器降级为静默（不弹系统权限框，不打扰走查）。
+        let notifier: any DevelopNotifying = UITestFixtureMode.current != nil
+            ? SilentDevelopNotifier()
+            : UserNotificationDevelopNotifier(center: .current())
+        #else
+        let notifier: any DevelopNotifying = UserNotificationDevelopNotifier(center: .current())
+        #endif
         return DevelopCenter(
             rollStore: rollStore,
             photoStore: photoStore,
             submitter: SystemDevelopBackgroundSubmitter(),
-            notifier: UserNotificationDevelopNotifier(center: .current()),
+            notifier: notifier,
             supportsContinued: continued,
             activityDriver: LiveDevelopActivityDriver()
         )
@@ -115,6 +125,11 @@ final class DevelopCenter {
             lastError = "\(error)"
             return
         }
+        await startPumping(rollID: rollID)
+    }
+
+    /// 已入队后的前台发起（封卷可在界面层先行同步完成）：权限 → 续跑任务 → 前台泵。
+    func startPumping(rollID: Int64) async {
         await notifier.requestPermissionIfNeeded()
         if supportsContinued {
             _ = try? submitter.submitContinued(

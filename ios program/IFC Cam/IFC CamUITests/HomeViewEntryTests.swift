@@ -9,6 +9,7 @@ final class HomeViewEntryTests: XCTestCase {
             "-settings.language", "system",
             "-settings.theme", "cream",
             "-settings.accent", "default",
+            "-UITestFixture", "empty",
         ]
         app.launch()
 
@@ -45,6 +46,7 @@ final class HomeViewEntryTests: XCTestCase {
             "-settings.language", "system",
             "-settings.theme", "cream",
             "-settings.accent", "default",
+            "-UITestFixture", "empty",
         ]
         app.launch()
 

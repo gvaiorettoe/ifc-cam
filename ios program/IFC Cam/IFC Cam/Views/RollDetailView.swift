@@ -4,31 +4,34 @@
 //
 //  卷内浏览（拉卷，§3.4/决策 #11）：横向拉卷，画格同高、宽度随照片比例，
 //  齿孔在上下两边，序号 1…N 固定不可乱序；底部缩略导航。
-//  底片可见性（决策 #30）：未冲扫的卷不展开底片，仅显示暗袋提示
-//  （「暗袋探视 / 掀盖验卷」潜影入口为后续专项）。
-//  半格排版铁律（横拍上图下文/竖拍左图右文、照片不裁切）属成片排版专项，
-//  骨架拉卷内半格以 A/B 并排占位。
+//  任务 A 接真：已成片卷的画格展示 rendered/ 成片（CGImageSource 降采样，绝不读全分辨率）；
+//  未渲出/失败帧维持潜影占位，不泄露未冲扫内容。
+//  底片可见性（决策 #30）：未冲扫的卷不展开底片，仅显示暗袋提示；
+//  「暗袋探视 / 掀盖验卷」潜影入口见 LatentPeekView（玻璃材质 + 未显影印章）。
+//  旁注：封卷前文字经 FilmCameraView 写入；本页（已封卷）只能追加档案备注（决策 #29）。
 //
 
 import SwiftUI
 
 struct RollDetailView: View {
-    let rollID: UUID
+    let rollID: Int64
 
-    @Environment(MockRollStore.self) private var store
+    @Environment(RollLibrary.self) private var library
     @ScaledMetric(relativeTo: .caption2) private var filmTrackHeight: CGFloat = 270
+    @State private var showPeek = false
+    @State private var archiveTarget: NoteTarget?
 
-    private var roll: MockRoll? {
-        store.roll(id: rollID)
+    private var roll: Roll? {
+        library.roll(rollID)
     }
 
     var body: some View {
         Group {
             if let roll {
                 switch roll.status {
-                case .developed:
+                case "developed":
                     filmStrip(roll)
-                case .shooting, .developing:
+                default:
                     darkbagNotice(roll)
                 }
             } else {
@@ -37,13 +40,26 @@ struct RollDetailView: View {
         }
         .navigationTitle(roll?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // 进入时同步一次（冲扫可能在本页外收尾）
+            library.refresh()
+            library.reloadFrames(rollID: rollID)
+        }
+        .sheet(isPresented: $showPeek) {
+            LatentPeekView(rollID: rollID)
+                .environment(library)
+        }
+        .sheet(item: $archiveTarget) { target in
+            ArchiveNoteSheet(rollID: rollID, seq: target.seq)
+                .environment(library)
+        }
     }
 
     // MARK: - 横向拉卷
 
     @ViewBuilder
-    private func filmStrip(_ roll: MockRoll) -> some View {
-        let exposed = exposedFrames(roll)
+    private func filmStrip(_ roll: Roll) -> some View {
+        let exposed = library.displayFrames(rollID: roll.requireID)
         ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 ZStack {
@@ -51,8 +67,13 @@ struct RollDetailView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         LazyHStack(spacing: 12) {
                             ForEach(exposed) { frame in
-                                FrameCell(frame: frame, halfFormat: roll.format == .twin)
-                                    .id(frame.id)
+                                FrameCell(
+                                    frame: frame,
+                                    halfFormat: roll.halfMode == "twin",
+                                    renderedDirectory: library.rollStore.renderedDirectory,
+                                    onArchiveNote: { archiveTarget = NoteTarget(seq: frame.seq) }
+                                )
+                                .id(frame.id)
                             }
                         }
                         .padding(.horizontal)
@@ -78,7 +99,7 @@ struct RollDetailView: View {
                                     proxy.scrollTo(frame.id, anchor: .center)
                                 }
                             } label: {
-                                Text(frameLabel(frame))
+                                Text("\(frame.seq)")
                                     .font(.caption2.monospacedDigit())
                                     .frame(width: 36, height: 28)
                                     .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 6))
@@ -93,30 +114,25 @@ struct RollDetailView: View {
         .background(Color(.systemBackground))
     }
 
-    /// 已曝光画格（含提前封卷的半格空白 B）；空尾格不展示。
-    private func exposedFrames(_ roll: MockRoll) -> [MockFrame] {
-        let lastExposed = roll.frames.lastIndex { $0.hasPhoto } ?? -1
-        guard lastExposed >= 0 else { return [] }
-        return Array(roll.frames[...lastExposed])
-    }
-
-    private func frameLabel(_ frame: MockFrame) -> String {
-        "\(frame.seq)"
-    }
-
     // MARK: - 暗袋（决策 #30）
 
     @ViewBuilder
-    private func darkbagNotice(_ roll: MockRoll) -> some View {
+    private func darkbagNotice(_ roll: Roll) -> some View {
         ContentUnavailableView {
             Label("rollDetail.darkbagTitle", systemImage: "bag.fill")
         } description: {
             Text("rollDetail.darkbagHint")
         } actions: {
-            // 「暗袋探视 / 掀盖验卷」潜影微缩底片入口为后续专项（拟物暗房包装 + 未显影印章）
-            Button("rollDetail.peekEntry") {}
-                .disabled(true)
+            // 暗袋探视 / 掀盖验卷：潜影微缩底片（原图低饱和，未显影印章，绝不展示调色成片）
+            Button("rollDetail.peekEntry") { showPeek = true }
+                .accessibilityIdentifier("rollDetail.peekEntry")
         }
+    }
+
+    /// sheet 以格号标识（符合 .sheet(item:) 模式）。
+    private struct NoteTarget: Identifiable {
+        let seq: Int
+        var id: Int { seq }
     }
 }
 
@@ -139,15 +155,17 @@ private struct SprocketStrip: View {
 
 /// 单个画格：整格一张照片；半格 A/B 并排（提前封卷 B 留白为空白占位，§5.3）。
 private struct FrameCell: View {
-    let frame: MockFrame
+    let frame: RollDisplayFrame
     let halfFormat: Bool
+    let renderedDirectory: URL
+    let onArchiveNote: () -> Void
 
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 4) {
-                PhotoSlot(photo: frame.photoA, label: halfFormat ? "A" : nil)
+                PhotoSlot(frame: frame.a, label: halfFormat ? "A" : nil, renderedDirectory: renderedDirectory)
                 if halfFormat {
-                    PhotoSlot(photo: frame.photoB, label: "B")
+                    PhotoSlot(frame: frame.b, label: "B", renderedDirectory: renderedDirectory)
                 }
             }
             .frame(height: 180)
@@ -156,17 +174,27 @@ private struct FrameCell: View {
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.white.opacity(0.8))
 
-            if let note = frame.note {
+            if let note = frame.a?.note {
                 Text(note)
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.65))
                     .lineLimit(1)
             }
-            if let archiveNote = frame.archiveNote {
+            if let archiveNote = frame.a?.archiveNote {
                 Text("rollDetail.archiveNote \(archiveNote)")
                     .font(.caption2)
                     .foregroundStyle(.orange.opacity(0.8))
                     .lineLimit(1)
+            }
+            // 档案备注入口（封卷后只追加、不改原文，决策 #29）
+            if frame.a?.photoID != nil {
+                Button(action: onArchiveNote) {
+                    Label("rollDetail.archiveNoteAction", systemImage: "square.and.pencil")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("rollDetail.archiveNote.\(frame.seq)")
             }
         }
         .padding(.vertical, 20)
@@ -178,16 +206,23 @@ private struct FrameCell: View {
     }
 }
 
+/// 画格照片位：成片已渲出 → 降采样缩略图；未渲出/失败 → 潜影占位（不泄露原图，决策 #30）。
 private struct PhotoSlot: View {
-    let photo: MockPhoto?
+    let frame: Frame?
     let label: String?
+    let renderedDirectory: URL
+
+    private var renderedURL: URL? {
+        guard let frame,
+              ["rendered", "degraded"].contains(frame.renderStatus),
+              let name = frame.renderedPath else { return nil }
+        return renderedDirectory.appendingPathComponent(name)
+    }
 
     var body: some View {
         ZStack {
-            if let photo {
-                // 待接入：成片缩略图（thumbs 缓存可重建，铁律③）
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color(hue: photo.hue, saturation: 0.5, brightness: 0.8).gradient)
+            if let renderedURL {
+                DownsampledImageView(url: renderedURL, maxPixelSize: 600)
             } else {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(.white.opacity(0.08))
@@ -199,6 +234,7 @@ private struct PhotoSlot: View {
             }
         }
         .aspectRatio(2.0 / 3.0, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 4))
         .overlay(alignment: .topLeading) {
             if let label {
                 Text(label)
@@ -210,18 +246,68 @@ private struct PhotoSlot: View {
     }
 }
 
-#Preview("已成片") {
-    NavigationStack {
-        RollDetailView(rollID: MockRollStore.preview.rolls.first { $0.status == .developed }!.id)
+/// 档案备注输入（已封卷）：只追加 archive_note，不动原旁注与成片（决策 #29）。
+private struct ArchiveNoteSheet: View {
+    let rollID: Int64
+    let seq: Int
+
+    @Environment(RollLibrary.self) private var library
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("frame.position \(seq)")
+                        .font(.headline)
+                    Text("rollDetail.archiveNoteHint")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Section {
+                    TextField("frame.notePlaceholder", text: $text, axis: .vertical)
+                        .lineLimit(3...6)
+                }
+            }
+            .navigationTitle("rollDetail.archiveNoteAction")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common.done") {
+                        try? library.appendArchiveNote(rollID: rollID, seq: seq, text: text)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
-    .environment(MockRollStore.preview)
-    .environment(AppSettings())
+}
+
+/// 预览宿主：同一 RollLibrary 实例既提供 rollID 又注入环境。
+private struct RollDetailPreviewHost: View {
+    let developed: Bool
+    @State private var library = RollLibrary.preview
+
+    var body: some View {
+        let roll = developed
+            ? library.rolls.first { $0.status == "developed" }
+            : library.activeRoll
+        NavigationStack {
+            if let roll {
+                RollDetailView(rollID: roll.requireID)
+            }
+        }
+        .environment(library)
+        .environment(AppSettings())
+    }
+}
+
+#Preview("已成片") {
+    RollDetailPreviewHost(developed: true)
 }
 
 #Preview("暗袋") {
-    NavigationStack {
-        RollDetailView(rollID: MockRollStore.preview.activeRoll!.id)
-    }
-    .environment(MockRollStore.preview)
-    .environment(AppSettings())
+    RollDetailPreviewHost(developed: false)
 }

@@ -6,7 +6,8 @@
 //  计数器「第 N 格·A/B ｜ 已拍 M 张」、ISO 标、闪光灯、画幅紧凑选择（取景器下方）、
 //  过片扳手位、左下常驻「冲洗」入口；拍满自动进入同一封卷确认。
 //  待专项：对焦框 + EV 滑动、扳手 120° 拖拽手势与棘轮震动、快门声。
-//  待接入：可靠保存（F1）、冲扫队列（F4）、暗袋探视（决策 #30）。
+//  已接入：可靠保存（F1，PhotoStore + 帧/计数单事务）、冲扫队列（F4，DevelopCenter 封卷即泵）；
+//  模拟器 DEBUG 下快门回退确定性合成原片（SyntheticCapture），真机永远真实采集。
 //
 
 import SwiftUI
@@ -16,9 +17,9 @@ struct FilmCameraView: View {
         case auto, on, off
     }
 
-    let rollID: UUID
+    let rollID: Int64
 
-    @Environment(MockRollStore.self) private var store
+    @Environment(RollLibrary.self) private var library
     @Environment(AppSettings.self) private var settings
     @Environment(AppRouter.self) private var router
     @StateObject private var camera = CameraController()
@@ -28,17 +29,17 @@ struct FilmCameraView: View {
     @State private var showNeedAdvanceHint = false
     @State private var noteTarget: NoteTarget?
 
-    private var roll: MockRoll? {
-        store.roll(id: rollID)
+    private var roll: Roll? {
+        library.roll(rollID)
     }
 
     var body: some View {
         Group {
             if let roll {
                 switch roll.status {
-                case .shooting:
+                case "shooting":
                     shootingBody(roll)
-                case .developing, .developed:
+                default:
                     sealedBody(roll)
                 }
             } else {
@@ -52,7 +53,7 @@ struct FilmCameraView: View {
     // MARK: - 拍摄中
 
     @ViewBuilder
-    private func shootingBody(_ roll: MockRoll) -> some View {
+    private func shootingBody(_ roll: Roll) -> some View {
         VStack(spacing: 0) {
             topBar(roll)
             counterBar(roll)
@@ -82,17 +83,17 @@ struct FilmCameraView: View {
             developMessage(roll)
         }
         .sheet(item: $noteTarget) { target in
-            FrameNoteSheet(roll: roll, seq: target.seq)
+            FrameNoteSheet(rollID: roll.requireID, seq: target.seq)
         }
     }
 
-    private func topBar(_ roll: MockRoll) -> some View {
+    private func topBar(_ roll: Roll) -> some View {
         HStack {
             Button { cycleFlash() } label: {
                 Image(systemName: flashIcon)
             }
             Spacer()
-            Text("film.iso \(roll.film.iso)")
+            Text("film.iso \(library.stock(for: roll).iso)")
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -119,7 +120,7 @@ struct FilmCameraView: View {
     }
 
     /// 计数器「第 N 格·A/B ｜ 已拍 M 张」（张数与格位分开显示，技术修正 #8）。
-    private func counterBar(_ roll: MockRoll) -> some View {
+    private func counterBar(_ roll: Roll) -> some View {
         HStack {
             // 复数待 String Catalog 变体（shot/shots）
             Text("film.counter \(roll.displaySeq) \(roll.slotSuffix) \(roll.shotCount)")
@@ -141,7 +142,7 @@ struct FilmCameraView: View {
     }
 
     /// 取景器：胶片模式不加滤镜（原色所见，决策 #19）。
-    private func viewfinder(_ roll: MockRoll) -> some View {
+    private func viewfinder(_ roll: Roll) -> some View {
         ZStack {
             CameraPreview(session: camera.session)
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
@@ -154,7 +155,7 @@ struct FilmCameraView: View {
                     .padding(8)
                     .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
             }
-            if roll.format == .twin {
+            if roll.halfMode == "twin" {
                 // 半格 18×24 构图遮罩占位（决策 #10；待真机取景叠加）
                 HStack(spacing: 0) {
                     Color.clear
@@ -170,14 +171,14 @@ struct FilmCameraView: View {
     }
 
     /// 画幅紧凑选择（135 / 半格互斥）。仅完整画格之间可切换（§5.3）。
-    private func formatPicker(_ roll: MockRoll) -> some View {
+    private func formatPicker(_ roll: Roll) -> some View {
         VStack(spacing: 6) {
             Picker("picker.formatTitle", selection: formatBinding(roll)) {
                 Text("format.full").tag(FilmFormat.full)
                 Text("format.twin").tag(FilmFormat.twin)
             }
             .pickerStyle(.segmented)
-            .disabled(roll.pendingAdvance || roll.currentSlot == .b)
+            .disabled(roll.isPendingAdvance || roll.currentSlot == "B")
 
             if let seq = noteTargetSeq(roll) {
                 Button {
@@ -192,16 +193,16 @@ struct FilmCameraView: View {
         .padding(.vertical, 6)
     }
 
-    private func formatBinding(_ roll: MockRoll) -> Binding<FilmFormat> {
+    private func formatBinding(_ roll: Roll) -> Binding<FilmFormat> {
         Binding(
-            get: { roll.format },
-            set: { try? roll.setFormat($0) }
+            get: { roll.filmFormat },
+            set: { try? library.setFormat(rollID: roll.requireID, $0) }
         )
     }
 
     // MARK: - 底栏：冲洗 / 快门 / 扳手
 
-    private func bottomBar(_ roll: MockRoll) -> some View {
+    private func bottomBar(_ roll: Roll) -> some View {
         HStack {
             Button { showDevelopConfirm = true } label: {
                 VStack(spacing: 4) {
@@ -242,21 +243,21 @@ struct FilmCameraView: View {
                         .font(.caption2)
                 }
                 .frame(width: 64)
-                .foregroundStyle(roll.pendingAdvance ? Color.accentColor : Color.secondary)
+                .foregroundStyle(roll.isPendingAdvance ? Color.accentColor : Color.secondary)
             }
-            .disabled(!roll.pendingAdvance)
+            .disabled(!roll.isPendingAdvance)
             .accessibilityIdentifier("film.advance")
         }
         .padding(.horizontal)
         .padding(.vertical, 12)
     }
 
-    private func shutterFill(_ roll: MockRoll) -> Color {
-        roll.pendingAdvance && !settings.freeAdvance ? Color(.systemGray4) : .primary
+    private func shutterFill(_ roll: Roll) -> Color {
+        roll.isPendingAdvance && !settings.freeAdvance ? Color(.systemGray4) : .primary
     }
 
-    private func tapShutter(_ roll: MockRoll) {
-        if roll.pendingAdvance && !settings.freeAdvance {
+    private func tapShutter(_ roll: Roll) {
+        if roll.isPendingAdvance && !settings.freeAdvance {
             // 未过片：拒绝（轻晃 + 双短震待接入 Haptics，§5.2 第 5 步）
             withAnimation(.easeInOut(duration: 0.2)) {
                 showNeedAdvanceHint = true
@@ -267,58 +268,82 @@ struct FilmCameraView: View {
             return
         }
         showNeedAdvanceHint = false
-        _ = store.tapShutter(on: roll, freeAdvance: settings.freeAdvance)
-        // 待真机：取景器黑屏 ~0.2s（反光板）+ 快门声 + 快门震动；不预览照片（决策 #30）
+        // 免过片模式：先自动过片再拍（默认关，保留扳手仪式）
+        if settings.freeAdvance, roll.isPendingAdvance, !roll.isFull {
+            try? library.advance(rollID: roll.requireID)
+        }
+        // 真实采集 → 可靠保存落库；待真机：取景器黑屏 ~0.2s（反光板）+ 快门声 + 快门震动；不预览照片（决策 #30）
+        Task {
+            guard let photo = await capturePhoto(roll: roll) else { return }
+            _ = try? library.recordShot(rollID: roll.requireID, photo: photo)
+        }
     }
 
-    private func advance(_ roll: MockRoll) {
-        _ = try? roll.advance()
+    /// 采集一张原片：真机走 CameraController；模拟器（无相机硬件）DEBUG 下回退确定性合成图，
+    /// 让「拍 → 封卷 → 冲扫 → 拉卷」环路在模拟器与 UI 测试中可演。Release/真机绝不回退。
+    private func capturePhoto(roll: Roll) async -> CapturedPhoto? {
+        if let real = await camera.capturePhoto() {
+            return real
+        }
+        #if DEBUG && targetEnvironment(simulator)
+        return SyntheticCapture.photo(index: roll.shotCount)
+        #else
+        return nil
+        #endif
+    }
+
+    private func advance(_ roll: Roll) {
+        _ = try? library.advance(rollID: roll.requireID)
         // 待真机：拖到位弹回 + 底部齿孔带走格动画 + 计数更新动效（§5.2 第 4 步）
     }
 
     // MARK: - 半格旁注入口（A/B 共用一条，存于 A；写字界面不显示原片，决策 #30）
 
     /// 当前可写旁注的格：优先当前格（已拍 A），否则上一格（已拍 A 待 B 或已成对）。
-    private func noteTargetSeq(_ roll: MockRoll) -> Int? {
-        guard roll.format == .twin else { return nil }
-        let current = roll.currentSeq - 1
-        if roll.frames.indices.contains(current), roll.frames[current].photoA != nil {
-            return roll.currentSeq
+    private func noteTargetSeq(_ roll: Roll) -> Int? {
+        guard roll.halfMode == "twin" else { return nil }
+        let frames = library.frames(rollID: roll.requireID)
+        func hasPhotoA(_ seq: Int) -> Bool {
+            frames.contains { $0.seq == seq && $0.halfSlot != "B" && $0.photoID != nil }
         }
-        let previous = roll.currentSeq - 2
-        if roll.frames.indices.contains(previous), roll.frames[previous].photoA != nil {
-            return roll.currentSeq - 1
-        }
+        if hasPhotoA(roll.currentSeq) { return roll.currentSeq }
+        if hasPhotoA(roll.currentSeq - 1) { return roll.currentSeq - 1 }
         return nil
     }
 
     // MARK: - 封卷
 
     @ViewBuilder
-    private func developMessage(_ roll: MockRoll) -> some View {
+    private func developMessage(_ roll: Roll) -> some View {
         // 复数待 String Catalog 变体（shot/shots、frame/frames）
         Text("develop.stats \(roll.shotCount) \(roll.photoCapacity)")
-        if roll.blankHalfCount > 0 {
-            Text("develop.blankHalf \(roll.blankHalfCount)")
+        let blankHalf = library.blankHalfCount(rollID: roll.requireID)
+        if blankHalf > 0 {
+            Text("develop.blankHalf \(blankHalf)")
         }
-        if roll.unwrittenNoteCount > 0 {
-            Text("develop.blankNotes \(roll.unwrittenNoteCount)")
+        let unwritten = library.unwrittenNoteCount(rollID: roll.requireID)
+        if unwritten > 0 {
+            Text("develop.blankNotes \(unwritten)")
         }
         Text("film.developWarn")
     }
 
-    private func confirmDevelop(_ roll: MockRoll) {
-        store.develop(roll)
+    private func confirmDevelop(_ roll: Roll) {
+        // 封卷同步落库（落地胶卷架即「冲扫中」，决策 #14），随后前台泵后台接着跑
+        library.seal(rollID: roll.requireID)
         router.reset(to: .shelf)
+        Task {
+            await library.startDevelop(rollID: roll.requireID)
+        }
     }
 
     // MARK: - 已封卷
 
     @ViewBuilder
-    private func sealedBody(_ roll: MockRoll) -> some View {
+    private func sealedBody(_ roll: Roll) -> some View {
         VStack(spacing: 16) {
-            if roll.status == .developing {
-                ProgressView(value: roll.developProgress) {
+            if roll.status == "developing" {
+                ProgressView(value: library.developFraction(rollID: roll.requireID) ?? 0) {
                     Text("film.developing")
                 }
                 Text("film.developNote")
@@ -352,9 +377,10 @@ private struct NoteTarget: Identifiable {
 /// 语音随手记（决策 #29/#31，2026-10-22 接入生产 UI）：麦克风按钮起停识别，
 /// 识别文字并入草稿；拒绝/中断/失败都保留已识别文字，拒绝时给中文引导与去设置。
 private struct FrameNoteSheet: View {
-    let roll: MockRoll
+    let rollID: Int64
     let seq: Int
 
+    @Environment(RollLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -368,10 +394,10 @@ private struct FrameNoteSheet: View {
         case denied, kept
     }
 
-    init(roll: MockRoll, seq: Int) {
-        self.roll = roll
+    init(rollID: Int64, seq: Int) {
+        self.rollID = rollID
         self.seq = seq
-        _text = State(initialValue: roll.frames[seq - 1].note ?? "")
+        _text = State(initialValue: "")
     }
 
     var body: some View {
@@ -416,11 +442,11 @@ private struct FrameNoteSheet: View {
                             Task {
                                 await voice?.stop()
                                 mergeRecognized(voice?.state.keptText ?? "")
-                                try? roll.setNote(seq: seq, text: text)
+                                try? library.writeNote(rollID: rollID, seq: seq, text: text)
                                 dismiss()
                             }
                         } else {
-                            try? roll.setNote(seq: seq, text: text)
+                            try? library.writeNote(rollID: rollID, seq: seq, text: text)
                             dismiss()
                         }
                     }
@@ -428,6 +454,11 @@ private struct FrameNoteSheet: View {
             }
         }
         .presentationDetents([.medium])
+        .onAppear {
+            // 初值取自 A 帧现存旁注（决策 #29：文字只存 A）
+            text = library.frames(rollID: rollID)
+                .first { $0.seq == seq && $0.halfSlot != "B" }?.note ?? ""
+        }
         .onChange(of: voice?.state) { _, newState in
             guard let newState else { return }
             switch newState {
@@ -506,10 +537,21 @@ private struct FrameNoteSheet: View {
 }
 
 #Preview("拍摄中") {
-    NavigationStack {
-        FilmCameraView(rollID: MockRollStore.preview.activeRoll!.id)
+    FilmCameraActivePreview()
+}
+
+/// 预览宿主：同一 RollLibrary 实例既提供 rollID 又注入环境。
+private struct FilmCameraActivePreview: View {
+    @State private var library = RollLibrary.preview
+
+    var body: some View {
+        NavigationStack {
+            if let roll = library.activeRoll {
+                FilmCameraView(rollID: roll.requireID)
+            }
+        }
+        .environment(library)
+        .environment(AppRouter())
+        .environment(AppSettings())
     }
-    .environment(MockRollStore.preview)
-    .environment(AppRouter())
-    .environment(AppSettings())
 }

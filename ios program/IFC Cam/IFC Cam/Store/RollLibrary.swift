@@ -1,0 +1,407 @@
+//
+//  RollLibrary.swift
+//  IFC Cam
+//
+//  卷库会话层（任务 A）：视图与生产持久层之间的唯一入口。
+//  持有生产 RollStore（Documents/rolls）+ PhotoStore（Documents/photos）+ DevelopCenter，
+//  向视图暴露胶卷列表（胶卷册三标签）、在拍卷、按 seq 分组的画格（半格 A/B 成对），
+//  以及装卷 / 拍摄落库 / 过片 / 切画幅 / 旁注 / 封卷冲扫等动作。
+//  状态机规则逐条复刻 MockRoll（对齐 Web app/rolls/machine.py 与设计文档 §5.2/§5.3、
+//  决策 #29）：full/twin、先 A 后 B、未过片禁拍、满卷判定 currentSeq > capacity。
+//  冲扫进度经 DevelopCenter 泵状态轮询（500ms）回填缓存，架徽标/进度条随之刷新。
+//
+
+import Foundation
+import GRDB
+
+/// 一个画格的展示单元：整格只有 A；半格 A/B 共用一格（决策 #29）。
+struct RollDisplayFrame: Identifiable, Sendable {
+    let seq: Int
+    let a: Frame?
+    let b: Frame?
+
+    var id: Int { seq }
+    var hasPhoto: Bool { a?.photoID != nil || b?.photoID != nil }
+}
+
+/// Roll 记录的视图语义便捷访问（状态机口径与 MockRoll 一致）。
+extension Roll {
+    /// 记录来自 SQLite 必有自增主键；缺失即数据装配错误。
+    var requireID: Int64 { id! }
+
+    var rollStatus: RollStatus { RollStatus(rawValue: status) ?? .shooting }
+    var filmFormat: FilmFormat { FilmFormat(rawValue: halfMode) ?? .full }
+    var isPendingAdvance: Bool { pendingAdvance != 0 }
+
+    /// 满卷判定对齐 Web：`current_seq > capacity`。
+    var isFull: Bool { currentSeq > capacity }
+    /// 计数器格号，满卷后钳制在 capacity。
+    var displaySeq: Int { min(currentSeq, capacity) }
+    /// 计数器格位后缀：仅半格 B 显示「·B」。
+    var slotSuffix: String { currentSlot == "B" ? "·B" : "" }
+    /// 本卷照片总容量（张）：半格一格两张。
+    var photoCapacity: Int { capacity * (halfMode == "twin" ? 2 : 1) }
+}
+
+extension ShelfScope {
+    /// 真实卷记录的归口（kind/status 取值对齐 Web）。
+    func contains(kind: String, status: String) -> Bool {
+        switch self {
+        case .shooting: return kind == "shot" && status == "shooting"
+        case .developed: return kind == "shot" && status != "shooting"
+        case .imported: return kind == "imported"
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class RollLibrary {
+
+    let rollStore: RollStore
+    let photoStore: PhotoStore
+    /// 冲扫中枢（nil 仅存在于预览/纯状态机测试：封卷动作退化为不写任务）。
+    let developCenter: DevelopCenter?
+
+    /// 卷列表缓存（最新在前，对齐 mock 的 insert(at: 0) 语义）。
+    private(set) var rolls: [Roll] = []
+    /// 各卷最新冲扫任务（冲扫进度展示用），键为 rollID。
+    private(set) var latestTasks: [Int64: DevelopTask] = [:]
+    /// 画格缓存：仅在本库动作或显式刷新时失效重写（画格序永不重排）。
+    private(set) var framesCache: [Int64: [Frame]] = [:]
+
+    private var watchTask: Task<Void, Never>?
+
+    init(rollStore: RollStore, photoStore: PhotoStore, developCenter: DevelopCenter?) {
+        self.rollStore = rollStore
+        self.photoStore = photoStore
+        self.developCenter = developCenter
+        refresh()
+        startWatchingDevelop()
+    }
+
+    // MARK: - 生产装配
+
+    /// 生产库对：Documents/rolls + Documents/photos（与 DevelopCenter.production 同一口径）。
+    static func makeProductionStores() -> (rollStore: RollStore, photoStore: PhotoStore)? {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        guard let rollStore = try? RollStore(directory: docs.appendingPathComponent("rolls", isDirectory: true)),
+              let photoStore = try? PhotoStore(directory: docs.appendingPathComponent("photos", isDirectory: true))
+        else { return nil }
+        return (rollStore, photoStore)
+    }
+
+    /// 生产装配：生产库 + 冲扫中枢（启动即建，一次持有）。
+    static func production() -> RollLibrary? {
+        guard let stores = makeProductionStores() else { return nil }
+        return RollLibrary(
+            rollStore: stores.rollStore,
+            photoStore: stores.photoStore,
+            developCenter: .production(rollStore: stores.rollStore, photoStore: stores.photoStore)
+        )
+    }
+
+    /// 兜底装配（生产目录不可用时落到临时目录，保证界面可用；数据不跨启动保留）。
+    static func fallback() -> RollLibrary {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ifccam-fallback-\(UUID().uuidString)", isDirectory: true)
+        // 临时目录几乎不会失败；失败时无界面可用数据层，直接暴露装配错误
+        let rollStore = try! RollStore(directory: root.appendingPathComponent("rolls", isDirectory: true))
+        let photoStore = try! PhotoStore(directory: root.appendingPathComponent("photos", isDirectory: true))
+        return RollLibrary(rollStore: rollStore, photoStore: photoStore, developCenter: nil)
+    }
+
+    // MARK: - 查询
+
+    func roll(_ id: Int64) -> Roll? {
+        rolls.first { $0.id == id }
+    }
+
+    /// 当前拍摄中的卷（同一时间只有一卷在拍，对齐 Web 行为）。
+    var activeRoll: Roll? {
+        rolls.first { $0.status == "shooting" && $0.kind == "shot" }
+    }
+
+    func rolls(matching query: String, in scope: ShelfScope) -> [Roll] {
+        let scoped = rolls.filter { scope.contains(kind: $0.kind, status: $0.status) }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return scoped }
+        return scoped.filter {
+            $0.name.localizedCaseInsensitiveContains(trimmed)
+                || stock(for: $0).displayName.localizedCaseInsensitiveContains(trimmed)
+        }
+    }
+
+    /// 解析卷的胶卷型号（卷名原创品牌随记录持久化；未知 filmID 用中性回退）。
+    func stock(for roll: Roll) -> FilmStock {
+        if let filmID = roll.filmID,
+           let stock = FilmStock.allStocks.first(where: { $0.id == filmID }) {
+            return stock
+        }
+        return FilmStock(
+            id: roll.filmID ?? "unknown",
+            displayName: roll.name,
+            iso: 400,
+            descriptionKey: "stock.nuanyang400.desc",
+            hue: 0.1
+        )
+    }
+
+    /// 画格（seq, half_slot 排序；缓存，仅本库动作后重写）。
+    func frames(rollID: Int64) -> [Frame] {
+        if let cached = framesCache[rollID] { return cached }
+        let frames = (try? rollStore.frames(rollID: rollID)) ?? []
+        framesCache[rollID] = frames
+        return frames
+    }
+
+    /// 已曝光画格按 seq 分组（A/B 成对）；未拍的尾格不产生记录，天然不展示。
+    func displayFrames(rollID: Int64) -> [RollDisplayFrame] {
+        var grouped: [Int: (a: Frame?, b: Frame?)] = [:]
+        for frame in frames(rollID: rollID) {
+            var pair = grouped[frame.seq] ?? (nil, nil)
+            if frame.halfSlot == "B" { pair.b = frame } else { pair.a = frame }
+            grouped[frame.seq] = pair
+        }
+        return grouped.keys.sorted().map { seq in
+            let pair = grouped[seq]!
+            return RollDisplayFrame(seq: seq, a: pair.a, b: pair.b)
+        }
+    }
+
+    /// 封卷确认用统计：只有 A 没有 B 的半格数（提前封卷时 B 留白）。
+    func blankHalfCount(rollID: Int64) -> Int {
+        displayFrames(rollID: rollID).filter { $0.a?.photoID != nil && $0.b?.photoID == nil && $0.a?.halfType == "twin" }.count
+    }
+
+    /// 封卷确认用统计：可写旁注但还没写的画格数（口径同 MockRoll：所有已拍 A 格）。
+    func unwrittenNoteCount(rollID: Int64) -> Int {
+        frames(rollID: rollID).filter {
+            $0.halfSlot != "B" && $0.photoID != nil && $0.noteStatus == "blank"
+        }.count
+    }
+
+    /// 冲扫进度 0...1（无任务记录时 nil）。
+    func developFraction(rollID: Int64) -> Double? {
+        guard let task = latestTasks[rollID], task.total > 0 else { return nil }
+        return Double(task.doneCount + task.failedCount) / Double(task.total)
+    }
+
+    /// 全量重读卷与任务（冲扫泵状态变化、页面出现时调用；画格缓存不动）。
+    func refresh() {
+        rolls = ((try? rollStore.listRolls()) ?? []).sorted { ($0.id ?? 0) > ($1.id ?? 0) }
+        var tasks: [Int64: DevelopTask] = [:]
+        for roll in rolls {
+            guard let id = roll.id,
+                  let task = try? rollStore.latestDevelopTask(rollID: id) else { continue }
+            tasks[id] = task
+        }
+        latestTasks = tasks
+    }
+
+    /// 重读单卷画格（封卷/冲扫收尾等外部变更后调用）。
+    func reloadFrames(rollID: Int64) {
+        framesCache[rollID] = (try? rollStore.frames(rollID: rollID)) ?? []
+    }
+
+    // MARK: - 装卷
+
+    /// 装入相机：开拍新卷（对齐 Web POST /rolls；卷名随记录持久化，卷名原创不译）。
+    @discardableResult
+    func loadFilm(_ film: FilmStock, format: FilmFormat, capacity: Int = 36) throws -> Roll {
+        let id = try rollStore.insertRoll(Roll(
+            name: film.displayName,
+            filmID: film.id,
+            capacity: capacity,
+            halfMode: format.rawValue
+        ))
+        refresh()
+        return roll(id)!
+    }
+
+    // MARK: - 拍摄 / 过片（§5.2 时序；规则复刻 MockRoll）
+
+    /// 快门落库：原图经 PhotoStore 可靠保存 → 帧 + 卷计数单事务提交。
+    /// 原图落盘后帧事务失败的窗口由 PhotoStore.recover() 在下次启动对账。
+    /// 免过片模式（设置开关）由调用层先 advance 再调用本方法，不进入本方法。
+    @discardableResult
+    func recordShot(rollID: Int64, photo: CapturedPhoto) throws -> Frame {
+        let frameID = try Self.insertShot(rollStore: rollStore, photoStore: photoStore, rollID: rollID, photo: photo)
+        reloadFrames(rollID: rollID)
+        refresh()
+        return try rollStore.frame(frameID)!
+    }
+
+    /// 拍摄落库核心（nonisolated：夹具种子与本库动作共用，规则与 MockRoll.shoot 逐条一致）。
+    @discardableResult
+    nonisolated static func insertShot(
+        rollStore: RollStore,
+        photoStore: PhotoStore,
+        rollID: Int64,
+        photo: CapturedPhoto
+    ) throws -> Int64 {
+        guard let roll = try rollStore.roll(rollID) else {
+            throw RollError.sealed
+        }
+        guard roll.status == "shooting" else { throw RollError.sealed }
+        guard roll.pendingAdvance == 0 else { throw RollError.pendingAdvance }
+        guard roll.currentSeq <= roll.capacity else { throw RollError.full }
+
+        let record = try photoStore.savePhoto(
+            data: photo.data,
+            orientation: photo.orientation,
+            width: photo.width,
+            height: photo.height,
+            liveVideoData: photo.livePhotoMovieData
+        )
+        var frame = Frame(
+            rollID: rollID,
+            seq: roll.currentSeq,
+            photoID: record.id,
+            halfType: roll.halfMode,
+            halfSlot: roll.currentSlot,
+            ev: 0  // 拍摄期 EV 由硬件承载（计划 F3），软件渲染不二次补偿
+        )
+        return try rollStore.dbPool.write { db in
+            try frame.insert(db)
+            if frame.id == nil { frame.id = db.lastInsertedRowID }
+            var updated = roll
+            updated.shotCount += 1
+            updated.pendingAdvance = 1
+            try updated.update(db)
+            guard let id = frame.id else { throw RollStoreError.insertNoID("frames") }
+            return id
+        }
+    }
+
+    /// 过片。135画幅=整格；半格 12A→12B、12B→13A 各为半格行程。
+    @discardableResult
+    func advance(rollID: Int64) throws -> AdvanceTravel {
+        guard let roll = roll(rollID) else { throw RollError.noPendingAdvance }
+        guard roll.status == "shooting" else { throw RollError.sealed }
+        guard roll.isPendingAdvance else { throw RollError.noPendingAdvance }
+        var updated = roll
+        let travel: AdvanceTravel
+        if roll.halfMode == "twin", roll.currentSlot == "A" {
+            travel = .half
+            updated.currentSlot = "B"
+        } else if roll.halfMode == "twin" {
+            travel = .half
+            updated.currentSeq += 1
+            updated.currentSlot = "A"
+        } else {
+            travel = .full
+            updated.currentSeq += 1
+            updated.currentSlot = "A"
+        }
+        updated.pendingAdvance = 0
+        try rollStore.updateRoll(updated)
+        refresh()
+        return travel
+    }
+
+    /// 拍摄中切换画幅：仅允许在完整画格之间（未过片且不在半格 B 格）（§5.3）。
+    func setFormat(rollID: Int64, _ newFormat: FilmFormat) throws {
+        guard let roll = roll(rollID) else { return }
+        guard roll.status == "shooting" else { throw RollError.sealed }
+        if roll.isPendingAdvance { throw RollError.pendingAdvance }
+        if roll.currentSlot == "B" { throw RollError.slotBPending }
+        var updated = roll
+        updated.halfMode = newFormat.rawValue
+        try rollStore.updateRoll(updated)
+        refresh()
+    }
+
+    // MARK: - 旁注 / 档案备注（决策 #29：A/B 共用一条存于 A，封卷后只追加不改原文）
+
+    /// 封卷前写/改画格旁注（半格 B 不拥有独立文字；空串清除）。
+    func writeNote(rollID: Int64, seq: Int, text: String) throws {
+        guard let roll = roll(rollID) else { return }
+        guard roll.status == "shooting" else { throw RollError.sealed }
+        guard let frameA = frames(rollID: rollID).first(where: { $0.seq == seq && $0.halfSlot != "B" }),
+              let frameID = frameA.id else { return }
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        try rollStore.writeNote(frameID: frameID, text: clean)
+        reloadFrames(rollID: rollID)
+    }
+
+    /// 封卷后追加档案备注：写 archive_note，原 note 与成片不动。
+    func appendArchiveNote(rollID: Int64, seq: Int, text: String) throws {
+        guard let roll = roll(rollID) else { return }
+        guard roll.status != "shooting" else { throw RollError.notSealed }
+        guard let frameA = frames(rollID: rollID).first(where: { $0.seq == seq && $0.halfSlot != "B" }),
+              let frameID = frameA.id else { return }
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        try rollStore.appendArchiveNote(frameID: frameID, text: clean)
+        reloadFrames(rollID: rollID)
+    }
+
+    // MARK: - 封卷 / 冲扫（决策 #14：不人为延时，封卷即入队开泵）
+
+    /// 封卷（同步）：状态转 developing 并建冲扫任务——落地胶卷架时已是「冲扫中」。
+    /// 无冲扫中枢（预览/测试装配）时只转状态不入队。
+    func seal(rollID: Int64) {
+        guard let roll = roll(rollID), roll.status == "shooting", roll.shotCount > 0 else { return }
+        if let developCenter {
+            _ = try? developCenter.enqueue(rollID: rollID)
+        } else {
+            var sealed = roll
+            sealed.status = "developing"
+            try? rollStore.updateRoll(sealed)
+        }
+        refresh()
+    }
+
+    /// 封卷后的前台泵：权限 / iOS 26 续跑任务 / 泵收尾通知由中枢负责。
+    func startDevelop(rollID: Int64) async {
+        guard let developCenter else { return }
+        await developCenter.startPumping(rollID: rollID)
+        refresh()
+        reloadFrames(rollID: rollID)
+    }
+
+    /// 封卷 + 冲扫一气呵成（测试与无导航场景用）。
+    func sealAndDevelop(rollID: Int64) async {
+        seal(rollID: rollID)
+        await startDevelop(rollID: rollID)
+    }
+
+    // MARK: - 冲扫进度跟随
+
+    /// 轮询中枢泵状态：泵运行期间与收尾后刷新卷/任务缓存，架徽标与进度条随之更新。
+    private func startWatchingDevelop() {
+        guard developCenter != nil, watchTask == nil else { return }
+        watchTask = Task { @MainActor [weak self] in
+            var wasPumping = false
+            while !Task.isCancelled {
+                guard let self else { return }
+                let pumping = self.developCenter?.isPumping ?? false
+                if pumping || wasPumping {
+                    self.refresh()
+                    self.framesCache.removeAll()
+                }
+                wasPumping = pumping
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+    }
+}
+
+// MARK: - 预览样例
+
+extension RollLibrary {
+    /// #Preview 用确定性样例：一卷拍摄中（半格已拍 5 张）、一卷已成片（含旁注与成片文件）。
+    @MainActor
+    static var preview: RollLibrary {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ifccam-preview-\(UUID().uuidString)", isDirectory: true)
+        // 预览装配失败 = 引擎/文件系统级问题，直接暴露
+        let rollStore = try! RollStore(directory: root.appendingPathComponent("rolls", isDirectory: true))
+        let photoStore = try! PhotoStore(directory: root.appendingPathComponent("photos", isDirectory: true))
+        let library = RollLibrary(rollStore: rollStore, photoStore: photoStore, developCenter: nil)
+        RollLibrarySeed.seedPreview(rollStore: rollStore, photoStore: photoStore)
+        library.refresh()
+        return library
+    }
+}
