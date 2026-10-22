@@ -259,7 +259,8 @@ final class RollLibrary {
             orientation: photo.orientation,
             width: photo.width,
             height: photo.height,
-            liveVideoData: photo.livePhotoMovieData
+            liveVideoData: photo.livePhotoMovieData,
+            takenAt: .now   // 本机拍摄：拍摄即落库，拍摄时间 = 此刻（W6）
         )
         var frame = Frame(
             rollID: rollID,
@@ -355,6 +356,7 @@ final class RollLibrary {
         } else {
             var sealed = roll
             sealed.status = "developing"
+            sealed.sealedAt = .now
             try? rollStore.updateRoll(sealed)
         }
         refresh()
@@ -394,6 +396,16 @@ final class RollLibrary {
     /// 放弃草稿：清理暂存目录。
     func discardImportDraft(_ draft: ImportDraft) {
         importEngine?.deleteDraft(draft)
+    }
+
+    /// 导出器装配（W7 导出面板）：sidecar 随卷库目录，原图来源带 PhotoStore（剥 GPS 副本导出）。
+    func makeExporter() -> RollExporter {
+        RollExporter(
+            rollStore: rollStore,
+            library: PHSystemPhotoLibrary(),
+            albumStoreDirectory: rollStore.directory,
+            photoStore: photoStore
+        )
     }
 
     // MARK: - 冲扫进度跟随

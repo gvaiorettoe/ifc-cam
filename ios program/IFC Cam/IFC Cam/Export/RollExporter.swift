@@ -23,9 +23,17 @@ import Photos
 
 // MARK: - 报告与错误
 
+/// 导出内容来源（W7 导出面板格式版本）：滤镜成片（rendered/）或原图（PhotoStore，导出剥离 GPS）。
+enum RollExportSource: String, Sendable, Equatable {
+    case rendered
+    case original
+}
+
 struct RollExportReport: Equatable, Sendable {
     let rollID: Int64
     let albumName: String
+    /// 导出内容来源（默认成片；重试沿用同一来源）。
+    let source: RollExportSource
     /// 本次覆盖的总帧数（重试时 = 失败项数；含已在相册中跳过的帧）
     let total: Int
     /// 本次实际写入/补挂成功的帧序号
@@ -35,6 +43,17 @@ struct RollExportReport: Equatable, Sendable {
     let failedSeqs: [Int]
 
     var isFullSuccess: Bool { failedSeqs.isEmpty && total > 0 }
+
+    init(rollID: Int64, albumName: String, source: RollExportSource = .rendered,
+         total: Int, succeededSeqs: [Int], alreadyExportedSeqs: [Int], failedSeqs: [Int]) {
+        self.rollID = rollID
+        self.albumName = albumName
+        self.source = source
+        self.total = total
+        self.succeededSeqs = succeededSeqs
+        self.alreadyExportedSeqs = alreadyExportedSeqs
+        self.failedSeqs = failedSeqs
+    }
 }
 
 enum RollExportError: Error, Equatable {
@@ -213,8 +232,9 @@ struct ExportAssetStore: Sendable {
 
     private let fileURL: URL
 
-    init(directory: URL) {
-        fileURL = directory.appendingPathComponent("export-assets.json")
+    /// fileName 区分导出来源（成片 / 原图各自登记，互不误判去重）。
+    init(directory: URL, fileName: String = "export-assets.json") {
+        fileURL = directory.appendingPathComponent(fileName)
     }
 
     func ref(forRoll rollID: Int64, seq: Int) -> AssetRef? {
@@ -253,23 +273,39 @@ final class RollExporter {
     private let library: any SystemPhotoLibrary
     private let albumStore: ExportAlbumStore
     private let assetStore: ExportAssetStore
+    /// 原图导出登记（与成片登记分开，同一帧两种来源各自去重）。
+    private let originalAssetStore: ExportAssetStore
+    /// 原图来源需要 PhotoStore（剥离 GPS 后写临时副本导出；存储原图永不动）。
+    private let photoStore: PhotoStore?
+    /// 导出临时文件目录（原图剥定位副本；写完即删）。
+    private let tempDirectory: URL
 
-    init(rollStore: RollStore, library: any SystemPhotoLibrary, albumStoreDirectory: URL) {
+    init(rollStore: RollStore, library: any SystemPhotoLibrary, albumStoreDirectory: URL,
+         photoStore: PhotoStore? = nil) {
         self.rollStore = rollStore
         self.library = library
         self.albumStore = ExportAlbumStore(directory: albumStoreDirectory)
         self.assetStore = ExportAssetStore(directory: albumStoreDirectory)
+        self.originalAssetStore = ExportAssetStore(
+            directory: albumStoreDirectory, fileName: "export-assets-original.json")
+        self.photoStore = photoStore
+        self.tempDirectory = albumStoreDirectory.appendingPathComponent("export-tmp", isDirectory: true)
     }
 
     /// 整卷导出；onlySeqs 非 nil 时只导出指定帧序号（失败重试）。
+    /// source = .rendered 滤镜成片（默认）/ .original 原图（导出副本剥离 GPS，决策 #21/W6）。
     /// 去重口径：有登记且资产仍在图库的帧不重复写入（同册跳过 / 换册补挂）。
     @discardableResult
-    func export(rollID: Int64, onlySeqs: Set<Int>? = nil) async throws -> RollExportReport {
+    func export(rollID: Int64, onlySeqs: Set<Int>? = nil,
+                source: RollExportSource = .rendered) async throws -> RollExportReport {
         guard let roll = try rollStore.roll(rollID) else { throw RollExportError.rollNotFound }
         guard roll.status == "developed" else { throw RollExportError.rollNotDeveloped }
         var frames = try rollStore.frames(rollID: rollID)
             .filter { ["rendered", "degraded"].contains($0.renderStatus) && $0.renderedPath != nil }
             .sorted { $0.seq < $1.seq }
+        if source == .original {
+            frames = frames.filter { $0.photoID != nil }
+        }
         if let onlySeqs {
             frames = frames.filter { onlySeqs.contains($0.seq) }
         }
@@ -280,24 +316,22 @@ final class RollExporter {
         defer { isExporting = false }
 
         let albumID = try resolveAlbumID(roll: roll)
+        let assets = source == .original ? originalAssetStore : assetStore
         var succeeded: [Int] = []
         var alreadyExported: [Int] = []
         var failed: [Int] = []
         for frame in frames {
-            guard let name = frame.renderedPath else { continue }
-            let url = rollStore.renderedDirectory.appendingPathComponent(name)
-            // 去重：本帧有登记且资产仍在图库
-            if let ref = assetStore.ref(forRoll: rollID, seq: frame.seq),
+            // 去重：本帧（本来源）有登记且资产仍在图库
+            if let ref = assets.ref(forRoll: rollID, seq: frame.seq),
                library.assetExists(id: ref.assetID) {
                 if ref.albumID == albumID {
-                    // 同册：什么都不做
                     alreadyExported.append(frame.seq)
                 } else {
                     // 相册被系统侧删除后重建：把既有资产挂入新册，不新建资产
                     do {
                         try library.addExistingAsset(id: ref.assetID, toAlbumID: albumID)
-                        assetStore.set(.init(assetID: ref.assetID, albumID: albumID),
-                                       forRoll: rollID, seq: frame.seq)
+                        assets.set(.init(assetID: ref.assetID, albumID: albumID),
+                                   forRoll: rollID, seq: frame.seq)
                         succeeded.append(frame.seq)
                     } catch {
                         failed.append(frame.seq)
@@ -306,16 +340,16 @@ final class RollExporter {
                 continue
             }
             do {
-                let assetID = try library.addImage(at: url, toAlbumID: albumID)
-                assetStore.set(.init(assetID: assetID, albumID: albumID),
-                               forRoll: rollID, seq: frame.seq)
+                let assetID = try await addFrame(frame, source: source, toAlbumID: albumID)
+                assets.set(.init(assetID: assetID, albumID: albumID),
+                           forRoll: rollID, seq: frame.seq)
                 succeeded.append(frame.seq)
             } catch {
                 failed.append(frame.seq)
             }
         }
         let report = RollExportReport(
-            rollID: rollID, albumName: roll.name,
+            rollID: rollID, albumName: roll.name, source: source,
             total: frames.count, succeededSeqs: succeeded,
             alreadyExportedSeqs: alreadyExported, failedSeqs: failed
         )
@@ -323,10 +357,77 @@ final class RollExporter {
         return report
     }
 
-    /// 只重试上一次报告的失败项。
+    /// 只重试上一次报告的失败项（沿用同一来源）。
     @discardableResult
     func retryFailed(of report: RollExportReport) async throws -> RollExportReport {
-        try await export(rollID: report.rollID, onlySeqs: Set(report.failedSeqs))
+        try await export(rollID: report.rollID, onlySeqs: Set(report.failedSeqs), source: report.source)
+    }
+
+    /// 实况双轨·系统相册轨（决策 #2/#32）：本卷全部实况帧以标准 Live Photo 成对资源
+    /// 写入卷同名相册（照片用成片文件；不设 location——导出默认去精确位置）。
+    /// 返回逐帧报告（成功/失败序号），无实况内容抛 noRenderedFrames。
+    @discardableResult
+    func exportLivePhotos(rollID: Int64) async throws -> RollExportReport {
+        guard let roll = try rollStore.roll(rollID) else { throw RollExportError.rollNotFound }
+        guard roll.status == "developed" else { throw RollExportError.rollNotDeveloped }
+        guard let photoStore else { throw RollExportError.noRenderedFrames }
+        let frames = try rollStore.frames(rollID: rollID)
+            .filter { ["rendered", "degraded"].contains($0.renderStatus) && $0.renderedPath != nil && $0.photoID != nil }
+            .sorted { $0.seq < $1.seq }
+        let liveFrames = frames.filter { frame in
+            guard let photoID = frame.photoID,
+                  let record = try? photoStore.photo(id: photoID) else { return false }
+            return record.liveVideoName != nil
+        }
+        guard !liveFrames.isEmpty else { throw RollExportError.noRenderedFrames }
+        guard await library.ensureAddPermission() else { throw RollExportError.permissionDenied }
+
+        isExporting = true
+        defer { isExporting = false }
+        let albumID = try resolveAlbumID(roll: roll)
+        var succeeded: [Int] = []
+        var failed: [Int] = []
+        for frame in liveFrames {
+            guard let name = frame.renderedPath,
+                  let photoID = frame.photoID,
+                  let record = try? photoStore.photo(id: photoID),
+                  let videoURL = photoStore.liveVideoURL(for: record) else { continue }
+            let photoURL = rollStore.renderedDirectory.appendingPathComponent(name)
+            do {
+                try await library.addLivePhoto(photoURL: photoURL, videoURL: videoURL, toAlbumID: albumID)
+                succeeded.append(frame.seq)
+            } catch {
+                failed.append(frame.seq)
+            }
+        }
+        return RollExportReport(
+            rollID: rollID, albumName: roll.name,
+            total: liveFrames.count, succeededSeqs: succeeded,
+            alreadyExportedSeqs: [], failedSeqs: failed
+        )
+    }
+
+    /// 单帧写入：成片直接取 rendered/ 文件；原图经 PhotoStore 剥 GPS 写临时副本。
+    private func addFrame(_ frame: Frame, source: RollExportSource, toAlbumID: String) async throws -> String {
+        switch source {
+        case .rendered:
+            guard let name = frame.renderedPath else { throw RollExportError.noRenderedFrames }
+            let url = rollStore.renderedDirectory.appendingPathComponent(name)
+            return try await library.addImage(at: url, toAlbumID: toAlbumID)
+        case .original:
+            guard let photoStore, let photoID = frame.photoID,
+                  let record = try photoStore.photo(id: photoID) else {
+                throw RollExportError.noRenderedFrames
+            }
+            let raw = try photoStore.loadData(record)
+            // 导出边界剥离坐标（W6/决策 #21）；原图字节不动
+            let stripped = PhotoGeotag.strippingLocation(from: raw) ?? raw
+            try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
+            let tempURL = tempDirectory.appendingPathComponent("original-\(photoID).heic")
+            defer { try? FileManager.default.removeItem(at: tempURL) }
+            try stripped.write(to: tempURL, options: .atomic)
+            return try await library.addImage(at: tempURL, toAlbumID: toAlbumID)
+        }
     }
 
     /// 相册解析：记录命中且相册仍在 → 同步命名；否则按名认领；再否则新建。

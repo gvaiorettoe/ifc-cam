@@ -303,9 +303,16 @@ private struct RollRow: View {
                 Text(stock.displayName)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(roll.startedAt ?? .now, format: .dateTime.year().month().day())
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                // W6：导入卷无 EXIF 拍摄时间显示未知日期，不用当前日期冒充
+                if let startedAt = roll.startedAt {
+                    Text(startedAt, format: .dateTime.year().month().day())
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                } else {
+                    Text("roll.dateUnknown")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {

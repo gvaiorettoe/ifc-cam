@@ -41,7 +41,8 @@ final class NormalPhotoLibrary {
                 renderEVBias: 0,
                 filmSimID: filmSimID,
                 liveVideoData: capture.livePhotoMovieData,
-                location: location
+                location: location,
+                takenAt: .now   // 本机拍摄：拍摄时间 = 落库此刻（W6 四类时间戳独立）
             )
         }.value
         photos.insert(record, at: 0)

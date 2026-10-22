@@ -30,6 +30,9 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
     var shotCount: Int
     var status: String            // shooting | developing | developed
     var startedAt: Date?
+    /// 封卷时间（W6 四类时间戳独立：拍摄/导入/封卷/冲洗）。导入卷 = 导入即封卷时刻。
+    var sealedAt: Date?
+    /// 冲洗完成时间（冲扫泵收尾时刻；导入卷不调色，恒 nil）。
     var developedAt: Date?
     var filmStock: String?
     var filmInfo: String?
@@ -56,6 +59,7 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
         case filmID = "film_id"
         case shotCount = "shot_count"
         case startedAt = "started_at"
+        case sealedAt = "sealed_at"
         case developedAt = "developed_at"
         case filmStock = "film_stock"
         case filmInfo = "film_info"
@@ -81,6 +85,7 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
         self.shotCount = shotCount
         self.status = status
         self.startedAt = startedAt
+        self.sealedAt = nil
         self.developedAt = nil
         self.filmStock = nil
         self.filmInfo = nil
@@ -274,6 +279,12 @@ nonisolated final class RollStore: @unchecked Sendable {
                 t.column("updated_at", .datetime).notNull()
             }
         }
+        // W6：封卷时间独立于冲洗完成时间（四类时间戳独立：拍摄/导入/封卷/冲洗）。
+        migrator.registerMigration("v2_roll_sealed_at") { db in
+            try db.alter(table: "rolls") { t in
+                t.add(column: "sealed_at", .datetime)
+            }
+        }
         try migrator.migrate(dbPool)
     }
 
@@ -441,7 +452,7 @@ nonisolated final class RollStore: @unchecked Sendable {
             task.status = "done"
             task.updatedAt = .now
             roll.status = "developed"
-            roll.developedAt = .now
+            roll.developedAt = .now   // 冲洗完成时间（封卷时间在入队时记 sealed_at）
             try task.update(db)
             try roll.update(db)
         }

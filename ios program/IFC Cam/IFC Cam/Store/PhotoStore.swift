@@ -16,6 +16,9 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var id: String
     var fileName: String
     var createdAt: Date
+    /// 拍摄时间（W6 四类时间戳之一）：本机拍摄 = 落库时刻；导入 = EXIF 原拍摄时间；
+    /// nil = 未知日期（不用当前日期冒充，D5）。
+    var takenAt: Date?
     var byteSize: Int
     var sha256: String
     var orientation: Int32
@@ -38,6 +41,7 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     /// DB 列名对齐计划 B 的 SQLite schema（snake_case），Swift 侧保持 camelCase。
     enum CodingKeys: String, CodingKey {
         case id, fileName, createdAt, byteSize, sha256, orientation, width, height
+        case takenAt = "taken_at"
         case renderEVBias = "render_ev_bias"
         case filmSimID = "film_sim_id"
         case liveVideoName = "live_video_name"
@@ -218,6 +222,14 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             }
             try db.create(index: "idx_photo_memory_entries_photo", on: "photo_memory_entries", columns: ["photo_id", "id"])
         }
+        // W6：拍摄时间独立于落库时间（导入件 EXIF 原时间；nil = 未知日期，不以当前冒充）。
+        // 既有行回填 taken_at = createdAt——存量均为本机拍摄，拍摄即落库，语义等价。
+        migrator.registerMigration("v7_taken_at") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "taken_at", .datetime)
+            }
+            try db.execute(sql: "UPDATE photos SET taken_at = createdAt WHERE taken_at IS NULL")
+        }
         try migrator.migrate(dbPool)
     }
 
@@ -226,7 +238,8 @@ nonisolated final class PhotoStore: @unchecked Sendable {
     @discardableResult
     func savePhoto(data: Data, orientation: Int32 = 1, width: Int32 = 0, height: Int32 = 0,
                    renderEVBias: Float = 0, filmSimID: String? = nil,
-                   liveVideoData: Data? = nil, location: LocationFix? = nil) throws -> PhotoRecord {
+                   liveVideoData: Data? = nil, location: LocationFix? = nil,
+                   takenAt: Date? = nil) throws -> PhotoRecord {
         let id = UUID().uuidString
         // 决策 #22：有定位时把 GPS 写入 EXIF（像素直拷不改；合并失败退回原数据，不阻断保存）。
         let photoData: Data
@@ -259,7 +272,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
                 id: id, fileName: fileName, tmpURL: tmpURL, finalURL: finalURL,
                 data: photoData, orientation: orientation, width: width, height: height,
                 renderEVBias: renderEVBias, filmSimID: filmSimID, liveVideoName: liveVideoName,
-                location: location
+                location: location, takenAt: takenAt
             )
         } catch {
             // 照片写入/改名/DB 提交任一步失败：配对视频一并回滚
@@ -278,7 +291,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
         id: String, fileName: String, tmpURL: URL, finalURL: URL,
         data: Data, orientation: Int32, width: Int32, height: Int32,
         renderEVBias: Float, filmSimID: String?, liveVideoName: String?,
-        location: LocationFix?
+        location: LocationFix?, takenAt: Date?
     ) throws -> PhotoRecord {
         // 1) 写 tmp + F_FULLFSYNC（APFS 掉电屏障）
         try Self.writeWithFullSync(data, to: tmpURL)
@@ -294,6 +307,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             id: id,
             fileName: fileName,
             createdAt: Date(),
+            takenAt: takenAt,
             byteSize: data.count,
             sha256: Self.sha256Hex(data),
             orientation: orientation,

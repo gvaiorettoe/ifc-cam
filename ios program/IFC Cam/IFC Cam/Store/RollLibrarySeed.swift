@@ -57,6 +57,7 @@ enum RollLibrarySeed {
         }
         guard var roll = try rollStore.roll(rollID) else { return }
         roll.status = "developed"
+        roll.sealedAt = roll.sealedAt ?? .now
         roll.developedAt = .now
         try rollStore.updateRoll(roll)
     }

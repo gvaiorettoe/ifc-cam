@@ -20,6 +20,7 @@ struct RollDetailView: View {
     @ScaledMetric(relativeTo: .caption2) private var filmTrackHeight: CGFloat = 270
     @State private var showPeek = false
     @State private var archiveTarget: NoteTarget?
+    @State private var showExport = false
 
     private var roll: Roll? {
         library.roll(rollID)
@@ -40,6 +41,18 @@ struct RollDetailView: View {
         }
         .navigationTitle(roll?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // 导出面板（W7）：仅已成片卷可见（决策 #30）
+            if roll?.status == "developed" {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showExport = true } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel("export.title")
+                    .accessibilityIdentifier("rollDetail.export")
+                }
+            }
+        }
         .task {
             // 进入时同步一次（冲扫可能在本页外收尾）
             library.refresh()
@@ -51,6 +64,10 @@ struct RollDetailView: View {
         }
         .sheet(item: $archiveTarget) { target in
             ArchiveNoteSheet(rollID: rollID, seq: target.seq)
+                .environment(library)
+        }
+        .sheet(isPresented: $showExport) {
+            RollExportSheet(rollID: rollID)
                 .environment(library)
         }
     }
@@ -85,6 +102,14 @@ struct RollDetailView: View {
                 }
                 .frame(maxHeight: .infinity)
 
+                // W6 四类时间戳：拍摄（无 EXIF = 未知日期，不用当前冒充）/ 封卷 / 冲洗各自独立
+                if let roll = library.roll(rollID), let meta = metaCaption(roll) {
+                    Text(meta)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 6)
+                }
+
                 Text("rollDetail.hint")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -112,6 +137,31 @@ struct RollDetailView: View {
             }
         }
         .background(Color(.systemBackground))
+    }
+
+    /// W6 时间戳说明行：拍摄 / 封卷 / 冲洗各自独立；导入卷拍摄时间无 EXIF 显示未知日期。
+    private func metaCaption(_ roll: Roll) -> String? {
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted)
+        let unknown = String(localized: "roll.dateUnknown")
+        var parts: [String] = []
+        if roll.kind == "imported" {
+            let shotDate = roll.startedAt?.formatted(style) ?? unknown
+            parts.append(String(localized: "rollDetail.metaShot \(shotDate)"))
+            if let sealedAt = roll.sealedAt {
+                parts.append(String(localized: "rollDetail.metaSealed \(sealedAt.formatted(style))"))
+            }
+        } else {
+            if let startedAt = roll.startedAt {
+                parts.append(String(localized: "rollDetail.metaShot \(startedAt.formatted(style))"))
+            }
+            if let sealedAt = roll.sealedAt {
+                parts.append(String(localized: "rollDetail.metaSealed \(sealedAt.formatted(style))"))
+            }
+            if let developedAt = roll.developedAt {
+                parts.append(String(localized: "rollDetail.metaDeveloped \(developedAt.formatted(style))"))
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     // MARK: - 暗袋（决策 #30）
@@ -160,6 +210,9 @@ private struct FrameCell: View {
     let renderedDirectory: URL
     let onArchiveNote: () -> Void
 
+    /// 长文旁注展开态（W7 ③：卡片内适配，超长给展开/收起而不是裁掉）。
+    @State private var noteExpanded = false
+
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 4) {
@@ -175,10 +228,25 @@ private struct FrameCell: View {
                 .foregroundStyle(.white.opacity(0.8))
 
             if let note = frame.a?.note {
-                Text(note)
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.65))
-                    .lineLimit(1)
+                VStack(spacing: 2) {
+                    Text(note)
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.65))
+                        .lineLimit(noteExpanded ? nil : 2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: 120)
+                    if NoteTextLayout.needsExpansion(
+                        text: note, width: 120,
+                        font: UIFont.systemFont(ofSize: 11), maxLines: 2
+                    ) {
+                        Button(noteExpanded ? "rollDetail.noteLess" : "rollDetail.noteMore") {
+                            withAnimation(.easeInOut(duration: 0.2)) { noteExpanded.toggle() }
+                        }
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(Color.accentColor.opacity(0.9))
+                        .accessibilityIdentifier("rollDetail.noteToggle.\(frame.seq)")
+                    }
+                }
             }
             if let archiveNote = frame.a?.archiveNote {
                 Text("rollDetail.archiveNote \(archiveNote)")

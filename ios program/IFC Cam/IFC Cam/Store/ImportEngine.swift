@@ -347,7 +347,8 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         for (item, original, display) in stagedBytes {
             let record = try photoStore.savePhoto(
                 data: original, orientation: item.orientation,
-                width: Int32(item.width), height: Int32(item.height)
+                width: Int32(item.width), height: Int32(item.height),
+                takenAt: item.exifDate   // 拍摄时间 = EXIF 原时间；无 EXIF 留 nil（未知日期，不冒充）
             )
             let displayName = try rollStore.saveRendered(display)
             prepared.append((item, record.id, displayName))
@@ -359,9 +360,10 @@ nonisolated final class ImportEngine: @unchecked Sendable {
                 name: draft.name, filmID: nil, capacity: capacity,
                 shotCount: stagedBytes.count, status: "developed",
                 kind: "imported", halfMode: draft.format,
-                startedAt: earliest ?? .now
+                startedAt: earliest   // 无 EXIF 留 nil = 未知日期（W6：不用当前日期冒充）
             )
-            roll.developedAt = .now
+            roll.sealedAt = .now        // 导入即封卷：封卷时间 = 导入时刻
+            roll.developedAt = nil      // 导入不调色不冲洗，冲洗完成时间恒 nil（W6）
             roll.pendingAdvance = 0
             roll.currentSeq = capacity + 1
             roll.currentSlot = "A"

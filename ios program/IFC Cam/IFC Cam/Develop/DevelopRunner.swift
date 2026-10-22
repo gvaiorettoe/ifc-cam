@@ -88,6 +88,7 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
         guard !frames.isEmpty else { return nil }
         var sealed = roll
         sealed.status = "developing"
+        sealed.sealedAt = .now   // W6：封卷时刻（与冲洗完成 developedAt 各自独立）
         try rollStore.updateRoll(sealed)
         return try rollStore.createDevelopTask(DevelopTask(rollID: rollID, total: frames.count))
     }

@@ -66,4 +66,21 @@ nonisolated enum PhotoGeotag {
         else { return nil }
         return properties[kCGImagePropertyGPSDictionary as String] as? [String: Any]
     }
+
+    /// 导出边界剥离位置（W6 / 决策 #21）：重编码时只写剥离后的元数据，摘掉 GPS 字典
+    /// （含坐标/海拔/时间戳）；像素内容不变（解码→原样重编码），存储原图永不动。
+    /// 实现注记：AddImageFromSource 的 metadata 只做合并摘不掉源 GPS；
+    /// CopyImageSource+MergeMetadata=false 在 HEIF 上不可用——故走解码重编码路径。
+    static func strippingLocation(from imageData: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
+              let type = CGImageSourceGetType(source),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        var metadata = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]) ?? [:]
+        metadata.removeValue(forKey: kCGImagePropertyGPSDictionary as String)
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, type, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, metadata as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return output as Data
+    }
 }

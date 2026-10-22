@@ -234,7 +234,10 @@ struct ImportEngineTests {
         let roll = try library.finalizeImport(draft)
         #expect(roll.kind == "imported" && roll.status == "developed")
         #expect(roll.capacity == 36 && roll.shotCount == 3 && roll.halfMode == "full")
-        #expect(roll.developedAt != nil)
+        // W6 四类时间戳：导入即封卷记 sealedAt；不调色 developedAt 恒 nil；无 EXIF 拍摄时间留 nil（未知日期）
+        #expect(roll.sealedAt != nil)
+        #expect(roll.developedAt == nil)
+        #expect(roll.startedAt == nil)
         // 草稿已完成清理
         #expect(library.pendingImportDraft == nil)
         // 架三标签归口
