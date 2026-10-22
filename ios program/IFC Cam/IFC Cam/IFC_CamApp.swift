@@ -13,13 +13,18 @@ struct IFC_CamApp: App {
     @State private var store = MockRollStore()
     @State private var normalPhotos = NormalPhotoLibrary()
     @State private var settings = AppSettings()
+    /// 生产冲扫中枢：后台任务 + 完成通知 + 进度发布（装配失败时降级为 nil，不影响拍摄）。
+    @State private var developCenter: DevelopCenter?
+    @Environment(\.scenePhase) private var scenePhase
 
-    #if DEBUG
     init() {
+        // BGTaskScheduler 注册必须在启动完成前（background-processing skill 硬性要求）。
+        DevelopBackgroundController.bootstrap()
+        #if DEBUG
         guard let mode = G2PreviewMode.current else { return }
         _store = State(initialValue: G2PreviewFixture.makeStore(for: mode))
+        #endif
     }
-    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -27,9 +32,23 @@ struct IFC_CamApp: App {
                 .environment(store)
                 .environment(normalPhotos)
                 .environment(settings)
+                .environment(developCenter)
                 .environment(\.locale, settings.resolvedLocale)
                 .preferredColorScheme(settings.theme.colorScheme)
                 .tint(settings.accent.color)
+                .task {
+                    guard developCenter == nil, let center = DevelopCenter.production() else { return }
+                    developCenter = center
+                    DevelopBackgroundController.shared.onBackgroundWake = { sink in
+                        await center.pumpFromBackground(progressSink: sink)
+                    }
+                    center.recoverAndPumpOnLaunch()
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .background {
+                        developCenter?.appEnteredBackground()
+                    }
+                }
         }
     }
 

@@ -12,3 +12,14 @@ DerivedData/
 *.xcscmblueprint
 build/
 .DS_Store
+
+# JS 依赖与构建产物
+node_modules/
+
+# 用户素材目录（永不删改，不入库）
+.tmp-view/
+0.1.0 lut/
+LUT合集/
+
+# 临时验证输出
+tmp_verify/

@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="980" viewBox="0 0 1440 980">
+<defs>
+ <linearGradient id="cubbyBack" x2="0" y2="1"><stop stop-color="#CDBB9E"/><stop offset=".24" stop-color="#F5EBD8"/><stop offset="1" stop-color="#E3D1AF"/></linearGradient>
+ <linearGradient id="rail" x2="0" y2="1"><stop stop-color="#E7C99D"/><stop offset="1" stop-color="#C4A174"/></linearGradient>
+ <linearGradient id="metalBody"><stop stop-color="#171C1D"/><stop offset=".2" stop-color="#303637"/><stop offset=".52" stop-color="#383E3F"/><stop offset=".8" stop-color="#272D2E"/><stop offset="1" stop-color="#111516"/></linearGradient>
+ <linearGradient id="capTop"><stop stop-color="#141819"/><stop offset=".48" stop-color="#525859"/><stop offset="1" stop-color="#15191A"/></linearGradient>
+ <linearGradient id="capFront"><stop stop-color="#121617"/><stop offset=".5" stop-color="#313738"/><stop offset="1" stop-color="#0F1314"/></linearGradient>
+ <linearGradient id="spoolSide"><stop stop-color="#15191A"/><stop offset=".45" stop-color="#424748"/><stop offset="1" stop-color="#131718"/></linearGradient>
+ <linearGradient id="spoolTop"><stop stop-color="#34393A"/><stop offset=".5" stop-color="#606667"/><stop offset="1" stop-color="#252A2B"/></linearGradient>
+ <clipPath id="paperClip0"><rect x="95" y="218" width="96" height="141" rx="2"/></clipPath><clipPath id="paperClip1"><rect x="345" y="218" width="96" height="141" rx="2"/></clipPath><clipPath id="paperClip2"><rect x="595" y="218" width="96" height="141" rx="2"/></clipPath><clipPath id="paperClip3"><rect x="95" y="592" width="96" height="141" rx="2"/></clipPath><clipPath id="paperClip4"><rect x="345" y="592" width="96" height="141" rx="2"/></clipPath><clipPath id="paperClip5"><rect x="595" y="592" width="96" height="141" rx="2"/></clipPath>
+</defs>
+<rect width="1440" height="980" fill="#F8F3EA"/>
+<path d="M50 111H1390" stroke="#CBB99E" stroke-width="1"/>
+<text x="70" y="61" fill="#241E18" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="32" font-weight="800" text-anchor="start" >IFC Cam  /  G2 胶卷暗盒视觉探索</text>
+<text x="70" y="91" fill="#806F5C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="16" font-weight="500" text-anchor="start" >六种卷标语言 · 同一真实圆柱结构 · 薄型三维顶盖</text>
+
+<g id="film-0">
+<rect x="70" y="158" width="146" height="298" rx="5" fill="#D2B790"/>
+<rect x="80" y="168" width="126" height="244" fill="url(#cubbyBack)"/>
+<path d="M80 168h9v244h-9z" fill="#A68C6D" opacity=".7"/>
+<path d="M80 168h126v10H80z" fill="#A78F70" opacity=".38"/>
+<path d="M197 168h9v244h-9z" fill="#E1CEAC" opacity=".8"/>
+<ellipse cx="143" cy="391" rx="59" ry="8" fill="#493D2E" opacity=".24"/>
+<rect x="92" y="207" width="102" height="178" rx="5" fill="url(#metalBody)"/>
+<g clip-path="url(#paperClip0)"><g transform="translate(0 218) scale(1 .887) translate(0 -218)"><rect x="95" y="218" width="96" height="159" fill="#BE9A69"/>
+<rect x="95" y="218" width="96" height="51" fill="#E9DFCA"/>
+<rect x="95" y="269" width="96" height="5" fill="#B45F3B"/>
+<rect x="95" y="356" width="96" height="21" fill="#8D643E"/>
+<text x="143.0" y="257" fill="#4D382B" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="38" font-weight="800" text-anchor="middle" >200</text>
+<text x="143.0" y="295" fill="#30251B" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="19" font-weight="800" text-anchor="middle" >舊</text><text x="143.0" y="320" fill="#30251B" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="19" font-weight="800" text-anchor="middle" >時</text><text x="143.0" y="345" fill="#30251B" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="19" font-weight="800" text-anchor="middle" >光</text>
+<text x="143.0" y="372" fill="#F7F3E8" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="8" font-weight="700" text-anchor="middle" >IFC / 35MM</text></g></g>
+<path d="M95 218h9v141h-9z" fill="#171713" opacity=".14"/>
+<path d="M184 218h7v141h-7z" fill="#171713" opacity=".19"/>
+<path d="M90 380q53 8 106 0v7q-53 10-106 0z" fill="url(#capFront)"/>
+<ellipse cx="143" cy="383" rx="53" ry="7" fill="url(#capTop)"/>
+<ellipse cx="143" cy="202" rx="53" ry="5" fill="url(#capTop)"/>
+<path d="M90 202q53 7 106 0v5q-53 8-106 0z" fill="url(#capFront)"/>
+<rect x="132" y="191" width="22" height="10" rx="2" fill="url(#spoolSide)"/>
+<ellipse cx="143" cy="191" rx="11" ry="3" fill="url(#spoolTop)"/>
+<rect x="70" y="412" width="146" height="44" fill="url(#rail)"/>
+<path d="M70 412h146v6H70z" fill="#F0D8B4"/>
+<text x="143" y="434" fill="#34291C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="15" font-weight="750" text-anchor="middle" >舊時光  200</text>
+<text x="143" y="450" fill="#715C43" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="9" font-weight="500" text-anchor="middle" >WARM NEGATIVE</text>
+<text x="70" y="146" fill="#806A4C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="700" text-anchor="start" >方案 01</text>
+</g>
+<g id="film-1">
+<rect x="320" y="158" width="146" height="298" rx="5" fill="#D2B790"/>
+<rect x="330" y="168" width="126" height="244" fill="url(#cubbyBack)"/>
+<path d="M330 168h9v244h-9z" fill="#A68C6D" opacity=".7"/>
+<path d="M330 168h126v10H330z" fill="#A78F70" opacity=".38"/>
+<path d="M447 168h9v244h-9z" fill="#E1CEAC" opacity=".8"/>
+<ellipse cx="393" cy="391" rx="59" ry="8" fill="#493D2E" opacity=".24"/>
+<rect x="342" y="207" width="102" height="178" rx="5" fill="url(#metalBody)"/>
+<g clip-path="url(#paperClip1)"><g transform="translate(0 218) scale(1 .887) translate(0 -218)"><rect x="345" y="218" width="96" height="159" fill="#183D69"/>
+<rect x="345" y="218" width="22" height="159" fill="#69A8AE"/>
+<rect x="412" y="218" width="29" height="159" fill="#2B6594"/>
+<rect x="345" y="357" width="96" height="20" fill="#C39C56"/>
+<text x="405" y="260" fill="#F3EEDF" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="25" font-weight="800" text-anchor="middle" >銀</text><text x="405" y="291" fill="#F3EEDF" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="25" font-weight="800" text-anchor="middle" >幕</text>
+<text x="393.0" y="348" fill="#F5F0E4" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="29" font-weight="800" text-anchor="middle" >250</text>
+<text x="393.0" y="372" fill="#F7F3E8" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="8" font-weight="700" text-anchor="middle" >IFC / 35MM</text></g></g>
+<path d="M345 218h9v141h-9z" fill="#171713" opacity=".14"/>
+<path d="M434 218h7v141h-7z" fill="#171713" opacity=".19"/>
+<path d="M340 380q53 8 106 0v7q-53 10-106 0z" fill="url(#capFront)"/>
+<ellipse cx="393" cy="383" rx="53" ry="7" fill="url(#capTop)"/>
+<ellipse cx="393" cy="202" rx="53" ry="5" fill="url(#capTop)"/>
+<path d="M340 202q53 7 106 0v5q-53 8-106 0z" fill="url(#capFront)"/>
+<rect x="382" y="191" width="22" height="10" rx="2" fill="url(#spoolSide)"/>
+<ellipse cx="393" cy="191" rx="11" ry="3" fill="url(#spoolTop)"/>
+<rect x="320" y="412" width="146" height="44" fill="url(#rail)"/>
+<path d="M320 412h146v6H320z" fill="#F0D8B4"/>
+<text x="393" y="434" fill="#34291C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="15" font-weight="750" text-anchor="middle" >銀幕  250</text>
+<text x="393" y="450" fill="#715C43" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="9" font-weight="500" text-anchor="middle" >MIDNIGHT COLOR</text>
+<text x="320" y="146" fill="#806A4C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="700" text-anchor="start" >方案 02</text>
+</g>
+<g id="film-2">
+<rect x="570" y="158" width="146" height="298" rx="5" fill="#D2B790"/>
+<rect x="580" y="168" width="126" height="244" fill="url(#cubbyBack)"/>
+<path d="M580 168h9v244h-9z" fill="#A68C6D" opacity=".7"/>
+<path d="M580 168h126v10H580z" fill="#A78F70" opacity=".38"/>
+<path d="M697 168h9v244h-9z" fill="#E1CEAC" opacity=".8"/>
+<ellipse cx="643" cy="391" rx="59" ry="8" fill="#493D2E" opacity=".24"/>
+<rect x="592" y="207" width="102" height="178" rx="5" fill="url(#metalBody)"/>
+<g clip-path="url(#paperClip2)"><g transform="translate(0 218) scale(1 .887) translate(0 -218)"><rect x="595" y="218" width="96" height="159" fill="#166546"/>
+<rect x="595" y="218" width="43" height="159" fill="#E2E8D8"/>
+<rect x="636" y="218" width="4" height="159" fill="#A45C51"/>
+<rect x="595" y="351" width="96" height="26" fill="#0E4E37"/>
+<text x="665" y="258" fill="#F6F1E2" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="23" font-weight="800" text-anchor="middle" >清</text><text x="665" y="285" fill="#F6F1E2" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="23" font-weight="800" text-anchor="middle" >風</text>
+<text x="616" y="291" fill="#214532" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="22" font-weight="800" text-anchor="middle" >4</text><text x="616" y="316" fill="#214532" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="22" font-weight="800" text-anchor="middle" >0</text><text x="616" y="341" fill="#214532" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="22" font-weight="800" text-anchor="middle" >0</text>
+<text x="643.0" y="372" fill="#F7F3E8" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="8" font-weight="700" text-anchor="middle" >IFC / 35MM</text></g></g>
+<path d="M595 218h9v141h-9z" fill="#171713" opacity=".14"/>
+<path d="M684 218h7v141h-7z" fill="#171713" opacity=".19"/>
+<path d="M590 380q53 8 106 0v7q-53 10-106 0z" fill="url(#capFront)"/>
+<ellipse cx="643" cy="383" rx="53" ry="7" fill="url(#capTop)"/>
+<ellipse cx="643" cy="202" rx="53" ry="5" fill="url(#capTop)"/>
+<path d="M590 202q53 7 106 0v5q-53 8-106 0z" fill="url(#capFront)"/>
+<rect x="632" y="191" width="22" height="10" rx="2" fill="url(#spoolSide)"/>
+<ellipse cx="643" cy="191" rx="11" ry="3" fill="url(#spoolTop)"/>
+<rect x="570" y="412" width="146" height="44" fill="url(#rail)"/>
+<path d="M570 412h146v6H570z" fill="#F0D8B4"/>
+<text x="643" y="434" fill="#34291C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="15" font-weight="750" text-anchor="middle" >清風  400</text>
+<text x="643" y="450" fill="#715C43" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="9" font-weight="500" text-anchor="middle" >GREEN NEGATIVE</text>
+<text x="570" y="146" fill="#806A4C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="700" text-anchor="start" >方案 03</text>
+</g>
+<g id="film-3">
+<rect x="70" y="532" width="146" height="298" rx="5" fill="#D2B790"/>
+<rect x="80" y="542" width="126" height="244" fill="url(#cubbyBack)"/>
+<path d="M80 542h9v244h-9z" fill="#A68C6D" opacity=".7"/>
+<path d="M80 542h126v10H80z" fill="#A78F70" opacity=".38"/>
+<path d="M197 542h9v244h-9z" fill="#E1CEAC" opacity=".8"/>
+<ellipse cx="143" cy="765" rx="59" ry="8" fill="#493D2E" opacity=".24"/>
+<rect x="92" y="581" width="102" height="178" rx="5" fill="url(#metalBody)"/>
+<g clip-path="url(#paperClip3)"><g transform="translate(0 592) scale(1 .887) translate(0 -592)"><rect x="95" y="592" width="96" height="159" fill="#161A19"/>
+<rect x="95" y="592" width="96" height="43" fill="#E9E7DD"/>
+<rect x="102" y="654" width="3" height="63" fill="#E7E7E1"/>
+<text x="143.0" y="670" fill="#F3F2E9" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="25" font-weight="800" text-anchor="middle" >黑</text><text x="143.0" y="702" fill="#F3F2E9" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="25" font-weight="800" text-anchor="middle" >白</text>
+<text x="143.0" y="731" fill="#EAE7DF" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="28" font-weight="800" text-anchor="middle" >400</text>
+<text x="143.0" y="746" fill="#F7F3E8" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="8" font-weight="700" text-anchor="middle" >IFC / 35MM</text></g></g>
+<path d="M95 592h9v141h-9z" fill="#171713" opacity=".14"/>
+<path d="M184 592h7v141h-7z" fill="#171713" opacity=".19"/>
+<path d="M90 754q53 8 106 0v7q-53 10-106 0z" fill="url(#capFront)"/>
+<ellipse cx="143" cy="757" rx="53" ry="7" fill="url(#capTop)"/>
+<ellipse cx="143" cy="576" rx="53" ry="5" fill="url(#capTop)"/>
+<path d="M90 576q53 7 106 0v5q-53 8-106 0z" fill="url(#capFront)"/>
+<rect x="132" y="565" width="22" height="10" rx="2" fill="url(#spoolSide)"/>
+<ellipse cx="143" cy="565" rx="11" ry="3" fill="url(#spoolTop)"/>
+<rect x="70" y="786" width="146" height="44" fill="url(#rail)"/>
+<path d="M70 786h146v6H70z" fill="#F0D8B4"/>
+<text x="143" y="808" fill="#34291C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="15" font-weight="750" text-anchor="middle" >黑白  400</text>
+<text x="143" y="824" fill="#715C43" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="9" font-weight="500" text-anchor="middle" >MONOCHROME</text>
+<text x="70" y="520" fill="#806A4C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="700" text-anchor="start" >方案 04</text>
+</g>
+<g id="film-4">
+<rect x="320" y="532" width="146" height="298" rx="5" fill="#D2B790"/>
+<rect x="330" y="542" width="126" height="244" fill="url(#cubbyBack)"/>
+<path d="M330 542h9v244h-9z" fill="#A68C6D" opacity=".7"/>
+<path d="M330 542h126v10H330z" fill="#A78F70" opacity=".38"/>
+<path d="M447 542h9v244h-9z" fill="#E1CEAC" opacity=".8"/>
+<ellipse cx="393" cy="765" rx="59" ry="8" fill="#493D2E" opacity=".24"/>
+<rect x="342" y="581" width="102" height="178" rx="5" fill="url(#metalBody)"/>
+<g clip-path="url(#paperClip4)"><g transform="translate(0 592) scale(1 .887) translate(0 -592)"><rect x="345" y="592" width="96" height="159" fill="#1A734B"/>
+<rect x="345" y="592" width="96" height="56" fill="#E6EDE0"/>
+<rect x="345" y="711" width="96" height="14" fill="#5BA775"/>
+<text x="393.0" y="635" fill="#244A35" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="38" font-weight="800" text-anchor="middle" >100</text>
+<text x="393.0" y="677" fill="#F6F6EA" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="24" font-weight="800" text-anchor="middle" >日</text><text x="393.0" y="708" fill="#F6F6EA" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="24" font-weight="800" text-anchor="middle" >光</text>
+<text x="393.0" y="746" fill="#F7F3E8" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="8" font-weight="700" text-anchor="middle" >IFC / 35MM</text></g></g>
+<path d="M345 592h9v141h-9z" fill="#171713" opacity=".14"/>
+<path d="M434 592h7v141h-7z" fill="#171713" opacity=".19"/>
+<path d="M340 754q53 8 106 0v7q-53 10-106 0z" fill="url(#capFront)"/>
+<ellipse cx="393" cy="757" rx="53" ry="7" fill="url(#capTop)"/>
+<ellipse cx="393" cy="576" rx="53" ry="5" fill="url(#capTop)"/>
+<path d="M340 576q53 7 106 0v5q-53 8-106 0z" fill="url(#capFront)"/>
+<rect x="382" y="565" width="22" height="10" rx="2" fill="url(#spoolSide)"/>
+<ellipse cx="393" cy="565" rx="11" ry="3" fill="url(#spoolTop)"/>
+<rect x="320" y="786" width="146" height="44" fill="url(#rail)"/>
+<path d="M320 786h146v6H320z" fill="#F0D8B4"/>
+<text x="393" y="808" fill="#34291C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="15" font-weight="750" text-anchor="middle" >日光  100</text>
+<text x="393" y="824" fill="#715C43" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="9" font-weight="500" text-anchor="middle" >DAYLIGHT COLOR</text>
+<text x="320" y="520" fill="#806A4C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="700" text-anchor="start" >方案 05</text>
+</g>
+<g id="film-5">
+<rect x="570" y="532" width="146" height="298" rx="5" fill="#D2B790"/>
+<rect x="580" y="542" width="126" height="244" fill="url(#cubbyBack)"/>
+<path d="M580 542h9v244h-9z" fill="#A68C6D" opacity=".7"/>
+<path d="M580 542h126v10H580z" fill="#A78F70" opacity=".38"/>
+<path d="M697 542h9v244h-9z" fill="#E1CEAC" opacity=".8"/>
+<ellipse cx="643" cy="765" rx="59" ry="8" fill="#493D2E" opacity=".24"/>
+<rect x="592" y="581" width="102" height="178" rx="5" fill="url(#metalBody)"/>
+<g clip-path="url(#paperClip5)"><g transform="translate(0 592) scale(1 .887) translate(0 -592)"><rect x="595" y="592" width="96" height="159" fill="#E2AE2D"/>
+<rect x="595" y="667" width="96" height="30" fill="#F2CE70"/>
+<rect x="595" y="725" width="96" height="26" fill="#24523A"/>
+<text x="643.0" y="631" fill="#263429" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="23" font-weight="800" text-anchor="middle" >黃</text><text x="643.0" y="660" fill="#263429" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="23" font-weight="800" text-anchor="middle" >昏</text>
+<text x="643.0" y="724" fill="#183D2B" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="28" font-weight="800" text-anchor="middle" >400</text>
+<text x="643.0" y="746" fill="#F7F3E8" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="8" font-weight="700" text-anchor="middle" >IFC / 35MM</text></g></g>
+<path d="M595 592h9v141h-9z" fill="#171713" opacity=".14"/>
+<path d="M684 592h7v141h-7z" fill="#171713" opacity=".19"/>
+<path d="M590 754q53 8 106 0v7q-53 10-106 0z" fill="url(#capFront)"/>
+<ellipse cx="643" cy="757" rx="53" ry="7" fill="url(#capTop)"/>
+<ellipse cx="643" cy="576" rx="53" ry="5" fill="url(#capTop)"/>
+<path d="M590 576q53 7 106 0v5q-53 8-106 0z" fill="url(#capFront)"/>
+<rect x="632" y="565" width="22" height="10" rx="2" fill="url(#spoolSide)"/>
+<ellipse cx="643" cy="565" rx="11" ry="3" fill="url(#spoolTop)"/>
+<rect x="570" y="786" width="146" height="44" fill="url(#rail)"/>
+<path d="M570 786h146v6H570z" fill="#F0D8B4"/>
+<text x="643" y="808" fill="#34291C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="15" font-weight="750" text-anchor="middle" >黃昏  400</text>
+<text x="643" y="824" fill="#715C43" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="9" font-weight="500" text-anchor="middle" >GOLDEN HOUR</text>
+<text x="570" y="520" fill="#806A4C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="700" text-anchor="start" >方案 06</text>
+</g>
+<g transform="translate(-90 0)">
+<rect x="905" y="143" width="475" height="698" rx="13" fill="#F0E7D9" stroke="#DAC9B0"/>
+<text x="938" y="189" fill="#30251B" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="25" font-weight="800" text-anchor="start" >顶盖：从厚横杠到薄圆盖</text>
+<text x="938" y="220" fill="#6C5A47" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="15" font-weight="500" text-anchor="start" >参考图的轴芯被肩部包住，盖沿有前后体积。</text>
+<rect x="938" y="254" width="409" height="228" rx="8" fill="#E6D4B6"/>
+<ellipse cx="1142" cy="442" rx="101" ry="12" fill="#45392A" opacity=".24"/>
+<rect x="1040" y="326" width="204" height="119" rx="7" fill="url(#metalBody)"/>
+<rect x="1046" y="342" width="192" height="99" rx="2" fill="#2F7154"/>
+<path d="M1040 332q102 9 204 0v5q-102 12-204 0z" fill="url(#capFront)"/>
+<ellipse cx="1142" cy="332" rx="102" ry="6" fill="url(#capTop)"/>
+<rect x="1121" y="310" width="42" height="20" rx="3" fill="url(#spoolSide)"/>
+<ellipse cx="1142" cy="310" rx="21" ry="5" fill="url(#spoolTop)"/>
+<path d="M1221 296l49-31" stroke="#8D785C" stroke-width="1.5"/>
+<text x="1272" y="263" fill="#604F3C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="600" text-anchor="start" >椭圆顶面</text>
+<path d="M1229 334l45 19" stroke="#8D785C" stroke-width="1.5"/>
+<text x="1277" y="367" fill="#604F3C" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="600" text-anchor="start" >薄肩 / 前沿</text>
+<path d="M940 522h409" stroke="#CDBB9F"/>
+<text x="938" y="562" fill="#30251B" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="21" font-weight="750" text-anchor="start" >设计原则</text>
+<text x="938" y="601" fill="#574735" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="16" font-weight="500" text-anchor="start" >01  罐体约 1.9 : 1，格内四周留白均衡。</text>
+<text x="938" y="641" fill="#574735" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="16" font-weight="500" text-anchor="start" >02  罐身只用柔和侧向明暗，不画白色硬高光。</text>
+<text x="938" y="681" fill="#574735" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="16" font-weight="500" text-anchor="start" >03  卷标只用横向、竖向分区和数字建立区别。</text>
+<text x="938" y="721" fill="#574735" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="16" font-weight="500" text-anchor="start" >04  卷名和拍摄数仍放在加厚层板正面。</text>
+</g>
+<path d="M70 899H1380" stroke="#CBB99E"/>
+<text x="70" y="932" fill="#7E6C56" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="14" font-weight="500" text-anchor="start" >设计探索稿 · 供选择包装方向与顶盖比例；未替换当前 Figma / iOS 成品</text>
+<text x="1377" y="932" fill="#7E6C56" font-family="'Noto Sans CJK TC','PingFang TC','Arial',sans-serif" font-size="13" font-weight="500" text-anchor="end" >2026.10.21</text>
+</svg>

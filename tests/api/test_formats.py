@@ -1,8 +1,9 @@
 """G1-FMT1 / G1-FMT2：LUT 与照片导入格式的支持矩阵测试。
 
 矩阵结论（详见 交接文档/格式支持矩阵.md）：
-- LUT：.cube（3D，含 BOM/注释/默认 DOMAIN 变体）与 .3dl 可导入；1D/2D、非默认 DOMAIN、
-  .look/.spi3d/Hald 等拒绝并给中文原因；.3dl 入库统一转 .cube。
+- LUT：.cube（3D，含 BOM/注释/默认 DOMAIN 变体）、.3dl、.spi3d、Hald CLUT PNG 可导入，
+  入库统一转规范 .cube；1D/2D、非默认 DOMAIN 拒绝并给中文原因；
+  厂商 .look 为私有二进制格式，识别扩展名后拒绝（2026-10-21 用户批准扩展后的口径）。
 - 照片：JPEG/PNG/TIFF/WebP/AVIF 解码，EXIF 方向转正；HEIC/RAW/损坏文件 400 中文拒绝；
   导入任一枚举失败不留下半成品胶卷。
 """
@@ -104,3 +105,43 @@ def test_import_rollback_leaves_no_partial_roll(client):
     ], data={"name": "回滚测试卷"})
     assert resp.status_code == 400 and "无法解码" in resp.json()["detail"]
     assert len(client.get("/api/rolls").json()["rolls"]) == before   # 无半成品
+
+
+# —— 2026-10-21 主流格式扩展：.spi3d 与 Hald CLUT PNG 识别入库、统一转规范 .cube ——
+
+def test_spi3d_accepted_and_stored_as_cube(client):
+    from app.film_engine.color import identity_spi3d_text
+    resp = _custom_film(client, "qa.spi3d", identity_spi3d_text(4).encode("utf-8"))
+    assert resp.status_code == 201, resp.text
+    film_id = resp.json()["id"]
+    # 入库统一转 .cube：用它开卷拍摄 → 成片正常（管线只读 .cube）
+    rid = client.post("/api/rolls", json={"film_id": film_id, "trial": True}).json()["id"]
+    shot = client.post(f"/api/rolls/{rid}/shoot",
+                       files={"file": ("a.png", make_png(), "image/png")}, data={"ev": "0"})
+    assert shot.status_code == 201
+
+
+def test_spi3d_invalid_rejected_chinese(client):
+    resp = _custom_film(client, "qa.spi3d", b"SPILUT 1.0\n3 3\n2\n0 0 0 0 0 0\n")
+    assert resp.status_code == 400 and "无法解析" in resp.json()["detail"]
+
+
+def test_hald_clut_png_accepted_and_usable(client):
+    from app.film_engine.color import identity_hald_clut_png_bytes
+    resp = _custom_film(client, "qa.png", identity_hald_clut_png_bytes(2))
+    assert resp.status_code == 201, resp.text
+    film_id = resp.json()["id"]
+    rid = client.post("/api/rolls", json={"film_id": film_id, "trial": True}).json()["id"]
+    shot = client.post(f"/api/rolls/{rid}/shoot",
+                       files={"file": ("a.png", make_png(), "image/png")}, data={"ev": "0"})
+    assert shot.status_code == 201
+
+
+def test_plain_photo_png_rejected_as_clut_chinese(client):
+    resp = _custom_film(client, "qa.png", make_png())   # 32×24 普通照片，非 CLUT 网格
+    assert resp.status_code == 400 and "无法解析" in resp.json()["detail"]
+
+
+def test_look_extension_still_rejected(client):
+    resp = _custom_film(client, "qa.look", identity_cube_text(2).encode())
+    assert resp.status_code == 400 and "暂不支持的 LUT 格式" in resp.json()["detail"]

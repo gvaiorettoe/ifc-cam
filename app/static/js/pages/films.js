@@ -67,7 +67,7 @@ export async function renderFilms(root) {
         <span class="film-picker-trial-copy"><span>${t("trialRoll")}</span><small>${t("virtualRoll")}</small></span>
       </label>
       <button class="btn primary" id="load" disabled data-i18n="loadFilm">装入相机</button>
-      <button class="film-picker-import" id="custom" data-i18n="importCube">＋ 导入我的 .cube</button>
+      <button class="film-picker-import" id="custom" data-i18n="importCube">＋ 导入我的 LUT</button>
     </div>
   </div>`);
   root.append(page);
@@ -142,17 +142,17 @@ export async function renderFilms(root) {
         <label class="ifc-option"><span>${t("grain")}</span><input type="checkbox" id="cgrain" role="switch"></label>
         <label class="ifc-option"><span>${t("halation")}</span><input type="checkbox" id="chalation" role="switch"></label>
       </div>
-      <label class="ifc-file-picker"><span>${t("chooseLut")}</span><span id="filename">.cube / .3dl</span><input type="file" id="cfile" accept=".cube,.3dl" aria-label="${t("chooseLut")}"></label>
+      <label class="ifc-file-picker"><span>${t("chooseLut")}</span><span id="filename">.cube / .3dl / .spi3d / PNG</span><input type="file" id="cfile" accept=".cube,.3dl,.spi3d,.png" aria-label="${t("chooseLut")}"></label>
       <p class="ifc-form-error" role="alert" hidden></p>`;
     const clearError = () => { sheet.querySelector(".ifc-form-error").hidden = true; };
     sheet.querySelector("#cname").oninput = clearError;
-    sheet.querySelector("#cfile").onchange = e => { sheet.querySelector("#filename").textContent = e.target.files[0]?.name || ".cube"; clearError(); };
+    sheet.querySelector("#cfile").onchange = e => { sheet.querySelector("#filename").textContent = e.target.files[0]?.name || ".cube / .3dl / .spi3d / PNG"; clearError(); };
     dialog.action(t("import"), async () => {
       const file = sheet.querySelector("#cfile").files[0];
       const name = sheet.querySelector("#cname").value.trim();
       const error = sheet.querySelector(".ifc-form-error");
       error.hidden = true;
-      if (!file || !name || !/\.cube$/i.test(file.name)) { error.textContent = t("lutRequired"); error.hidden = false; return; }
+      if (!file || !name || !/\.(cube|3dl|spi3d|png)$/i.test(file.name)) { error.textContent = t("lutRequired"); error.hidden = false; return; }
       const form = new FormData();
       form.append("file", file); form.append("name", name);
       form.append("mode", sheet.querySelector("input[name=cmode]:checked").value);

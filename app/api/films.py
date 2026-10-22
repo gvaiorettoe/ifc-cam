@@ -20,7 +20,13 @@ import numpy as np
 import yaml
 from fastapi import Form, HTTPException, UploadFile
 
-from app.film_engine.color import lut_to_cube_text, parse_3dl, parse_cube
+from app.film_engine.color import (
+    lut_to_cube_text,
+    parse_3dl,
+    parse_cube,
+    parse_hald_clut_png,
+    parse_spi3d,
+)
 from app.film_engine.profiles import load_profile
 
 PROTECT_CURVE = [[0.0, 0.03], [0.5, 0.5], [1.0, 0.97]]
@@ -50,14 +56,19 @@ async def create_custom_film(
         raise HTTPException(status_code=400, detail="mode 只能是 direct / optimized")
     content = await file.read()
     ext = (file.filename or "").rsplit(".", 1)[-1].lower()
-    if ext not in ("cube", "3dl"):
+    if ext not in ("cube", "3dl", "spi3d", "png"):
         raise HTTPException(status_code=400,
-                            detail="暂不支持的 LUT 格式：请提供 .cube 或 .3dl 文件")
+                            detail="暂不支持的 LUT 格式：请提供 .cube / .3dl / .spi3d / "
+                                   "Hald CLUT PNG 文件（厂商 .look 为私有二进制格式，无法支持）")
     try:
-        # 计划 A 严格校验（G1-FMT1 扩展）：3D .cube / .3dl；拒绝 1D/2D、非默认 DOMAIN、
-        # 非有限值、越界值；ValueError 带中文原因，直接透传给用户。BOM 与注释变体兼容。
-        text = content.decode("utf-8-sig")
-        lut = parse_cube(text) if ext == "cube" else parse_3dl(text)
+        # 计划 A 严格校验（G1-FMT1 / 2026-10-21 主流格式扩展）：3D .cube / .3dl / .spi3d /
+        # Hald CLUT PNG；拒绝 1D/2D、非默认 DOMAIN、非规范网格、非有限值、越界值；
+        # ValueError 带中文原因，直接透传给用户。BOM 与注释变体兼容。
+        if ext == "png":
+            lut = parse_hald_clut_png(content)   # Hald CLUT 是二进制图像，不做文本解码
+        else:
+            text = content.decode("utf-8-sig")
+            lut = {"cube": parse_cube, "3dl": parse_3dl, "spi3d": parse_spi3d}[ext](text)
     except (ValueError, UnicodeDecodeError) as e:
         raise HTTPException(
             status_code=400,
@@ -68,7 +79,7 @@ async def create_custom_film(
         analyze_cube(lut)  # 统计结果预留：算法校色阶段用于精化保护曲线
     settings = request.app.state.settings
     film_id = f"custom_{uuid.uuid4().hex[:8]}"
-    # 统一入库为规范 .cube：.3dl 上传在此转换，管线只读 .cube（G1-FMT1 转换语义）
+    # 统一入库为规范 .cube：.3dl/.spi3d/Hald PNG 上传在此转换，管线只读 .cube（G1-FMT1 转换语义）
     stored = content if ext == "cube" else lut_to_cube_text(lut).encode("utf-8")
     (settings.luts_dir / f"{film_id}.cube").write_bytes(stored)
     profile_dict = {

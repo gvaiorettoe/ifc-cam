@@ -4,7 +4,8 @@
 //
 //  胶卷册列表页（§3.4）：三标签（拍摄中/已成片/导入卷）+ 搜索 + 架子/列表切换，
 //  底部「＋导入真实胶卷」。
-//  胶卷架采用三列浅木格子柜、矢量纸标罐与独立片头；点选先取出再按原路由导航。
+//  胶卷架为整页大格子柜（5 列 × 3 行一整架，格子连通一体；卷按顺序入格、空格留空），
+//  罐体为圆柱纸标罐（长高比 1.71、卷名随柱面弯曲），点选先取出、片头向右甩出再导航。
 //  减少动态效果跳过位移；长按多选/拖动排序（Web G1 修订 #3）仍待专项。
 //  底片可见性：拍摄中/冲扫中的卷只显示卷名/日期/计数/状态（决策 #30）。
 //
@@ -23,6 +24,9 @@ struct ShelfView: View {
     @State private var didPickInitialScope = false
     @State private var extractingRollID: UUID?
     @State private var extractionTask: Task<Void, Never>?
+
+    /// 一整架的容量：5 列 × 3 行，一页就一整个大架子。
+    private let cabinetCapacity = 15
 
     private var filtered: [MockRoll] {
         store.rolls(matching: query, in: scope)
@@ -99,7 +103,7 @@ struct ShelfView: View {
                 ContentUnavailableView.search(text: query)
             }
         } else if shelfLayout {
-            shelfGrid
+            shelfCabinets
         } else {
             rollList
         }
@@ -117,51 +121,45 @@ struct ShelfView: View {
         "shelf.emptyHint"
     }
 
-    private var shelfColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-    }
-
-    private var shelfGrid: some View {
+    private var shelfCabinets: some View {
         ScrollView {
-            LazyVGrid(columns: shelfColumns, spacing: 16) {
-                ForEach(filtered) { roll in
-                    rollButton(roll)
+            VStack(spacing: 28) {
+                ForEach(
+                    Array(stride(from: 0, to: filtered.count, by: cabinetCapacity)),
+                    id: \.self
+                ) { start in
+                    cabinetSection(start: start)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
         }
     }
 
-    private func rollButton(_ roll: MockRoll) -> some View {
+    private func cabinetSection(start: Int) -> some View {
+        FilmCabinetGrid(columns: 5, rows: 3) { index, canWidth in
+            let rollIndex = start + index
+            if rollIndex < filtered.count {
+                rollCell(filtered[rollIndex], canWidth: canWidth)
+            } else {
+                ShelfCubbyCell(stock: nil, canWidth: canWidth)
+            }
+        }
+    }
+
+    private func rollCell(_ roll: MockRoll, canWidth: CGFloat) -> some View {
         Button {
             open(roll)
         } label: {
-            VStack(spacing: 8) {
-                ShelfCubbyCell(
-                    stock: roll.film,
-                    nameKey: roll.kind == .imported ? "shelf.tab.imported" : nil,
-                    capacity: roll.capacity,
-                    isExtracting: extractingRollID == roll.id
-                )
-
-                VStack(spacing: 3) {
-                    Text(roll.name)
-                        .font(.caption.weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                    Text(roll.startedAt, format: .dateTime.year().month().day())
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text("roll.shots \(roll.shotCount)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    RollStatusBadge(roll: roll)
-                }
-                .frame(maxWidth: .infinity)
-            }
+            ShelfCubbyCell(
+                stock: roll.film,
+                isImported: roll.kind == .imported,
+                capacity: roll.capacity,
+                canWidth: canWidth,
+                isExtracting: extractingRollID == roll.id,
+                title: roll.name,
+                shotCount: roll.shotCount
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -202,11 +200,12 @@ struct ShelfView: View {
             return
         }
 
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.9)) {
+        // 取出 + 片头右甩：带回弹的弹簧，甩到位再导航
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.62)) {
             extractingRollID = roll.id
         }
         extractionTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(360))
+            try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled, extractingRollID == roll.id else { return }
             router.path.append(destination)
             extractingRollID = nil
@@ -222,18 +221,20 @@ struct ShelfView: View {
 
 /// 列表行：卷名/胶卷名、日期、计数、状态（拍摄中卷不泄露内容，决策 #30）。
 private struct RollRow: View {
+    @Environment(\.locale) private var locale
+
     let roll: MockRoll
 
     var body: some View {
         HStack(spacing: 12) {
             FilmCanView(
                 stock: roll.film,
-                nameKey: roll.kind == .imported ? "shelf.tab.imported" : nil,
+                nameOverride: roll.kind == .imported
+                    ? String(localized: "shelf.tab.imported", locale: locale)
+                    : nil,
                 capacity: roll.capacity,
-                size: .shelf
+                width: 21
             )
-            .scaleEffect(0.34)
-            .frame(width: 25, height: 36)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(roll.name)

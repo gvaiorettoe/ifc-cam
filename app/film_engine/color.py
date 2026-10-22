@@ -183,3 +183,120 @@ def lut_to_cube_text(lut: np.ndarray) -> str:
                 rv, gv, bv = lut[b, g, r]
                 lines.append(f"{rv:.6f} {gv:.6f} {bv:.6f}")
     return "\n".join(lines) + "\n"
+
+
+# —— 2026-10-21 主流格式扩展（用户批准）：.spi3d 与 Hald CLUT PNG，入库统一转规范 .cube ——
+
+
+def parse_spi3d(text: str) -> np.ndarray:
+    """解析 SPILUT .spi3d，返回与 parse_cube 同构的 (N, N, N, 3) float32（[b, g, r]）。
+
+    结构：`SPILUT <版本>` 头、`3 3` 维度行、网格尺寸 N，随后 N³ 行
+    `r_in g_in b_in r_out g_out b_out`（R 最快）。输入列必须与规范网格一致
+    （容差 1e-3）——不一致说明轴序/网格约定不明，拒绝而非猜测（严格校验原则）。
+    """
+    text = text.lstrip("\ufeff")
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not lines or not lines[0].upper().startswith("SPILUT"):
+        raise ValueError("缺少 SPILUT 头：这不是一个有效的 .spi3d 文件")
+    size: int | None = None
+    triples: list[list[float]] = []
+    for line in lines[1:]:
+        parts = line.split()
+        if len(parts) == 2 and all(p.lstrip("+-").isdigit() for p in parts):
+            continue   # "3 3" 维度声明：仅容忍，不据其推断
+        if len(parts) == 1 and size is None:
+            try:
+                size = int(parts[0])
+            except ValueError:
+                raise ValueError(f".spi3d 网格尺寸声明无法解析：{line[:24]}") from None
+            if not (2 <= size <= 64):
+                raise ValueError(f".spi3d 网格尺寸 {size} 超出支持范围 2–64")
+            continue
+        if len(parts) == 6:
+            try:
+                triples.append([float(p) for p in parts])
+            except ValueError:
+                raise ValueError(f".spi3d 含无法解析的数值行：{line[:24]}…") from None
+            continue
+        raise ValueError(f".spi3d 含无法识别的行：{line[:24]}…")
+    if size is None:
+        raise ValueError("缺少网格尺寸声明：这不是一个有效的 .spi3d 文件")
+    if len(triples) != size ** 3:
+        raise ValueError(f".spi3d 条目数不符：预期 {size ** 3} 条，实际 {len(triples)} 条")
+    arr = np.array(triples, dtype=np.float32)
+    if not np.isfinite(arr).all():
+        raise ValueError(".spi3d 含非有限数值（nan/inf）")
+    ins, outs = arr[:, :3], arr[:, 3:]
+    # 输入列必须等于规范网格（R 最快）：行 i 的期望输入为 (i%N, (i//N)%N, i//N²)/(N-1)
+    idx = np.arange(size ** 3, dtype=np.float32)
+    expect = np.stack(
+        [idx % size, (idx // size) % size, idx // (size * size)], axis=1
+    ) / (size - 1)
+    if not np.allclose(ins, expect, atol=1e-3):
+        raise ValueError(".spi3d 输入网格顺序异常（应为 R 最快、均匀分布），无法安全解释")
+    if outs.min() < 0.0 or outs.max() > 1.0:
+        raise ValueError(".spi3d 输出数值超出 [0, 1] 范围")
+    return outs.reshape(size, size, size, 3)
+
+
+def identity_spi3d_text(size: int = 8) -> str:
+    """生成恒等 .spi3d 文本（R 最快；用于测试与样例）。"""
+    lines = ["SPILUT 1.0", "3 3", str(size)]
+    for b in range(size):
+        for g in range(size):
+            for r in range(size):
+                rv, gv, bv = (c / (size - 1) for c in (r, g, b))
+                lines.append(f"{rv:.6f} {gv:.6f} {bv:.6f} {rv:.6f} {gv:.6f} {bv:.6f}")
+    return "\n".join(lines) + "\n"
+
+
+def parse_hald_clut_png(data: bytes) -> np.ndarray:
+    """解析 Hald CLUT PNG，返回与 parse_cube 同构的 (N, N, N, 3) float32（[b, g, r]）。
+
+    Hald CLUT 约定：Level L 的图为 S×S 正方形，S = L³，LUT 尺寸 N = L²；
+    像素 (x, y) 是输入 (r, g, b) = (x%N, y%N, x//N + (y//N)·L) 对应的输出。
+    只支持 Level 2–8（N ≤ 64，与管线网格上限一致）；更高 Level 给原因拒绝。
+    位深按解码副本 8-bit 解释（与全管线 8-bit sRGB 工作流一致，矩阵已记录）。
+    """
+    from io import BytesIO
+
+    from PIL import Image
+
+    try:
+        img = Image.open(BytesIO(data))
+        img.load()
+    except Exception as e:   # Pillow 对坏 PNG 抛多种异常，统一收敛为中文原因
+        raise ValueError(f"无法解码 PNG 图像（{type(e).__name__}）") from e
+    if img.size[0] != img.size[1]:
+        raise ValueError(f"Hald CLUT 应为正方形图像，实际 {img.size[0]}×{img.size[1]}")
+    s = img.size[0]
+    level = round(s ** (1 / 3))
+    if level ** 3 != s:
+        raise ValueError(f"Hald CLUT 边长应为整数的立方（如 512 = 8³），实际 {s}")
+    n = level * level
+    if not (2 <= n <= 64):
+        raise ValueError(
+            f"Hald CLUT Level {level} 对应 LUT 尺寸 {n}，超出支持范围 2–64（请用 Level ≤ 8）"
+        )
+    px = np.asarray(img.convert("RGB"), dtype=np.float32) / 255.0
+    b_idx = np.arange(n)
+    xs = np.arange(n)[None, None, :] + (b_idx[:, None, None] % level) * n
+    ys = np.arange(n)[None, :, None] + (b_idx[:, None, None] // level) * n
+    return px[ys, xs].astype(np.float32)   # (N, N, N, 3)，索引 [b, g, r]
+
+
+def identity_hald_clut_png_bytes(level: int = 2) -> bytes:
+    """生成恒等 Hald CLUT PNG（用于测试与样例）。"""
+    from io import BytesIO
+
+    from PIL import Image
+
+    n = level * level
+    s = level ** 3
+    ys, xs = np.mgrid[0:s, 0:s]
+    grid = np.stack([xs % n, ys % n, (xs // n) + (ys // n) * level], axis=-1)
+    px = (grid.astype(np.float32) / (n - 1) * 255.0).round().astype(np.uint8)
+    buf = BytesIO()
+    Image.fromarray(px, "RGB").save(buf, format="PNG")
+    return buf.getvalue()

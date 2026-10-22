@@ -46,6 +46,10 @@ struct G2PreviewRoot: View {
                     SettingsView()
                 case .rollDetail(let rollID):
                     RollDetailView(rollID: rollID)
+                case .memories:
+                    MemoriesView()
+                case .memoryDetail(let groupID):
+                    MemoryDetailView(groupID: groupID)
                 case .lab:
                     LabView()
                 }

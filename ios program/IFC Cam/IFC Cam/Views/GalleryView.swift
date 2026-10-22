@@ -9,6 +9,7 @@
 //  拍摄中的卷内容在所有入口不可见（决策 #30）——照片页只列普通模式照片。
 //
 
+import MapKit
 import SwiftUI
 
 struct GalleryView: View {
@@ -165,13 +166,50 @@ struct GalleryView: View {
         store.albums.append(MockAlbum(name: String(localized: "gallery.sampleAlbum")))
     }
 
-    // MARK: - 地图（MapKit 待接入：足迹钉、按旅行过滤、地点反解析，决策 #22）
+    // MARK: - 地图（决策 #22：足迹钉 + 地点反解析缓存；按旅行过滤待旅行专项）
 
     private var mapPage: some View {
-        ContentUnavailableView {
-            Label("gallery.map", systemImage: "map")
-        } description: {
-            Text("gallery.mapPlaceholder")
+        FootprintMapPage(photoStore: normalPhotos.store)
+    }
+}
+
+/// 足迹地图页：MapKit 钉出所有带位置的照片（决策 #22）。
+/// 地点名反解析结果缓存在照片记录（FootprintLibrary.reload 写回），不频繁反解析。
+private struct FootprintMapPage: View {
+    let photoStore: PhotoStore?
+
+    @State private var footprints: FootprintLibrary?
+    @State private var cameraPosition: MapCameraPosition = .automatic
+
+    var body: some View {
+        Group {
+            if let footprints, !footprints.points.isEmpty {
+                Map(position: $cameraPosition) {
+                    ForEach(footprints.points) { point in
+                        Marker(point.placeName ?? "",
+                               monogram: Text("\(footprints.points.firstIndex(of: point).map { $0 + 1 } ?? 0)"),
+                               coordinate: point.coordinate)
+                            .tint(.orange)
+                    }
+                }
+                .mapStyle(.standard(elevation: .flat))
+            } else {
+                ContentUnavailableView {
+                    Label("gallery.map", systemImage: "map")
+                } description: {
+                    Text("gallery.mapPlaceholder")
+                }
+            }
+        }
+        .task {
+            if footprints == nil {
+                let library = FootprintLibrary(
+                    photoStore: photoStore,
+                    geocoder: CLGeocoderReverse()
+                )
+                footprints = library
+                await library.reload()
+            }
         }
     }
 }

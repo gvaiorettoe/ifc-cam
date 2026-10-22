@@ -1,0 +1,300 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%;
+    --primary: 0 0% 0%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 40 12% 94%;
+    --secondary-foreground: 0 0% 0%;
+    --muted: 40 12% 94%;
+    --muted-foreground: 45 4% 34%;
+    --accent: 40 12% 94%;
+    --accent-foreground: 0 0% 0%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 0%;
+    --input: 40 10% 84%;
+    --ring: 0 0% 0%;
+    --radius: 0.125rem;
+
+    /* IFC palette — 黑白为底，低饱和胶片色为点缀 */
+    --ifc-blue: #607796;
+    --ifc-slate: #516171;
+    --ifc-rose: #b98b7c;
+    --ifc-terra: #854a3a;
+    --ifc-grayblue: #a2abaa;
+    --ifc-sea: #304266;
+    --ifc-teal: #577d7e;
+    --ifc-cream: #e6d8be;
+    --ifc-bone: #ece6d8;
+    --ifc-film: #26211b;
+    --ifc-line: rgba(0, 0, 0, 0.14);
+  }
+
+  .dark {
+    --background: 0 0% 0%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 0%;
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 0%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 0 0% 0%;
+    --secondary: 45 5% 12%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 45 5% 12%;
+    --muted-foreground: 120 3% 62%;
+    --accent: 45 5% 12%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 100%;
+    --input: 45 5% 20%;
+    --ring: 0 0% 100%;
+    --ifc-line: rgba(255, 255, 255, 0.16);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  section[id] {
+    scroll-margin-top: 3.5rem;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--ifc-film);
+    color: var(--ifc-bone);
+  }
+  .dark ::selection {
+    background: var(--ifc-bone);
+    color: var(--ifc-film);
+  }
+}
+
+@layer components {
+  /* ---------- 胶片齿孔带 ---------- */
+  .film-strip {
+    background: var(--ifc-film);
+    position: relative;
+  }
+  .film-strip::before,
+  .film-strip::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--ifc-bone) 0 12px,
+      transparent 12px 32px
+    );
+    background-position: 10px 0;
+  }
+  .film-strip::before {
+    top: 8px;
+  }
+  .film-strip::after {
+    bottom: 8px;
+  }
+
+  .film-frame-strip::before,
+  .film-frame-strip::after {
+    content: "";
+    display: block;
+    height: 8px;
+    background-color: var(--ifc-film);
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--ifc-bone) 0 9px,
+      transparent 9px 24px
+    );
+    background-position: 7px center;
+    background-size: 24px 8px;
+    background-repeat: repeat-x;
+  }
+
+  /* ---------- 字符逐个浮现 ---------- */
+  .char-reveal .char {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(0.35em);
+    transition:
+      opacity 0.5s ease,
+      transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .char-reveal.in .char {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---------- 滚动进入视口的淡入 ---------- */
+  .rise {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 0.7s ease,
+      transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .rise.in {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ---------- 走马灯 ---------- */
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  .marquee-track {
+    animation: marquee 46s linear infinite;
+  }
+  .marquee-track:hover {
+    animation-play-state: paused;
+  }
+
+  /* ---------- 悬浮胶卷 ---------- */
+  @keyframes floaty {
+    0%,
+    100% {
+      transform: translateY(0) rotate(var(--rot, 0deg));
+    }
+    50% {
+      transform: translateY(-12px) rotate(var(--rot, 0deg));
+    }
+  }
+  .floaty {
+    animation: floaty 7s ease-in-out infinite;
+  }
+
+  /* ---------- 手机屏幕 Ken Burns ---------- */
+  @keyframes kenburns {
+    0% {
+      transform: scale(1);
+    }
+    100% {
+      transform: scale(1.1) translate(-1.5%, -1%);
+    }
+  }
+  .kenburns {
+    animation: kenburns 14s ease-in-out infinite alternate;
+  }
+
+  /* ---------- 手机屏幕切换 ---------- */
+  @keyframes screen-a {
+    0%,
+    44% {
+      opacity: 1;
+    }
+    50%,
+    94% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes screen-b {
+    0%,
+    44% {
+      opacity: 0;
+    }
+    50%,
+    94% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  .screen-a {
+    animation: screen-a 12s ease-in-out infinite;
+  }
+  .screen-b {
+    animation: screen-b 12s ease-in-out infinite;
+  }
+
+  /* ---------- 冲扫显影 ---------- */
+  .develop-img {
+    filter: grayscale(1) sepia(0.45) brightness(0.62) contrast(0.9);
+    transition: filter 2.6s ease 0.2s;
+  }
+  .develop-img.developed {
+    filter: none;
+  }
+
+  /* ---------- 功能行 hover ---------- */
+  .feature-row {
+    transition:
+      background-color 0.35s ease,
+      color 0.35s ease;
+  }
+  .feature-row .row-arrow {
+    opacity: 0;
+    transform: translate(-6px, 6px);
+    transition:
+      opacity 0.3s ease,
+      transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .feature-row:hover .row-arrow {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  .feature-row:hover {
+    background-color: var(--row-accent);
+    color: var(--row-on-accent, #ece6d8);
+  }
+  .feature-row .row-dim {
+    transition: color 0.35s ease;
+  }
+  .feature-row:hover .row-dim {
+    color: var(--row-on-accent-dim, rgba(236, 230, 216, 0.72));
+  }
+
+  /* ---------- 胶卷罐片头 ---------- */
+  .roll-leader {
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .stock-card:hover .roll-leader {
+    width: 88px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track,
+    .floaty,
+    .kenburns,
+    .screen-a,
+    .screen-b {
+      animation: none;
+    }
+    .char-reveal .char,
+    .rise,
+    .develop-img {
+      transition: none;
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+}

@@ -143,11 +143,11 @@ private struct FilmCanChoice: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            FilmCanView(stock: stock, size: .picker)
+            FilmCanView(stock: stock, width: 76)
                 .overlay {
                     RoundedRectangle(cornerRadius: 5)
                         .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 3)
-                        .frame(width: 96, height: 146)
+                        .frame(width: 84, height: 76 * FilmCanView.aspect + 6)
                 }
                 .scaleEffect(isSelected ? 1.06 : 1)
             Text(stock.displayName)

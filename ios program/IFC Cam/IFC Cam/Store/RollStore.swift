@@ -342,6 +342,33 @@ nonisolated final class RollStore: @unchecked Sendable {
         try dbPool.write { db in try frame.update(db) }
     }
 
+    // MARK: - 旁注（决策 #29 / #31）
+
+    /// 写随手记文字：A/B 共用一条、存于调用方给的帧（界面层负责传 A 帧）。
+    /// 只存识别后的文字，语音从不落库（决策 #31）。
+    func writeNote(frameID: Int64, text: String) throws {
+        try dbPool.write { db in
+            guard var frame = try Frame.fetchOne(db, key: frameID) else { return }
+            frame.note = text
+            frame.noteStatus = text.isEmpty ? "blank" : "written"
+            try frame.update(db)
+        }
+    }
+
+    /// 封卷后追加「档案备注」：不动原随手记文字，追加到 archive_note（决策 #29）。
+    func appendArchiveNote(frameID: Int64, text: String) throws {
+        guard !text.isEmpty else { return }
+        try dbPool.write { db in
+            guard var frame = try Frame.fetchOne(db, key: frameID) else { return }
+            if let existing = frame.archiveNote, !existing.isEmpty {
+                frame.archiveNote = existing + "\n" + text
+            } else {
+                frame.archiveNote = text
+            }
+            try frame.update(db)
+        }
+    }
+
     // MARK: - develop_tasks
 
     @discardableResult
