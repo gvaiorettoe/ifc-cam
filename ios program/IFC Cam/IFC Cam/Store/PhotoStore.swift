@@ -39,6 +39,8 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var note: String?
     /// 半格同格分组 ID：同格两张照片共享同一 UUID；nil = 135 画幅单张。
     var halfframeGroupID: String?
+    /// 收藏标记（图库多选/详情页 ♥，对齐 Web album is_favorite）。
+    var isFavorite: Bool = false
 
     static let databaseTableName = "photos"
 
@@ -53,6 +55,7 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
         case locationName = "location_name"
         case note
         case halfframeGroupID = "halfframe_group_id"
+        case isFavorite = "is_favorite"
     }
 }
 
@@ -244,6 +247,12 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             }
             try db.create(index: "idx_photos_halfframe_group", on: "photos", columns: ["halfframe_group_id"])
         }
+        // 收藏标记（图库 ♥，对齐 Web album is_favorite；存量默认未收藏）。
+        migrator.registerMigration("v9_is_favorite") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "is_favorite", .boolean).notNull().defaults(to: false)
+            }
+        }
         try migrator.migrate(dbPool)
     }
 
@@ -334,7 +343,8 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             longitude: location?.longitude,
             locationName: nil,
             note: nil,
-            halfframeGroupID: halfframeGroupID
+            halfframeGroupID: halfframeGroupID,
+            isFavorite: false
         )
         do {
             try dbPool.write { db in try record.insert(db) }
@@ -502,6 +512,19 @@ nonisolated final class PhotoStore: @unchecked Sendable {
                 throw StoreError.photoNotFound
             }
             record.filmSimID = filmSimID
+            try record.update(db)
+            return record
+        }
+    }
+
+    /// 设置/清除收藏标记（图库 ♥；不影响文件与校验值）。
+    @discardableResult
+    func setFavorite(photoID: String, _ favorite: Bool) throws -> PhotoRecord {
+        try dbPool.write { db in
+            guard var record = try PhotoRecord.fetchOne(db, key: photoID) else {
+                throw StoreError.photoNotFound
+            }
+            record.isFavorite = favorite
             try record.update(db)
             return record
         }

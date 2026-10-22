@@ -412,11 +412,11 @@ nonisolated enum Pipeline {
         return dst
     }
 
-    /// 程序颗粒：低分辨率噪声上采样成结块，阴影处更重。强度 ≤ 0 直接返回。
-    static func addGrain(_ image: FloatImage, strength: Float, cellSize: Int, seed: UInt64) -> FloatImage {
-        if strength <= 0 { return image }
-        let w = image.width
-        let h = image.height
+    /// 颗粒噪声格（[0,1]）：低分辨率正态噪声 → min-max 归一化 → uint8 量化节点 → /255。
+    /// CPU 参考路径（addGrain）与 GPU 融合路径（MetalGradeRenderer）共用同一来源，
+    /// 两条路径的颗粒逐像素同源（上采样系数亦共用 bilinearCoefficients）。
+    static func grainNoiseGrid(width w: Int, height h: Int, cellSize: Int, seed: UInt64)
+        -> (grid: [Float], gw: Int, gh: Int) {
         let cell = max(1, cellSize)
         let gh = h / cell + 1
         let gw = w / cell + 1
@@ -433,13 +433,23 @@ nonisolated enum Pipeline {
         var hi = -Float.infinity
         for v in small { lo = min(lo, v); hi = max(hi, v) }
         let span = (hi - lo) == 0 ? Float(1) : (hi - lo)
-        // 归一化 → uint8（Python 中间经 PIL uint8 图像，此处保留同一量化节点）
-        var bytes = [UInt8](repeating: 0, count: small.count)
+        // 归一化 → uint8（Python 中间经 PIL uint8 图像，此处保留同一量化节点）→ [0,1]
+        var grid = [Float](repeating: 0, count: small.count)
         for j in small.indices {
             let v01 = (small[j] - lo) / span
-            bytes[j] = UInt8(min(max(v01 * 255, 0), 255))
+            let byte = UInt8(min(max(v01 * 255, 0), 255))
+            grid[j] = Float(byte) / 255.0
         }
-        let upscaled = resizeBilinear(bytes.map { Double($0) / 255.0 }, sw: gw, sh: gh, dw: w, dh: h)
+        return (grid, gw, gh)
+    }
+
+    /// 程序颗粒：低分辨率噪声上采样成结块，阴影处更重。强度 ≤ 0 直接返回。
+    static func addGrain(_ image: FloatImage, strength: Float, cellSize: Int, seed: UInt64) -> FloatImage {
+        if strength <= 0 { return image }
+        let w = image.width
+        let h = image.height
+        let noise = grainNoiseGrid(width: w, height: h, cellSize: cellSize, seed: seed)
+        let upscaled = resizeBilinear(noise.grid.map { Double($0) }, sw: noise.gw, sh: noise.gh, dw: w, dh: h)
         var out = image
         for p in 0..<(w * h) {
             let base = p * 3

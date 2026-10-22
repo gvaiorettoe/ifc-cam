@@ -82,6 +82,17 @@ final class NormalPhotoLibrary {
         }.value
     }
 
+    /// 设置/清除收藏标记并刷新内存列表（图库 ♥，对齐 Web album is_favorite）。
+    func setFavorite(photoID: String, _ favorite: Bool) async throws {
+        guard let photoStore else { throw LibraryError.unavailable }
+        let updated = try await Task.detached(priority: .userInitiated) {
+            try photoStore.setFavorite(photoID: photoID, favorite)
+        }.value
+        if let index = photos.firstIndex(where: { $0.id == photoID }) {
+            photos[index] = updated
+        }
+    }
+
     /// 删除照片（半格「放弃这张照片」）：记录、原图、实况配对视频与落盘成片一并移除。
     func delete(photoID: String) async throws {
         guard let photoStore else { throw LibraryError.unavailable }
@@ -179,8 +190,10 @@ final class NormalPhotoLibrary {
         return data
     }
 
-    /// 全分辨率最终成片：全尺寸解码 → CPU 参考管线（与 F4 冲扫同一纪律，不走 GPU 采样）
-    /// → HEIF 原子写盘。命中缓存直接返回；原图永不被覆盖。
+    /// 全分辨率最终成片：全尺寸解码 → GPU 融合管线（Metal 不可用或光晕配方时回落
+    /// CPU 参考管线）→ HEIF 原子写盘。命中缓存直接返回；原图永不被覆盖。
+    /// （2026-10-22 起由 CPU 参考直出改为 GPU 融合直出：同一 Configuration，
+    /// 数值容差沿用 F2 并由 FastGradeTests 把关；CPU 路径保留为基准/兜底。）
     func finalImageData(for record: PhotoRecord) async throws -> Data {
         let directory = try finalDirectory()
         let url = finalFileURL(for: record, directory: directory)
@@ -188,14 +201,32 @@ final class NormalPhotoLibrary {
         guard let photoStore else { throw LibraryError.unavailable }
         return try await Task.detached(priority: .userInitiated) {
             if let cached = try? Data(contentsOf: url) { return cached }   // 双检：并发请求不重复渲染
-            let raw = try photoStore.loadData(record)
-            let image = try ImageCodec.decode(raw)
-            let output: Data
-            if let configuration = try FilmPreviewConfiguration.load(id: record.filmSimID) {
-                let result = Pipeline.process(image, configuration: configuration)
-                output = try ImageCodec.encodeHEIF(result.image)
-            } else {
-                output = try ImageCodec.encodeHEIF(image)   // 无滤镜：成片为解码重编码的原图
+            let output: Data = try autoreleasepool {
+                let raw = try photoStore.loadData(record)
+                if let configuration = try FilmPreviewConfiguration.load(id: record.filmSimID) {
+                    if let renderer = MetalGradeRenderer.shared,
+                       !configuration.profile.halationEnabled {
+                        let decoded = try ImageCodec.decodeRGB8(raw)
+                        let result = try FastDevelop.process(
+                            width: decoded.width, height: decoded.height, rgb8: decoded.rgb,
+                            originalData: raw, configuration: configuration, renderer: renderer)
+                        return try ImageCodec.encodeHEIF(
+                            rgba8: result.rgba8, width: result.width, height: result.height)
+                    }
+                    let image = try ImageCodec.decode(raw)
+                    let result = Pipeline.process(image, configuration: configuration)
+                    return try ImageCodec.encodeHEIF(result.image)
+                }
+                // 无滤镜：成片为原图转正重编码（不经浮点往返，字节级保真）
+                let decoded = try ImageCodec.decodeRGB8(raw)
+                var rgba = [UInt8](repeating: 255, count: decoded.width * decoded.height * 4)
+                for p in 0..<(decoded.width * decoded.height) {
+                    rgba[p * 4] = decoded.rgb[p * 3]
+                    rgba[p * 4 + 1] = decoded.rgb[p * 3 + 1]
+                    rgba[p * 4 + 2] = decoded.rgb[p * 3 + 2]
+                }
+                return try ImageCodec.encodeHEIF(
+                    rgba8: rgba, width: decoded.width, height: decoded.height)
             }
             try PhotoStore.writeWithFullSync(output, to: url)
             try PhotoStore.fullSync(directory: directory)

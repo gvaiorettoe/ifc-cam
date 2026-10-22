@@ -23,6 +23,17 @@ struct GalleryView: View {
     @Environment(TripCenter.self) private var tripCenter
     @State private var category: Category = .photos
     @State private var showTripCreate = false
+    /// 多选模式（对齐 Web 相册选择栏 / 苹果原生相册）：长按或右上「选择」进入。
+    @State private var selecting = false
+    @State private var selectedIDs: Set<String> = []
+    /// 长按触发后的短暂窗口内吞掉 Button 的抬手点按（Web 的 suppressClickUntil 同款）。
+    @State private var suppressTapUntil = Date.distantPast
+    @State private var showDeleteConfirm = false
+    @State private var shareURLs: [URL]?
+    @State private var sharePreparing = false
+    @State private var actionError: String?
+    /// 普通态点按打开的详情页（选择态点按只切换勾选，不导航）。
+    @State private var openedPhotoID: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,10 +51,60 @@ struct GalleryView: View {
         .background(Color(.systemBackground))
         .navigationTitle("home.album")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Web 相册页右上角「选择」；仅照片页且有内容时出现
+            ToolbarItem(placement: .topBarTrailing) {
+                if category == .photos && !normalPhotos.photos.isEmpty {
+                    Button(selecting ? "common.cancel" : "gallery.select") {
+                        if selecting {
+                            selectedIDs = []
+                            selecting = false
+                        } else {
+                            selecting = true
+                        }
+                    }
+                    .accessibilityIdentifier("gallery.select")
+                }
+            }
+        }
+        .onChange(of: category) { _, _ in exitSelection() }
+        .onChange(of: normalPhotos.photos.map(\.id)) { _, ids in
+            // 删除/新增后修剪选中集，避免悬空选中
+            selectedIDs = selectedIDs.intersection(Set(ids))
+        }
         .sheet(isPresented: $showTripCreate) {
             TripCreateSheet()
                 .environment(tripCenter)
         }
+        .sheet(isPresented: Binding(
+            get: { shareURLs != nil },
+            set: { if !$0 { shareURLs = nil } }
+        )) {
+            ActivityShareSheet(items: shareURLs ?? [])
+        }
+        .confirmationDialog(
+            Text("gallery.deleteTitle \(selectedIDs.count)"),
+            isPresented: $showDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("gallery.delete", role: .destructive) { deleteSelected() }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("gallery.deleteHint")
+        }
+        .alert("camera.filterChangeFailed", isPresented: Binding(
+            get: { actionError != nil },
+            set: { if !$0 { actionError = nil } }
+        )) {
+            Button("common.done") { actionError = nil }
+        } message: {
+            Text(actionError ?? "")
+        }
+    }
+
+    private func exitSelection() {
+        selecting = false
+        selectedIDs = []
     }
 
     @ViewBuilder
@@ -74,26 +135,188 @@ struct GalleryView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 2)], spacing: 2) {
                     ForEach(normalPhotos.photos, id: \.id) { photo in
-                        NavigationLink {
-                            NormalPhotoDetailView(photoID: photo.id)
-                        } label: {
-                            NormalPhotoImage(record: photo, maxPixelSize: 360)
-                                .aspectRatio(1, contentMode: .fit)
-                                .overlay(alignment: .bottomLeading) {
-                                    if let simID = photo.filmSimID,
-                                       let stock = FilmStock.allStocks.first(where: { $0.id == simID }) {
-                                        Text(stock.displayName)
-                                            .font(.caption2)
-                                            .foregroundStyle(.white)
-                                            .shadow(radius: 1)
-                                            .padding(4)
-                                    }
-                                }
-                        }
-                        .buttonStyle(.plain)
+                        photoCell(photo)
                     }
                 }
                 .padding(2)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if selecting { selectionBar }
+            }
+            .navigationDestination(item: $openedPhotoID) { id in
+                NormalPhotoDetailView(photoID: id)
+            }
+        }
+    }
+
+    /// 网格单元：普通态点按进详情、长按进多选（苹果原生相册交互）；
+    /// 选择态点按切换勾选。收藏角标对齐 Web（右下 ♥）。
+    private func photoCell(_ photo: PhotoRecord) -> some View {
+        Button {
+            if Date() < suppressTapUntil { return }
+            if selecting {
+                toggleSelected(photo.id)
+            } else {
+                openedPhotoID = photo.id
+            }
+        } label: {
+            NormalPhotoImage(record: photo, maxPixelSize: 360)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay(alignment: .bottomLeading) {
+                    if let simID = photo.filmSimID,
+                       let stock = FilmStock.allStocks.first(where: { $0.id == simID }) {
+                        Text(stock.displayName)
+                            .font(.caption2)
+                            .foregroundStyle(.white)
+                            .shadow(radius: 1)
+                            .padding(4)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if selecting {
+                        Image(systemName: selectedIDs.contains(photo.id)
+                              ? "checkmark.circle.fill" : "circle")
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Color.accentColor)
+                            .font(.title3)
+                            .shadow(radius: 1)
+                            .padding(5)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if photo.isFavorite {
+                        Image(systemName: "heart.fill")
+                            .font(.caption2)
+                            .foregroundStyle(.white)
+                            .shadow(radius: 1)
+                            .padding(4)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .onLongPressGesture(minimumDuration: 0.45) {
+            guard !selecting else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            selecting = true
+            selectedIDs.insert(photo.id)
+            suppressTapUntil = Date().addingTimeInterval(0.8)
+        }
+        .accessibilityIdentifier("gallery.photoCell")
+    }
+
+    /// 多选底部操作栏（对齐 Web 相册选择栏；相簿为 Mock，「移动相簿」暂缓）。
+    private var selectionBar: some View {
+        HStack(spacing: 26) {
+            Text("gallery.selectedCount \(selectedIDs.count)")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 52, alignment: .leading)
+            Spacer()
+            Button { shareSelected() } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .disabled(selectedIDs.isEmpty || sharePreparing)
+            .accessibilityIdentifier("gallery.share")
+            Button { favoriteSelected() } label: {
+                Image(systemName: allSelectedFavorited ? "heart.slash" : "heart")
+            }
+            .disabled(selectedIDs.isEmpty)
+            .accessibilityIdentifier("gallery.favorite")
+            Button { pairSelected() } label: {
+                Image(systemName: "rectangle.split.2x1")
+            }
+            .disabled(!canPair)
+            .accessibilityIdentifier("gallery.pair")
+            Button(role: .destructive) { showDeleteConfirm = true } label: {
+                Image(systemName: "trash")
+            }
+            .disabled(selectedIDs.isEmpty)
+            .accessibilityIdentifier("gallery.delete")
+        }
+        .font(.title3)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private var allSelectedFavorited: Bool {
+        let selected = normalPhotos.photos.filter { selectedIDs.contains($0.id) }
+        return !selected.isEmpty && selected.allSatisfy(\.isFavorite)
+    }
+
+    /// 恰好 2 张且均未配对时可用（半格同格组，§3.1）。
+    private var canPair: Bool {
+        guard selectedIDs.count == 2 else { return false }
+        return normalPhotos.photos
+            .filter { selectedIDs.contains($0.id) }
+            .allSatisfy { $0.halfframeGroupID == nil }
+    }
+
+    private func toggleSelected(_ id: String) {
+        if selectedIDs.contains(id) {
+            selectedIDs.remove(id)
+        } else {
+            selectedIDs.insert(id)
+        }
+    }
+
+    private func shareSelected() {
+        let records = normalPhotos.photos.filter { selectedIDs.contains($0.id) }
+        guard !records.isEmpty, !sharePreparing else { return }
+        sharePreparing = true
+        Task {
+            defer { sharePreparing = false }
+            do {
+                shareURLs = try await PhotoSharePreparation.prepareFiles(
+                    for: records, library: normalPhotos)
+            } catch {
+                actionError = error.localizedDescription
+            }
+        }
+    }
+
+    /// Web 语义：全部已收藏则取消收藏，否则全部收藏。
+    private func favoriteSelected() {
+        let records = normalPhotos.photos.filter { selectedIDs.contains($0.id) }
+        guard !records.isEmpty else { return }
+        let target = !records.allSatisfy(\.isFavorite)
+        Task {
+            do {
+                for record in records {
+                    try await normalPhotos.setFavorite(photoID: record.id, target)
+                }
+            } catch {
+                actionError = error.localizedDescription
+            }
+        }
+    }
+
+    private func pairSelected() {
+        let records = normalPhotos.photos.filter { selectedIDs.contains($0.id) }
+        guard records.count == 2, records.allSatisfy({ $0.halfframeGroupID == nil }) else { return }
+        let groupID = UUID().uuidString
+        Task {
+            do {
+                for record in records {
+                    try await normalPhotos.assignHalfframeGroup(photoID: record.id, groupID: groupID)
+                }
+                exitSelection()
+            } catch {
+                actionError = error.localizedDescription
+            }
+        }
+    }
+
+    private func deleteSelected() {
+        let ids = selectedIDs
+        Task {
+            do {
+                for id in ids {
+                    try await normalPhotos.delete(photoID: id)
+                }
+                exitSelection()
+            } catch {
+                actionError = error.localizedDescription
             }
         }
     }

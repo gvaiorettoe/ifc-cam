@@ -218,26 +218,46 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
 // MARK: - 生产渲染（真管线；调试验证页用带节拍的降级版，见 LabView）
 
 extension DevelopRunner {
-    /// 真实冲扫：按卷配方 + LUT + 帧 EV 走完整 Pipeline（CPU 参考路径），产出 HEIF。
+    /// 真实冲扫：按卷配方 + LUT + 帧 EV 出 HEIF 成片。
+    /// 生产默认走 GPU 融合快路径（MetalGradeRenderer + FastDevelop，2026-10-22 卡死崩溃
+    /// 事故后的实现：单帧秒级、峰值内存约为 CPU 参考路径的 1/3）；
+    /// Metal 不可用或配方开启光晕时回落 CPU 参考路径（Pipeline.process，基准口径不变）。
     static func liveProcessor(bundle: Bundle = .main) -> Processor {
+        let renderer = MetalGradeRenderer.shared
         return { roll, frame, data in
-            let filmID = roll.filmID ?? ""
-            let profile = try Profiles.loadBundled(id: filmID, bundle: bundle)
-            let lut = try loadBundledLUT(id: filmID, bundle: bundle)
-            let image = try ImageCodec.decode(data)
-            let configuration = Pipeline.Configuration(
-                profile: profile,
-                lut: lut,
-                ev: Float(frame.ev),
-                seed: UInt64(bitPattern: frame.id ?? 0)
-            )
-            let result = Pipeline.process(image, configuration: configuration)
-            let encoded = try ImageCodec.encodeHEIF(result.image)
-            return RenderOutput(
-                data: encoded,
-                degraded: result.status != .full,
-                qcReasons: result.qcReasons
-            )
+            try autoreleasepool {
+                let filmID = roll.filmID ?? ""
+                let profile = try Profiles.loadBundled(id: filmID, bundle: bundle)
+                let lut = try loadBundledLUT(id: filmID, bundle: bundle)
+                let configuration = Pipeline.Configuration(
+                    profile: profile,
+                    lut: lut,
+                    ev: Float(frame.ev),
+                    seed: UInt64(bitPattern: frame.id ?? 0)
+                )
+                if let renderer, !profile.halationEnabled {
+                    let decoded = try ImageCodec.decodeRGB8(data)
+                    let result = try FastDevelop.process(
+                        width: decoded.width, height: decoded.height, rgb8: decoded.rgb,
+                        originalData: data, configuration: configuration, renderer: renderer)
+                    let encoded = try ImageCodec.encodeHEIF(
+                        rgba8: result.rgba8, width: result.width, height: result.height)
+                    return RenderOutput(
+                        data: encoded,
+                        degraded: result.status != .full,
+                        qcReasons: result.qcReasons
+                    )
+                }
+                // CPU 参考路径（基准/测试口径；Metal 缺失或光晕配方时兜底）
+                let image = try ImageCodec.decode(data)
+                let result = Pipeline.process(image, configuration: configuration)
+                let encoded = try ImageCodec.encodeHEIF(result.image)
+                return RenderOutput(
+                    data: encoded,
+                    degraded: result.status != .full,
+                    qcReasons: result.qcReasons
+                )
+            }
         }
     }
 
