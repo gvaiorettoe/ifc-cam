@@ -54,6 +54,35 @@ struct RollLibraryTests {
         try #require(SyntheticCapture.photo(index: index))
     }
 
+    @Test("空卷回卷保留同一卷、画幅与一次性漏光决定；重装后可继续拍")
+    func rewindAndReload() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let library = library(rig)
+        let loaded = try library.loadFilm(.nuanyang400, format: .twin)
+        let first = try library.rewindEmptyRoll(rollID: loaded.requireID)
+        #expect(first.status == "rewound")
+        #expect(first.halfMode == "twin")
+        #expect(first.hasRewound)
+        #expect(library.activeRoll?.id == nil)
+        #expect(library.rewoundRolls.map(\.requireID) == [loaded.requireID])
+        let reloaded = try library.reloadRewoundRoll(rollID: loaded.requireID)
+        #expect(reloaded.status == "shooting")
+        #expect(reloaded.requireID == loaded.requireID)
+        let second = try library.rewindEmptyRoll(rollID: loaded.requireID)
+        #expect(second.lightLeakSeq == first.lightLeakSeq)
+        #expect(second.hasRewound)
+    }
+
+    @Test("漏光只改变目标成片副本的左边缘")
+    func rewindLeakEffect() {
+        let original = FloatImage(width: 10, height: 2, repeating: 0.2)
+        let rendered = RewindLightLeak.apply(to: original)
+        #expect(original.pixels[0] == 0.2)
+        #expect(rendered.pixels[0] > original.pixels[0])
+        #expect(rendered.pixels[(2 * 10 - 1) * 3] == original.pixels[(2 * 10 - 1) * 3])
+    }
+
     // MARK: - 冲扫中枢假件（同 DevelopCenterTests 纪律）
 
     private final class FakeSubmitter: DevelopBackgroundSubmitting, @unchecked Sendable {

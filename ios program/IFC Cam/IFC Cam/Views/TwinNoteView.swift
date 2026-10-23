@@ -4,11 +4,11 @@
 //
 //  半格·随拍随记的同格选择页（§3.1 / Web note.js twin 模式）：
 //  半格开时拍完第一张 push 进本页，底片条左半为刚拍的照片，右半三态——
-//  选择（「记录一下」/「再拍一张」）→ 信纸编辑器（虚线行 + emoji + 语音）→ 迷你取景器。
+//  选择（「记录一下」/「再拍一张」）→ 信纸编辑器，或返回普通相机拍第二张。
 //  第二张与第一张同格同款滤镜（halfframe_group_id 共享、filmSimID 跟随）。
 //  返回弹三选：保存为 135 画幅（清分组）/ 放弃这张照片（删除）/ 继续拍摄。
 //
-//  排版铁律：横拍 → 上图下文（齿孔左右）；竖拍 → 左图右文（齿孔上下）；
+//  当前排版：横拍横向占位（左图右文）；竖拍纵向占位（上图下文）；
 //  照片:文字 = 1:1，照片原始比例不可破坏。
 //
 
@@ -28,15 +28,18 @@ struct TwinNoteView: View {
     /// 半格第一张的照片 ID。
     let photoID: String
 
-    private enum TwinPhase {
-        case choice, note, shoot
+    private enum TwinPhase { case choice, note }
+
+    /// 存储方式（两格拍完后的保存选择）：分别存储 = 两张原片保持现状直接完成；
+    /// 拼图 = 按底片条预览的样子合成一张含齿孔带的成片入库（原片也保留）。
+    private enum TwinSaveMode: String, CaseIterable {
+        case separate, collage
     }
 
     @Environment(NormalPhotoLibrary.self) private var library
     @Environment(AppSettings.self) private var settings
+    @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
-    /// 第二张的独立采集会话（进入「再拍一张」才配置启动，离开即停）。
-    @StateObject private var secondCamera = CameraController()
 
     @State private var record: PhotoRecord?
     @State private var phase: TwinPhase = .choice
@@ -44,6 +47,12 @@ struct TwinNoteView: View {
     @State private var showExitDialog = false
     @State private var isWorking = false
     @State private var saveFailed = false
+    @State private var saveMode: TwinSaveMode = .separate
+
+    private var partner: PhotoRecord? {
+        guard let groupID = record?.halfframeGroupID else { return nil }
+        return library.photos.first { $0.id != photoID && $0.halfframeGroupID == groupID }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -56,7 +65,10 @@ struct TwinNoteView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { showExitDialog = true } label: {
+                Button {
+                    if partner == nil { showExitDialog = true }
+                    else { dismiss() }
+                } label: {
                     Image(systemName: "chevron.left")
                 }
                 .accessibilityLabel("common.back")
@@ -77,9 +89,6 @@ struct TwinNoteView: View {
         .task {
             record = library.photos.first { $0.id == photoID }
         }
-        .onDisappear {
-            secondCamera.stop()
-        }
     }
 
     // MARK: - 底片条（照片 : 另一半 = 1:1，齿孔带随方向旋转）
@@ -90,21 +99,21 @@ struct TwinNoteView: View {
             let landscape = TwinLayout.isLandscape(
                 orientation: record.orientation, width: record.width, height: record.height)
             Group {
-                if landscape {
+                if !landscape {
                     HStack(spacing: 0) {
                         SprocketBand(vertical: true)
-                        VStack(spacing: 0) {
+                        HStack(spacing: 0) {
                             photoCell(record)
-                            halfCell(record)
+                            if let partner { photoCell(partner) } else { halfCell(record) }
                         }
                         SprocketBand(vertical: true)
                     }
                 } else {
                     VStack(spacing: 0) {
                         SprocketBand(vertical: false)
-                        HStack(spacing: 0) {
+                        VStack(spacing: 0) {
                             photoCell(record)
-                            halfCell(record)
+                            if let partner { photoCell(partner) } else { halfCell(record) }
                         }
                         SprocketBand(vertical: false)
                     }
@@ -119,15 +128,16 @@ struct TwinNoteView: View {
         }
     }
 
-    /// 刚拍的第一张：黑底、完整比例（fit 不裁切）。
+    /// 刚拍的第一张：黑底、完整比例（fit 不裁切）。720px 足够约半屏的展示尺寸，
+    /// 且与拍摄后的预热缓存同尺寸——进本页直接命中缓存，不再跑整条调色管线。
     private func photoCell(_ record: PhotoRecord) -> some View {
-        NormalPhotoImage(record: record, maxPixelSize: 1200, contentMode: .fit)
+        NormalPhotoImage(record: record, maxPixelSize: 720, contentMode: .fit)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.black)
             .clipped()
     }
 
-    /// 另一半：选择 / 信纸编辑器 / 迷你取景器三态。
+    /// 另一半：选择 / 信纸编辑器；拍第二张时返回普通相机。
     @ViewBuilder
     private func halfCell(_ record: PhotoRecord) -> some View {
         switch phase {
@@ -158,37 +168,39 @@ struct TwinNoteView: View {
                 .foregroundStyle(Color(ifcHex: "3A3126"))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(ifcHex: "F3EAD6"))
-        case .shoot:
-            CameraPreview(session: secondCamera.session)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.black)
-                .clipped()
         }
     }
 
-    // MARK: - 底部动作条（选择态无动作，按钮在另一半内——同 Web）
+    // MARK: - 底部动作条（选择态无动作，按钮在另一半内——同 Web；
+    // 两格拍完后出现存储方式：分别存储 / 拼图，拼图按底片条预览合成成片）
 
     @ViewBuilder
     private var actionsBar: some View {
         HStack(spacing: 10) {
             switch phase {
             case .choice:
-                EmptyView()
+                if partner != nil {
+                    Picker("twin.saveMode", selection: $saveMode) {
+                        Text("twin.saveSeparate").tag(TwinSaveMode.separate)
+                        Text("twin.saveCollage").tag(TwinSaveMode.collage)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 240)
+                    .accessibilityIdentifier("twin.saveMode")
+                    Spacer()
+                    Button("twin.save") { Task { await finishPair() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isWorking)
+                        .accessibilityIdentifier("twin.save")
+                } else {
+                    EmptyView()
+                }
             case .note:
                 backToChoiceButton
                 Spacer()
                 Button("common.done") { Task { await saveNote() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(isWorking)
-            case .shoot:
-                backToChoiceButton
-                Spacer()
-                Button { Task { await shootSecond() } } label: {
-                    Text("camera.shoot")
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(isWorking)
-                .accessibilityIdentifier("twin.shootSecond")
             }
         }
         .padding(14)
@@ -210,18 +222,12 @@ struct TwinNoteView: View {
     // MARK: - 状态迁移与动作
 
     private func backToChoice() {
-        if phase == .shoot {
-            secondCamera.stop()
-        }
         phase = .choice
     }
 
     private func startSecondShoot() {
-        phase = .shoot
-        Task {
-            await secondCamera.configureIfNeeded()
-            secondCamera.start()
-        }
+        router.pendingTwinPhotoID = photoID
+        dismiss()
     }
 
     /// 记录一下 → 好了：旁注写库（空串归一 nil），回拍摄页。
@@ -238,35 +244,31 @@ struct TwinNoteView: View {
         }
     }
 
-    /// 再拍一张：与第一张同格（共享分组 ID）、同款滤镜（Web：pair_with_id + film_id）。
-    private func shootSecond() async {
-        guard let record, !isWorking else { return }
-        isWorking = true
-        defer { isWorking = false }
-        var captured = await secondCamera.capturePhoto()
-        #if DEBUG && targetEnvironment(simulator)
-        // 模拟器 DEBUG 回退确定性合成原片（与 FilmCameraView 同一纪律）；真机永远真实采集。
-        if captured == nil {
-            captured = SyntheticCapture.photo(index: Int(Date().timeIntervalSince1970) % 997)
-        }
-        #endif
-        guard let captured else {
-            saveFailed = true
-            return
-        }
-        // 分组兜底：第一张异常缺分组时补生成并回填，保证同格成对。
-        let groupID = record.halfframeGroupID ?? UUID().uuidString
-        do {
-            if record.halfframeGroupID == nil {
-                try await library.assignHalfframeGroup(photoID: record.id, groupID: groupID)
-            }
-            try await library.save(captured, filmSimID: record.filmSimID,
-                                   halfframeGroupID: groupID)
-            secondCamera.stop()
+    /// 两格拍完后的保存：分别存储 = 直接完成（原片已在拍摄时落库）；
+    /// 拼图 = 两张按胶片模拟渲染 → 按底片条预览合成（含齿孔带）→ 作为新照片入库。
+    private func finishPair() async {
+        guard let record, let partner, !isWorking else { return }
+        switch saveMode {
+        case .separate:
             dismiss()
-        } catch {
-            saveFailed = true
-            print("[TwinNoteView] second shot save failed: \(error)")
+        case .collage:
+            isWorking = true
+            defer { isWorking = false }
+            do {
+                let renderedA = try await library.renderedImageData(for: record, maxPixelSize: 1200)
+                let renderedB = try await library.renderedImageData(for: partner, maxPixelSize: 1200)
+                let landscape = TwinLayout.isLandscape(
+                    orientation: record.orientation, width: record.width, height: record.height)
+                let collage = try await Task.detached(priority: .userInitiated) {
+                    try TwinCollage.render(photoA: renderedA, photoB: renderedB, landscape: landscape)
+                }.value
+                _ = try await library.saveTwinCollage(
+                    heicData: collage.data, width: collage.width, height: collage.height)
+                dismiss()
+            } catch {
+                saveFailed = true
+                print("[TwinNoteView] collage save failed: \(error)")
+            }
         }
     }
 

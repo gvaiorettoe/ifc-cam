@@ -6,7 +6,7 @@ import SwiftUI
 /// 交互对齐苹果原生相册 / Web 查看器（2026-10-22 补齐）：
 /// - 1× 横向滑动翻页（TabView 独占，子视图不再吞手势）；
 /// - 竖向下滑跟手退出：照片缩小 + 黑底渐隐，松手过阈退出、未过阈回弹；
-/// - 底部工具栏：分享 / 收藏 / 信息 / 删除（Web 查看器同一套，换滤镜与记录留在右上）；
+/// - 底部工具栏：缩略图、分享 / 收藏 / 信息 / 滤镜 / 删除；记录留在右上。
 /// - 顶部中央：地点 + 拍摄时间（Web 查看器 meta）。
 struct NormalPhotoDetailView: View {
     let photoID: String
@@ -87,11 +87,12 @@ struct NormalPhotoDetailView: View {
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal, 16)
-                        .padding(.bottom, 64)
+                        .padding(.bottom, 142)
                         .accessibilityIdentifier("detail.noteBanner")
                     }
                 }
                 .onChange(of: selectedPhotoID) { _, _ in pagingLocked = false }
+                .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(record) }
                 .toolbar {
                     ToolbarItem(placement: .principal) {
                         VStack(spacing: 1) {
@@ -110,46 +111,6 @@ struct NormalPhotoDetailView: View {
                         }
                         .accessibilityIdentifier("detail.noteEdit")
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Button("camera.noFilter") { selectFilm(nil) }
-                            ForEach(FilmStock.allStocks) { stock in
-                                Button(stock.displayName) { selectFilm(stock) }
-                            }
-                        } label: {
-                            Label("camera.filmSim", systemImage: "camera.filters")
-                        }
-                    }
-                    ToolbarItem(placement: .bottomBar) {
-                        HStack {
-                            Button { shareCurrent(record) } label: {
-                                if sharePreparing {
-                                    ProgressView()
-                                } else {
-                                    Label("export.share", systemImage: "square.and.arrow.up")
-                                }
-                            }
-                            .disabled(sharePreparing)
-                            .accessibilityIdentifier("detail.share")
-                            Spacer()
-                            Button { toggleFavorite(record) } label: {
-                                Label(record.isFavorite ? "gallery.unfavorite" : "gallery.favorite",
-                                      systemImage: record.isFavorite ? "heart.fill" : "heart")
-                                    .foregroundStyle(record.isFavorite ? .red : .primary)
-                            }
-                            .accessibilityIdentifier("detail.favorite")
-                            Spacer()
-                            Button { showInfo = true } label: {
-                                Label("gallery.info", systemImage: "info.circle")
-                            }
-                            .accessibilityIdentifier("detail.info")
-                            Spacer()
-                            Button(role: .destructive) { showDeleteConfirm = true } label: {
-                                Label("gallery.delete", systemImage: "trash")
-                            }
-                            .accessibilityIdentifier("detail.delete")
-                        }
-                    }
                 }
                 .sheet(isPresented: $showNoteEditor) {
                     NoteEditSheet(photoID: selectedPhotoID)
@@ -162,16 +123,6 @@ struct NormalPhotoDetailView: View {
                     set: { if !$0 { shareURLs = nil } }
                 )) {
                     ActivityShareSheet(items: shareURLs ?? [])
-                }
-                .confirmationDialog(
-                    Text("gallery.deleteTitle 1"),
-                    isPresented: $showDeleteConfirm,
-                    titleVisibility: .visible
-                ) {
-                    Button("gallery.delete", role: .destructive) { deleteCurrent(record) }
-                    Button("common.cancel", role: .cancel) {}
-                } message: {
-                    Text("gallery.deleteHint")
                 }
             } else {
                 ContentUnavailableView("gallery.noPhotos", systemImage: "photo")
@@ -186,6 +137,114 @@ struct NormalPhotoDetailView: View {
         } message: {
             Text(changeError ?? "")
         }
+    }
+
+    /// 缩略图在操作栏上方；分享和删除独立，收藏、信息、滤镜成组。
+    private func actionBar(_ record: PhotoRecord) -> some View {
+        VStack(spacing: 12) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 5) {
+                        ForEach(visiblePhotos, id: \.id) { photo in
+                            Button { selectedPhotoID = photo.id } label: {
+                                NormalPhotoImage(record: photo, maxPixelSize: 160)
+                                    .frame(width: 36, height: 44)
+                                    .overlay {
+                                        if photo.id == selectedPhotoID {
+                                            RoundedRectangle(cornerRadius: 3)
+                                                .strokeBorder(.white, lineWidth: 2)
+                                        }
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                            }
+                            .id(photo.id)
+                            .accessibilityLabel((photo.takenAt ?? photo.createdAt).formatted(date: .abbreviated, time: .shortened))
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .onAppear { proxy.scrollTo(selectedPhotoID, anchor: .center) }
+                .onChange(of: selectedPhotoID) { _, id in
+                    withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) }
+                }
+            }
+            .frame(height: 44)
+
+            HStack {
+                Button { shareCurrent(record) } label: {
+                    if sharePreparing { ProgressView() }
+                    else { Image(systemName: "square.and.arrow.up") }
+                }
+                .disabled(sharePreparing)
+                .accessibilityLabel("export.share")
+                .accessibilityIdentifier("detail.share")
+                .frame(width: 46, height: 46)
+                .background(.regularMaterial, in: Circle())
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 0) {
+                    Button { toggleFavorite(record) } label: {
+                        Image(systemName: record.isFavorite ? "heart.fill" : "heart")
+                            .foregroundStyle(record.isFavorite ? .red : .primary)
+                    }
+                    .accessibilityLabel(record.isFavorite ? "gallery.unfavorite" : "gallery.favorite")
+                    .accessibilityIdentifier("detail.favorite")
+                    .frame(width: 50, height: 46)
+
+                    Button { showInfo = true } label: { Image(systemName: "info.circle") }
+                        .accessibilityLabel("gallery.info")
+                        .accessibilityIdentifier("detail.info")
+                        .frame(width: 50, height: 46)
+
+                    Menu {
+                        Button("camera.noFilter") { selectFilm(nil) }
+                        ForEach(FilmStock.allStocks) { stock in
+                            Button(stock.displayName) { selectFilm(stock) }
+                        }
+                    } label: { Image(systemName: "slider.horizontal.3") }
+                        .accessibilityLabel("camera.filmSim")
+                        .accessibilityIdentifier("detail.filter")
+                        .frame(width: 50, height: 46)
+                }
+                .background(.regularMaterial, in: Capsule())
+
+                Spacer(minLength: 8)
+
+                Button(role: .destructive) { showDeleteConfirm = true } label: {
+                    Image(systemName: "trash")
+                }
+                .accessibilityLabel("gallery.delete")
+                .accessibilityIdentifier("detail.delete")
+                .frame(width: 46, height: 46)
+                .background(.regularMaterial, in: Circle())
+                .popover(isPresented: $showDeleteConfirm, attachmentAnchor: .point(.top), arrowEdge: .bottom) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("gallery.deleteHint")
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("gallery.delete", role: .destructive) {
+                            showDeleteConfirm = false
+                            deleteCurrent(record)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                    }
+                    .padding(14)
+                    .frame(width: 238)
+                    .presentationCompactAdaptation(.popover)
+                }
+            }
+            .padding(.horizontal, 18)
+        }
+        .font(.title2)
+        .foregroundStyle(.white)
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .background(.black)
     }
 
     /// 下滑退出手势：只在起点竖向主导时接管（横滑归 TabView 翻页；放大中归缩放平移）。

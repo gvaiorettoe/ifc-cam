@@ -48,7 +48,7 @@ extension ShelfScope {
     func contains(kind: String, status: String) -> Bool {
         switch self {
         case .shooting: return kind == "shot" && status == "shooting"
-        case .developed: return kind == "shot" && status != "shooting"
+        case .developed: return kind == "shot" && status != "shooting" && status != "rewound"
         case .imported: return kind == "imported"
         }
     }
@@ -226,14 +226,44 @@ final class RollLibrary {
         return roll(id)!
     }
 
+    /// 仅完全未曝光的卷可回卷；保留卷身份、画幅与一次性漏光判定。
+    @discardableResult
+    func rewindEmptyRoll(rollID: Int64) throws -> Roll {
+        guard var roll = roll(rollID), roll.status == "shooting", roll.shotCount == 0 else {
+            throw RollError.sealed
+        }
+        roll.status = "rewound"
+        if !roll.hasRewound {
+            roll.hasRewound = true
+            if Int.random(in: 0..<100) < 15 {
+                roll.lightLeakSeq = Int.random(in: 1...max(1, min(3, roll.capacity)))
+            }
+        }
+        try rollStore.updateRoll(roll)
+        refresh()
+        return roll
+    }
+
+    var rewoundRolls: [Roll] { rolls.filter { $0.status == "rewound" && $0.kind == "shot" } }
+
+    @discardableResult
+    func reloadRewoundRoll(rollID: Int64) throws -> Roll {
+        guard var roll = roll(rollID), roll.status == "rewound" else { throw RollError.sealed }
+        roll.status = "shooting"
+        try rollStore.updateRoll(roll)
+        refresh()
+        return roll
+    }
+
     // MARK: - 拍摄 / 过片（§5.2 时序；规则复刻 MockRoll）
 
     /// 快门落库：原图经 PhotoStore 可靠保存 → 帧 + 卷计数单事务提交。
     /// 原图落盘后帧事务失败的窗口由 PhotoStore.recover() 在下次启动对账。
     /// 免过片模式（设置开关）由调用层先 advance 再调用本方法，不进入本方法。
     @discardableResult
-    func recordShot(rollID: Int64, photo: CapturedPhoto) throws -> Frame {
-        let frameID = try Self.insertShot(rollStore: rollStore, photoStore: photoStore, rollID: rollID, photo: photo)
+    func recordShot(rollID: Int64, photo: CapturedPhoto, location: LocationFix? = nil) throws -> Frame {
+        let frameID = try Self.insertShot(rollStore: rollStore, photoStore: photoStore,
+                                          rollID: rollID, photo: photo, location: location)
         reloadFrames(rollID: rollID)
         refresh()
         return try rollStore.frame(frameID)!
@@ -245,7 +275,8 @@ final class RollLibrary {
         rollStore: RollStore,
         photoStore: PhotoStore,
         rollID: Int64,
-        photo: CapturedPhoto
+        photo: CapturedPhoto,
+        location: LocationFix? = nil
     ) throws -> Int64 {
         guard let roll = try rollStore.roll(rollID) else {
             throw RollError.sealed
@@ -260,6 +291,7 @@ final class RollLibrary {
             width: photo.width,
             height: photo.height,
             liveVideoData: photo.livePhotoMovieData,
+            location: location,
             takenAt: .now   // 本机拍摄：拍摄即落库，拍摄时间 = 此刻（W6）
         )
         var frame = Frame(

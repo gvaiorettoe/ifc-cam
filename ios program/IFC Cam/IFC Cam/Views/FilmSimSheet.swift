@@ -3,7 +3,7 @@
 //  IFC Cam
 //
 //  普通模式胶片模拟浮层（对齐 Web normal.js openFilmSheet）：
-//  抓帧试片横排（缩略图 + 卷名 + 选中态），点选即换并持久化；
+//  胶卷横排（罐体 + 卷名 + 选中态），点选后才启动实时滤镜预览；
 //  选择器无「无滤镜」项——换/去滤镜事后在详情页做（Web 端同款取舍）。
 //
 
@@ -12,26 +12,21 @@ import SwiftUI
 struct FilmSimSheet: View {
     /// 当前选中卷（高亮描边）；nil = 无滤镜。
     let selectedID: String?
-    /// 打开浮层时抓取的取景帧底图；nil 时缩略图留灰底占位。
-    let baseFrame: FloatImage?
     let onSelect: (FilmStock) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var previews: [String: UIImage] = [:]
 
     var body: some View {
         NavigationStack {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
+                HStack(alignment: .top, spacing: 16) {
                     ForEach(FilmStock.allStocks) { stock in
                         Button {
                             onSelect(stock)
                             dismiss()
                         } label: {
-                            VStack(spacing: 4) {
-                                previewImage(for: stock)
-                                    .frame(width: 86, height: 64)
-                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                            VStack(spacing: 8) {
+                                FilmCanView(stock: stock, width: 76)
                                 Text(stock.displayName)
                                     .font(.caption2)
                                     .foregroundStyle(.primary)
@@ -62,37 +57,10 @@ struct FilmSimSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(190)])
-        .task { await renderPreviews() }
-    }
-
-    private func previewImage(for stock: FilmStock) -> some View {
-        Group {
-            if let image = previews[stock.id] {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                Rectangle()
-                    .fill(Color(.secondarySystemFill))
-                    .overlay {
-                        if baseFrame != nil {
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-            }
-        }
-    }
-
-    /// 逐卷 CPU 参考管线渲染试片（与成片同一纪律）；无底图（真机未出帧）时跳过。
-    private func renderPreviews() async {
-        guard let baseFrame, previews.isEmpty else { return }
-        let rendered = await FilmSimPreview.render(base: baseFrame, stocks: FilmStock.allStocks)
-        guard !Task.isCancelled else { return }
-        previews = rendered
+        .presentationDetents([.height(250)])
     }
 }
 
 #Preview {
-    FilmSimSheet(selectedID: "nuanyang400", baseFrame: nil) { _ in }
+    FilmSimSheet(selectedID: "nuanyang400") { _ in }
 }

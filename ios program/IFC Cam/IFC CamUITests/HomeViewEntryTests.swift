@@ -32,7 +32,7 @@ final class HomeViewEntryTests: XCTestCase {
 
             let navigationBar = app.navigationBars[title]
             XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
-            navigationBar.buttons["Film Camera"].tap()
+            navigationBar.buttons["IFC Cam"].tap()
             XCTAssertTrue(app.buttons[identifier].waitForExistence(timeout: 5))
         }
     }
@@ -58,7 +58,7 @@ final class HomeViewEntryTests: XCTestCase {
 
         let navigationBar = app.navigationBars["Memories"]
         XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
-        navigationBar.buttons["Film Camera"].tap()
+        navigationBar.buttons["IFC Cam"].tap()
         XCTAssertTrue(card.waitForExistence(timeout: 5))
     }
 }

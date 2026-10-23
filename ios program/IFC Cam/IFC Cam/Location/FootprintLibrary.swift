@@ -4,7 +4,7 @@
 //
 //  地图足迹（决策 #22）：照片钉在拍摄位置；地点名经 CLGeocoder 反解析并
 //  持久化缓存到照片记录（locationName），不频繁反解析。
-//  足迹只取普通模式照片库——拍摄中的胶卷在所有入口不可见（决策 #30）。
+//  足迹取普通照片与已冲扫胶片卷——拍摄中的胶卷在所有入口不可见（决策 #30）。
 //  按旅行过滤待旅行小册专项落地（旅行实体当前仅 Mock）。
 //
 //  反解析经 Geocoding 抽象，测试用假解析器并断言缓存只调一次。
@@ -49,38 +49,57 @@ final class FootprintLibrary {
     private(set) var points: [FootprintPoint] = []
 
     private let photoStore: PhotoStore?
+    private let rollStore: RollStore?
+    private let filmPhotoStore: PhotoStore?
     private let geocoder: any Geocoding
 
-    init(photoStore: PhotoStore?, geocoder: any Geocoding) {
+    init(photoStore: PhotoStore?, rollStore: RollStore? = nil,
+         filmPhotoStore: PhotoStore? = nil, geocoder: any Geocoding) {
         self.photoStore = photoStore
+        self.rollStore = rollStore
+        self.filmPhotoStore = filmPhotoStore
         self.geocoder = geocoder
     }
 
     /// 重载足迹：先出库内缓存名，再对缺名的点逐个反解析并写回缓存。
     func reload() async {
-        guard let photoStore,
-              let records = try? photoStore.photosWithLocation() else {
-            points = []
-            return
-        }
-        var resolved: [FootprintPoint] = []
-        for record in records {
-            guard let latitude = record.latitude, let longitude = record.longitude else { continue }
-            var name = record.locationName
-            if name == nil,
-               let geocoded = await geocoder.reverseGeocode(latitude: latitude, longitude: longitude),
-               !geocoded.isEmpty {
-                name = geocoded
-                try? photoStore.updateLocationName(photoID: record.id, name: geocoded)
+        var records = (try? photoStore?.photosWithLocation()) ?? []
+        // 胶片拍摄使用独立 PhotoStore；只收录已冲扫卷，潜影绝不进入地图。
+        if let rollStore, let filmPhotoStore,
+           let rolls = try? rollStore.listRolls(kind: "shot") {
+            for roll in rolls where roll.status == "developed" {
+                guard let id = roll.id, let frames = try? rollStore.frames(rollID: id) else { continue }
+                for photoID in frames.compactMap(\.photoID) {
+                    if let record = try? filmPhotoStore.photo(id: photoID),
+                       record.latitude != nil, record.longitude != nil {
+                        records.append(record)
+                    }
+                }
             }
-            resolved.append(FootprintPoint(
+        }
+        // 先画足迹钉，地点名反解析可慢或离线，不能阻塞地图显示。
+        points = records.compactMap { record in
+            guard let latitude = record.latitude, let longitude = record.longitude else { return nil }
+            return FootprintPoint(
                 id: record.id,
                 latitude: latitude,
                 longitude: longitude,
                 takenAt: record.createdAt,
-                placeName: name
-            ))
+                placeName: record.locationName
+            )
         }
-        points = resolved
+        for record in records where record.locationName == nil {
+            guard let latitude = record.latitude, let longitude = record.longitude,
+                  let geocoded = await geocoder.reverseGeocode(latitude: latitude, longitude: longitude),
+                  !geocoded.isEmpty else { continue }
+            if let index = points.firstIndex(where: { $0.id == record.id }) {
+                points[index].placeName = geocoded
+            }
+            if (try? photoStore?.photo(id: record.id)) != nil {
+                try? photoStore?.updateLocationName(photoID: record.id, name: geocoded)
+            } else {
+                try? filmPhotoStore?.updateLocationName(photoID: record.id, name: geocoded)
+            }
+        }
     }
 }

@@ -36,6 +36,8 @@ enum AppRoute: Hashable {
 @Observable
 final class AppRouter {
     var path = NavigationPath()
+    /// 半格第一张待配对：从同格页返回普通取景器时保留。
+    var pendingTwinPhotoID: String?
 
     /// 封卷等需要重置导航的场景：回首页后只保留目标页。
     func reset(to route: AppRoute? = nil) {

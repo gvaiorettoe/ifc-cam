@@ -14,7 +14,16 @@ struct FilmPickerView: View {
     @Environment(RollLibrary.self) private var library
     @Environment(AppRouter.self) private var router
     @State private var selected: FilmStock = .nuanyang400
-    @State private var format: FilmFormat = .full
+    @State private var format: FilmFormat = {
+        #if DEBUG
+        // 验收用例钩子（iOS 27 分段控件 XCUITest 点按不可靠）：
+        // 启动参数 -picker.format twin 经 NSArgumentDomain 直读，以半格装入（仅 DEBUG 生效）。
+        if UserDefaults.standard.string(forKey: "picker.format") == "twin" {
+            return .twin
+        }
+        #endif
+        return .full
+    }()
 
     var body: some View {
         ScrollView {
@@ -118,6 +127,27 @@ struct FilmPickerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("picker.mine")
                 .font(.headline)
+            ForEach(library.rewoundRolls, id: \.requireID) { roll in
+                Button {
+                    if (try? library.reloadRewoundRoll(rollID: roll.requireID)) != nil {
+                        router.path.append(AppRoute.filmCamera(roll.requireID))
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        FilmCanView(stock: library.stock(for: roll), width: 44)
+                        VStack(alignment: .leading) {
+                            Text(roll.name).font(.subheadline.weight(.semibold))
+                            Text("film.reloadRewound").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "arrow.right")
+                    }
+                    .padding(10)
+                    .background(Color(.tertiarySystemBackground), in: .rect(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("picker.rewound.\(roll.requireID)")
+            }
             HStack(spacing: 12) {
                 Image(systemName: "plus.rectangle.on.rectangle")
                     .foregroundStyle(.tint)

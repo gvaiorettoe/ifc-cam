@@ -191,6 +191,16 @@ def create_app(store: Store | None = None) -> FastAPI:
         print(f"[ifc-server] email code for {body.email}: {code}")
         return {"sent": True, "devCode": code if DEV_MODE else None}
 
+    # 真机验收辅助（仅 DEV_MODE）：设备侧 UITest 无法读取服务端日志，
+    # 经此端点回读已下发验证码完成邮箱登录全流程。生产构建不含此行为（DEV_MODE 恒假）。
+    if DEV_MODE:
+        @app.get("/dev/email-code")
+        def dev_email_code(email: str):
+            row = db.email_code(email)
+            if row is None:
+                return error(404, "not_found", "no code for email")
+            return {"code": row["code"]}
+
     @app.post("/auth/email/verify")
     def verify_email(body: EmailVerifyBody):
         row = db.email_code(body.email)

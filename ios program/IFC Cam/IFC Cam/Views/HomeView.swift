@@ -117,10 +117,12 @@ struct HomeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: AppRoute.settings) {
-                    HomeLineArtView(kind: .settings, size: CGSize(width: 19, height: 19))
-                        .foregroundStyle(accent)
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
-                        .background(HomePalette.card, in: Circle())
+                        .background(.ultraThinMaterial, in: Circle())
+                        .clipShape(Circle())
                         .contentShape(Circle())
                 }
                 .frame(width: 44, height: 44)
@@ -280,7 +282,8 @@ private struct EntryRow: View {
         NavigationLink(value: route) {
             VStack(spacing: 4) {
                 HomeLineArtView(kind: icon, size: CGSize(width: 21, height: 21))
-                    .foregroundStyle(accent)
+                    .foregroundStyle(.primary)
+                    .frame(width: 34, height: 34)
                 Text(title)
                     .font(.caption)
                     .foregroundStyle(.primary)

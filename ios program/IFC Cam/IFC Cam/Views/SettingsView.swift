@@ -68,6 +68,7 @@ struct SettingsView: View {
                 NavigationLink(value: AppRoute.lab) {
                     Text("settings.lab")
                 }
+                .accessibilityIdentifier("settings.lab")
             }
         }
         .navigationTitle("settings.title")

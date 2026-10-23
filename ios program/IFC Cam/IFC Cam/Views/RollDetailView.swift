@@ -12,6 +12,7 @@
 //
 
 import SwiftUI
+import ImageIO
 
 struct RollDetailView: View {
     let rollID: Int64
@@ -279,6 +280,7 @@ private struct PhotoSlot: View {
     let frame: Frame?
     let label: String?
     let renderedDirectory: URL
+    @State private var photoAspect: CGFloat = 2.0 / 3.0
 
     private var renderedURL: URL? {
         guard let frame,
@@ -301,7 +303,7 @@ private struct PhotoSlot: View {
                     }
             }
         }
-        .aspectRatio(2.0 / 3.0, contentMode: .fit)
+        .aspectRatio(photoAspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .overlay(alignment: .topLeading) {
             if let label {
@@ -310,6 +312,15 @@ private struct PhotoSlot: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .padding(4)
             }
+        }
+        .task(id: renderedURL) {
+            guard let renderedURL,
+                  let source = CGImageSourceCreateWithURL(renderedURL as CFURL, nil),
+                  let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+                  let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+                  height.doubleValue > 0 else { return }
+            photoAspect = CGFloat(width.doubleValue / height.doubleValue)
         }
     }
 }

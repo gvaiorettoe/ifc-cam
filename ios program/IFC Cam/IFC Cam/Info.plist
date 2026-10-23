@@ -7,6 +7,11 @@
 		<string>top.ifccam.app.develop</string>
 		<string>top.ifccam.app.develop.continued</string>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -35,8 +40,12 @@
 	<string>IFC Cam 需要记录照片的拍摄位置，用于地图足迹。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>IFC Cam 需要录入语音随手记，识别后只保存文字。</string>
+	<key>NSMotionUsageDescription</key>
+	<string>IFC Cam 需要使用运动传感器判断拍摄时手机的横竖方向，让照片以正确的方向保存和显示。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>IFC Cam 需要把成片保存到系统相册。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>IFC Cam 需要在系统相册中创建并整理与你胶卷同名的相册，用于整卷导出。</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>IFC Cam 需要把语音随手记识别为文字，不保留原始语音。</string>
 	<key>NSSupportsLiveActivities</key>

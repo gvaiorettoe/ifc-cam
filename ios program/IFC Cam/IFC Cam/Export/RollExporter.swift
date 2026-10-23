@@ -66,6 +66,21 @@ enum RollExportError: Error, Equatable {
     case writeFailed
 }
 
+/// 导出失败中文引导（2026-10-23 架次 3 真机验收：弹层原样展示枚举名 permissionDenied，
+/// 不符 D7「权限拒绝中文引导、无假成功」）。文风对齐 CameraController.lastError 的硬编码中文；
+/// 五语言本地化列入后续债务。
+extension RollExportError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .rollNotFound: "找不到这卷胶卷，可能已被删除。"
+        case .rollNotDeveloped: "这卷还没冲扫完成，暂时不能导出。"
+        case .noRenderedFrames: "这卷没有可导出的内容。"
+        case .permissionDenied: "没有系统相册权限。请在系统设置中允许 IFC Cam 添加照片后重试。"
+        case .writeFailed: "写入系统相册失败，请检查相册权限后重试。"
+        }
+    }
+}
+
 // MARK: - 系统图库抽象（生产 = PhotoKit，测试 = 内存假库）
 
 protocol SystemPhotoLibrary: Sendable {
@@ -74,32 +89,53 @@ protocol SystemPhotoLibrary: Sendable {
     /// 按名查找相册（改名或记录丢失时兜底认领）。
     func findAlbumID(named: String) -> String?
     /// 新建相册，返回 localIdentifier。
-    func createAlbum(named: String) throws -> String
+    func createAlbum(named: String) async throws -> String
     /// 相册当前名（nil = 相册已被用户在系统侧删除）。
     func albumName(id: String) -> String?
-    func renameAlbum(id: String, to newName: String) throws
+    func renameAlbum(id: String, to newName: String) async throws
     /// 把图片文件写入指定相册，返回新资产的 localIdentifier（去重登记用）。
-    func addImage(at url: URL, toAlbumID: String) throws -> String
+    func addImage(at url: URL, toAlbumID: String) async throws -> String
     /// 资产是否仍在图库（用户可能已在系统侧删除）。
     func assetExists(id: String) -> Bool
     /// 把图库中已存在的资产挂入相册（去重路径：不新建资产）。
-    func addExistingAsset(id: String, toAlbumID: String) throws
+    func addExistingAsset(id: String, toAlbumID: String) async throws
     /// 写入标准 Live Photo 成对资源（决策 #32 系统相册轨）；albumID nil = 只进相机胶卷。
     /// 不设 location —— 导出默认去精确位置（决策 #21）。
-    func addLivePhoto(photoURL: URL, videoURL: URL, toAlbumID: String?) throws
+    func addLivePhoto(photoURL: URL, videoURL: URL, toAlbumID: String?) async throws
 }
 
 /// PhotoKit 实现：PHPhotoLibrary.shared() 薄封装。
 /// 不设 PHAssetCreationRequest.location —— 导出默认去精确位置（决策 #21）。
 final class PHSystemPhotoLibrary: SystemPhotoLibrary {
 
+    /// PhotoKit 变更一律走异步 API（2026-10-23 架次 3 真机验收：iOS 27 上
+    /// performChangesAndWait 无论主线程还是后台线程都在建册处崩溃，疑平台回归；
+    /// performChanges(_:completionHandler:) 为系统推荐路径，天然不占主线程）。
+    private func performChanges(_ changes: @escaping () -> Void) async throws {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            PHPhotoLibrary.shared().performChanges(changes) { success, error in
+                if let error {
+                    cont.resume(throwing: error)
+                } else if success {
+                    cont.resume()
+                } else {
+                    cont.resume(throwing: RollExportError.writeFailed)
+                }
+            }
+        }
+    }
+
     func ensureAddPermission() async -> Bool {
-        let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        // 2026-10-23 架次 3 真机验收：仅添加（addOnly）权限下建系统相册会被 TCC 直接
+        // 杀死进程（无异常无崩溃报告，createAlbum 处 SIGKILL）；且去重/认领/改名所需的
+        // 读取（fetchAssets/fetchAssetCollections）在仅添加下恒返回空。整卷导出因此按
+        // 读取+写入（readWrite）申请，拒绝/有限访问都有明确降级与中文引导。
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         switch status {
         case .authorized, .limited:
             return true
         case .notDetermined:
-            let granted = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            let granted = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
             return granted == .authorized || granted == .limited
         default:
             return false
@@ -113,12 +149,18 @@ final class PHSystemPhotoLibrary: SystemPhotoLibrary {
         return result.firstObject?.localIdentifier
     }
 
-    func createAlbum(named: String) throws -> String {
+    func createAlbum(named: String) async throws -> String {
+        #if DEBUG
+        exportTrace("createAlbum begin name=\(named)")
+        #endif
         var placeholderID: String?
-        try PHPhotoLibrary.shared().performChangesAndWait {
+        try await performChanges {
             let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: named)
             placeholderID = request.placeholderForCreatedAssetCollection.localIdentifier
         }
+        #if DEBUG
+        exportTrace("createAlbum end id=\(placeholderID ?? "nil")")
+        #endif
         guard let placeholderID else { throw RollExportError.writeFailed }
         return placeholderID
     }
@@ -128,21 +170,21 @@ final class PHSystemPhotoLibrary: SystemPhotoLibrary {
         return result.firstObject?.localizedTitle
     }
 
-    func renameAlbum(id: String, to newName: String) throws {
+    func renameAlbum(id: String, to newName: String) async throws {
         let result = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil)
         guard let album = result.firstObject,
               let request = PHAssetCollectionChangeRequest(for: album) else { return }
-        try PHPhotoLibrary.shared().performChangesAndWait {
+        try await performChanges {
             request.title = newName
         }
     }
 
     @discardableResult
-    func addImage(at url: URL, toAlbumID: String) throws -> String {
+    func addImage(at url: URL, toAlbumID: String) async throws -> String {
         let result = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [toAlbumID], options: nil)
         guard let album = result.firstObject else { throw RollExportError.writeFailed }
         var assetID: String?
-        try PHPhotoLibrary.shared().performChangesAndWait {
+        try await performChanges {
             guard let assetRequest = PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url),
                   let albumRequest = PHAssetCollectionChangeRequest(for: album),
                   let placeholder = assetRequest.placeholderForCreatedAsset else { return }
@@ -158,20 +200,20 @@ final class PHSystemPhotoLibrary: SystemPhotoLibrary {
         PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject != nil
     }
 
-    func addExistingAsset(id: String, toAlbumID: String) throws {
+    func addExistingAsset(id: String, toAlbumID: String) async throws {
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil)
         let albums = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [toAlbumID], options: nil)
         guard let asset = assets.firstObject,
               let album = albums.firstObject,
               let albumRequest = PHAssetCollectionChangeRequest(for: album)
         else { throw RollExportError.writeFailed }
-        try PHPhotoLibrary.shared().performChangesAndWait {
+        try await performChanges {
             albumRequest.addAssets([asset] as NSArray)
         }
     }
 
-    func addLivePhoto(photoURL: URL, videoURL: URL, toAlbumID: String?) throws {
-        try PHPhotoLibrary.shared().performChangesAndWait {
+    func addLivePhoto(photoURL: URL, videoURL: URL, toAlbumID: String?) async throws {
+        try await performChanges {
             let request = PHAssetCreationRequest.forAsset()
             // 标准 Live Photo 成对资源：照片 + pairedVideo；不设 location（决策 #21）
             request.addResource(with: .photo, fileURL: photoURL, options: nil)
@@ -187,6 +229,41 @@ final class PHSystemPhotoLibrary: SystemPhotoLibrary {
 }
 
 // MARK: - 相册映射持久化（sidecar JSON，原子写入）
+
+#if DEBUG
+/// 真机导出崩溃定位（2026-10-23 架次3）：逐行落盘关键步骤，崩溃后拉取见最后完成步。
+/// DEBUG 专用；Release 编译为空。
+func exportTrace(_ msg: String) {
+    let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("export-trace.log")
+    let line = "\(Date().timeIntervalSince1970) \(msg)\n"
+    if let handle = try? FileHandle(forWritingTo: url) {
+        handle.seekToEndOfFile()
+        handle.write(Data(line.utf8))
+        try? handle.close()
+    } else {
+        try? line.write(to: url, atomically: true, encoding: .utf8)
+    }
+}
+
+/// NSException 全局捕获（PhotoKit 崩溃是 ObjC 异常，Swift catch 不到）：
+/// 崩溃前把异常名/原因/栈顶追加进 export-trace.log。DEBUG 专用。
+let installExportExceptionHandlerOnce: Void = {
+    NSSetUncaughtExceptionHandler { exception in
+        let text = "\nEXCEPTION \(exception.name.rawValue): \(exception.reason ?? "")\n"
+            + exception.callStackSymbols.prefix(25).joined(separator: "\n") + "\n"
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("export-trace.log")
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(Data(text.utf8))
+            try? handle.close()
+        } else {
+            try? text.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+}()
+#endif
 
 struct ExportAlbumStore: Sendable {
     struct Record: Codable, Equatable, Sendable {
@@ -310,12 +387,22 @@ final class RollExporter {
             frames = frames.filter { onlySeqs.contains($0.seq) }
         }
         guard !frames.isEmpty else { throw RollExportError.noRenderedFrames }
+        #if DEBUG
+        _ = installExportExceptionHandlerOnce
+        exportTrace("export begin roll=\(rollID) source=\(source) frames=\(frames.count)")
+        #endif
         guard await library.ensureAddPermission() else { throw RollExportError.permissionDenied }
+        #if DEBUG
+        exportTrace("export permission ok")
+        #endif
 
         isExporting = true
         defer { isExporting = false }
 
-        let albumID = try resolveAlbumID(roll: roll)
+        let albumID = try await resolveAlbumID(roll: roll)
+        #if DEBUG
+        exportTrace("export roll=\(rollID) source=\(source) albumID=\(albumID) frames=\(frames.count)")
+        #endif
         let assets = source == .original ? originalAssetStore : assetStore
         var succeeded: [Int] = []
         var alreadyExported: [Int] = []
@@ -329,7 +416,7 @@ final class RollExporter {
                 } else {
                     // 相册被系统侧删除后重建：把既有资产挂入新册，不新建资产
                     do {
-                        try library.addExistingAsset(id: ref.assetID, toAlbumID: albumID)
+                        try await library.addExistingAsset(id: ref.assetID, toAlbumID: albumID)
                         assets.set(.init(assetID: ref.assetID, albumID: albumID),
                                    forRoll: rollID, seq: frame.seq)
                         succeeded.append(frame.seq)
@@ -340,7 +427,13 @@ final class RollExporter {
                 continue
             }
             do {
+                #if DEBUG
+                exportTrace("frame seq=\(frame.seq) addFrame begin")
+                #endif
                 let assetID = try await addFrame(frame, source: source, toAlbumID: albumID)
+                #if DEBUG
+                exportTrace("frame seq=\(frame.seq) addFrame ok asset=\(assetID)")
+                #endif
                 assets.set(.init(assetID: assetID, albumID: albumID),
                            forRoll: rollID, seq: frame.seq)
                 succeeded.append(frame.seq)
@@ -384,7 +477,7 @@ final class RollExporter {
 
         isExporting = true
         defer { isExporting = false }
-        let albumID = try resolveAlbumID(roll: roll)
+        let albumID = try await resolveAlbumID(roll: roll)
         var succeeded: [Int] = []
         var failed: [Int] = []
         for frame in liveFrames {
@@ -413,6 +506,9 @@ final class RollExporter {
         case .rendered:
             guard let name = frame.renderedPath else { throw RollExportError.noRenderedFrames }
             let url = rollStore.renderedDirectory.appendingPathComponent(name)
+            #if DEBUG
+            exportTrace("rendered url=\(url.path) exists=\(FileManager.default.fileExists(atPath: url.path))")
+            #endif
             return try await library.addImage(at: url, toAlbumID: toAlbumID)
         case .original:
             guard let photoStore, let photoID = frame.photoID,
@@ -431,21 +527,27 @@ final class RollExporter {
     }
 
     /// 相册解析：记录命中且相册仍在 → 同步命名；否则按名认领；再否则新建。
-    private func resolveAlbumID(roll: Roll) throws -> String {
+    private func resolveAlbumID(roll: Roll) async throws -> String {
+        #if DEBUG
+        exportTrace("resolveAlbumID begin roll=\(roll.id ?? -1)")
+        #endif
         guard let rollID = roll.id else { throw RollExportError.rollNotFound }
         if let record = albumStore.record(for: rollID),
            let currentName = library.albumName(id: record.albumID) {
             if currentName != roll.name {
-                try library.renameAlbum(id: record.albumID, to: roll.name)
+                try await library.renameAlbum(id: record.albumID, to: roll.name)
                 albumStore.set(.init(albumID: record.albumID, albumName: roll.name), for: rollID)
             }
             return record.albumID
         }
+        #if DEBUG
+        exportTrace("resolveAlbumID findAlbum named=\(roll.name)")
+        #endif
         if let existing = library.findAlbumID(named: roll.name) {
             albumStore.set(.init(albumID: existing, albumName: roll.name), for: rollID)
             return existing
         }
-        let created = try library.createAlbum(named: roll.name)
+        let created = try await library.createAlbum(named: roll.name)
         albumStore.set(.init(albumID: created, albumName: roll.name), for: rollID)
         return created
     }

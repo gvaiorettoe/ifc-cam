@@ -196,7 +196,7 @@ struct RollExportSheet: View {
                 break  // 即将推出（行已禁用，不可达）
             }
         } catch {
-            errorMessage = "\(error)"
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -206,7 +206,7 @@ struct RollExportSheet: View {
         do {
             self.report = try await library.makeExporter().retryFailed(of: report)
         } catch {
-            errorMessage = "\(error)"
+            errorMessage = error.localizedDescription
         }
     }
 

@@ -5,12 +5,19 @@
 //  相册（§3.4）：四分类分页——照片 / 旅行 / 图库 / 地图。
 //  照片：普通模式原图与胶片参数的非破坏性实时渲染。
 //  旅行：手动创建占位（智能建议待专项）。图库：自建相簿占位。
-//  地图：MapKit 足迹钉待接入（决策 #22）。
+//  地图：MapKit 足迹钉，普通照片与已冲扫胶片卷（决策 #22/#30）。
 //  拍摄中的卷内容在所有入口不可见（决策 #30）——照片页只列普通模式照片。
 //
 
 import MapKit
 import SwiftUI
+
+private struct GalleryCellFrameKey: PreferenceKey {
+    static var defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
 
 struct GalleryView: View {
     private enum Category: String, CaseIterable, Identifiable {
@@ -34,6 +41,9 @@ struct GalleryView: View {
     @State private var actionError: String?
     /// 普通态点按打开的详情页（选择态点按只切换勾选，不导航）。
     @State private var openedPhotoID: String?
+    @State private var cellFrames: [String: CGRect] = [:]
+    @State private var dragStartID: String?
+    @State private var dragSelecting = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -82,16 +92,6 @@ struct GalleryView: View {
         )) {
             ActivityShareSheet(items: shareURLs ?? [])
         }
-        .confirmationDialog(
-            Text("gallery.deleteTitle \(selectedIDs.count)"),
-            isPresented: $showDeleteConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("gallery.delete", role: .destructive) { deleteSelected() }
-            Button("common.cancel", role: .cancel) {}
-        } message: {
-            Text("gallery.deleteHint")
-        }
         .alert("camera.filterChangeFailed", isPresented: Binding(
             get: { actionError != nil },
             set: { if !$0 { actionError = nil } }
@@ -139,6 +139,9 @@ struct GalleryView: View {
                     }
                 }
                 .padding(2)
+                .coordinateSpace(name: "galleryGrid")
+                .onPreferenceChange(GalleryCellFrameKey.self) { cellFrames = $0 }
+                .gesture(selectionDrag, including: selecting ? .all : .none)
             }
             .safeAreaInset(edge: .bottom) {
                 if selecting { selectionBar }
@@ -160,8 +163,9 @@ struct GalleryView: View {
                 openedPhotoID = photo.id
             }
         } label: {
-            NormalPhotoImage(record: photo, maxPixelSize: 360)
+            NormalPhotoImage(record: photo, maxPixelSize: 360, contentMode: .fit)
                 .aspectRatio(1, contentMode: .fit)
+                .background(.black)
                 .overlay(alignment: .bottomLeading) {
                     if let simID = photo.filmSimID,
                        let stock = FilmStock.allStocks.first(where: { $0.id == simID }) {
@@ -194,6 +198,12 @@ struct GalleryView: View {
                 }
         }
         .buttonStyle(.plain)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: GalleryCellFrameKey.self,
+                                       value: [photo.id: proxy.frame(in: .named("galleryGrid"))])
+            }
+        }
         .onLongPressGesture(minimumDuration: 0.45) {
             guard !selecting else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -202,6 +212,33 @@ struct GalleryView: View {
             suppressTapUntil = Date().addingTimeInterval(0.8)
         }
         .accessibilityIdentifier("gallery.photoCell")
+    }
+
+    /// 选择态从一个缩略图拖到另一个时，连续选中或取消经过的照片。
+    private var selectionDrag: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .named("galleryGrid"))
+            .onChanged { value in
+                guard selecting else { return }
+                let ordered = normalPhotos.photos.map(\.id)
+                if dragStartID == nil {
+                    guard let start = photoID(at: value.startLocation) else { return }
+                    dragStartID = start
+                    dragSelecting = !selectedIDs.contains(start)
+                }
+                guard let start = dragStartID,
+                      let current = photoID(at: value.location),
+                      let first = ordered.firstIndex(of: start),
+                      let last = ordered.firstIndex(of: current) else { return }
+                for index in min(first, last)...max(first, last) {
+                    if dragSelecting { selectedIDs.insert(ordered[index]) }
+                    else { selectedIDs.remove(ordered[index]) }
+                }
+            }
+            .onEnded { _ in dragStartID = nil }
+    }
+
+    private func photoID(at point: CGPoint) -> String? {
+        cellFrames.first { $0.value.contains(point) }?.key
     }
 
     /// 多选底部操作栏（对齐 Web 相册选择栏；相簿为 Mock，「移动相簿」暂缓）。
@@ -232,6 +269,20 @@ struct GalleryView: View {
             }
             .disabled(selectedIDs.isEmpty)
             .accessibilityIdentifier("gallery.delete")
+            .popover(isPresented: $showDeleteConfirm, attachmentAnchor: .point(.top), arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("gallery.deleteTitle \(selectedIDs.count)").font(.headline)
+                    Text("gallery.deleteHint").font(.subheadline).foregroundStyle(.secondary)
+                    Button("gallery.delete", role: .destructive) {
+                        showDeleteConfirm = false
+                        deleteSelected()
+                    }
+                    Button("common.cancel") { showDeleteConfirm = false }
+                }
+                .padding(18)
+                .frame(width: 280)
+                .presentationCompactAdaptation(.popover)
+            }
         }
         .font(.title3)
         .padding(.horizontal, 24)
@@ -445,13 +496,14 @@ private struct TripCreateSheet: View {
 /// 地点名反解析结果缓存在照片记录（FootprintLibrary.reload 写回），不频繁反解析。
 private struct FootprintMapPage: View {
     let photoStore: PhotoStore?
+    @Environment(RollLibrary.self) private var rollLibrary
 
     @State private var footprints: FootprintLibrary?
     @State private var cameraPosition: MapCameraPosition = .automatic
 
     var body: some View {
         Group {
-            if let footprints, !footprints.points.isEmpty {
+            if let footprints {
                 Map(position: $cameraPosition) {
                     ForEach(footprints.points) { point in
                         Marker(point.placeName ?? "",
@@ -461,6 +513,15 @@ private struct FootprintMapPage: View {
                     }
                 }
                 .mapStyle(.standard(elevation: .flat))
+                .overlay(alignment: .bottom) {
+                    if footprints.points.isEmpty {
+                        Text("gallery.mapPlaceholder")
+                            .font(.subheadline)
+                            .padding(12)
+                            .background(.regularMaterial, in: .rect(cornerRadius: 12))
+                            .padding()
+                    }
+                }
             } else {
                 ContentUnavailableView {
                     Label("gallery.map", systemImage: "map")
@@ -471,13 +532,14 @@ private struct FootprintMapPage: View {
         }
         .task {
             if footprints == nil {
-                let library = FootprintLibrary(
+                footprints = FootprintLibrary(
                     photoStore: photoStore,
+                    rollStore: rollLibrary.rollStore,
+                    filmPhotoStore: rollLibrary.photoStore,
                     geocoder: CLGeocoderReverse()
                 )
-                footprints = library
-                await library.reload()
             }
+            await footprints?.reload()
         }
     }
 }
@@ -487,6 +549,7 @@ private struct FootprintMapPage: View {
         GalleryView()
     }
     .environment(MockRollStore.preview)
+    .environment(RollLibrary.fallback())
     .environment(NormalPhotoLibrary())
     .environment(TripCenter(library: NormalPhotoLibrary()))
     .environment(AppSettings())

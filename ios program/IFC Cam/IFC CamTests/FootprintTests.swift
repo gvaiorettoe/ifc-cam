@@ -140,6 +140,30 @@ struct FootprintTests {
         #expect(library.points.allSatisfy { $0.placeName == "测试地名" })
     }
 
+    @MainActor
+    @Test("地图只显示已冲扫胶片与普通照片，未冲扫原图保持隐藏")
+    func undevelopedFilmHidden() async throws {
+        let (root, store) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let rollStore = try RollStore(directory: root.appendingPathComponent("rolls", isDirectory: true))
+        let filmStore = try PhotoStore(directory: root.appendingPathComponent("film-photos", isDirectory: true))
+        let fix = LocationFix(latitude: 31, longitude: 121, altitude: nil, timestamp: .now)
+        let normal = try store.savePhoto(data: TestImageFactory.makeHEIF(index: 1), location: fix)
+        let latent = try filmStore.savePhoto(data: TestImageFactory.makeHEIF(index: 2), location: fix)
+        let rollID = try rollStore.insertRoll(Roll(name: "Test", filmID: "nuanyang400", capacity: 3))
+        _ = try rollStore.insertFrame(Frame(rollID: rollID, seq: 1, photoID: latent.id))
+        let footprints = FootprintLibrary(photoStore: store, rollStore: rollStore,
+                                          filmPhotoStore: filmStore,
+                                          geocoder: FakeGeocoder(answer: "Place", counter: .init()))
+        await footprints.reload()
+        #expect(footprints.points.map(\.id) == [normal.id])
+        var developed = try #require(try rollStore.roll(rollID))
+        developed.status = "developed"
+        try rollStore.updateRoll(developed)
+        await footprints.reload()
+        #expect(Set(footprints.points.map(\.id)) == Set([normal.id, latent.id]))
+    }
+
     // MARK: - ⑤ LocationCenter
 
     @MainActor

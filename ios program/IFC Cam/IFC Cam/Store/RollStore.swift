@@ -46,6 +46,9 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
     var pendingAdvance: Int
     var currentSeq: Int
     var currentSlot: String       // A | B
+    /// 回卷时只抽取一次；nil 表示不漏光，命中则为前 3 格之一。
+    var lightLeakSeq: Int?
+    var hasRewound: Bool
 
     static let databaseTableName = "rolls"
 
@@ -71,6 +74,8 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
         case pendingAdvance = "pending_advance"
         case currentSeq = "current_seq"
         case currentSlot = "current_slot"
+        case lightLeakSeq = "light_leak_seq"
+        case hasRewound = "has_rewound"
     }
 
     /// 新建拍摄卷（F4 验证用最小入口；完整拍摄流程在 iOS 完整版接入）。
@@ -99,6 +104,8 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
         self.pendingAdvance = 0
         self.currentSeq = 1
         self.currentSlot = "A"
+        self.lightLeakSeq = nil
+        self.hasRewound = false
     }
 }
 
@@ -283,6 +290,12 @@ nonisolated final class RollStore: @unchecked Sendable {
         migrator.registerMigration("v2_roll_sealed_at") { db in
             try db.alter(table: "rolls") { t in
                 t.add(column: "sealed_at", .datetime)
+            }
+        }
+        migrator.registerMigration("v3_rewind_light_leak") { db in
+            try db.alter(table: "rolls") { t in
+                t.add(column: "light_leak_seq", .integer)
+                t.add(column: "has_rewound", .boolean).notNull().defaults(to: false)
             }
         }
         try migrator.migrate(dbPool)

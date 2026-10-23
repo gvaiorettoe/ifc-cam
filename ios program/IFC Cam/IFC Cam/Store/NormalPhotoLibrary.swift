@@ -1,6 +1,8 @@
 // 普通模式产品数据入口：原图持久化，胶片选择作为可更换的非破坏性参数。
 import Foundation
+import ImageIO
 import Observation
+import UniformTypeIdentifiers
 
 @MainActor
 @Observable
@@ -46,6 +48,29 @@ final class NormalPhotoLibrary {
                 location: location,
                 takenAt: .now,   // 本机拍摄：拍摄时间 = 落库此刻（W6 四类时间戳独立）
                 halfframeGroupID: halfframeGroupID
+            )
+        }.value
+        photos.insert(record, at: 0)
+        return record
+    }
+
+    /// 半格拼图落库（存储方式·拼图）：拼图为已烘焙成片，filmSimID 保持 nil 避免
+    /// 图库二次调色；两张原片不动，拼图可独立删除。takenAt = 落库此刻。
+    @discardableResult
+    func saveTwinCollage(heicData: Data, width: Int32, height: Int32) async throws -> PhotoRecord {
+        guard let photoStore else { throw LibraryError.unavailable }
+        let record = try await Task.detached(priority: .userInitiated) {
+            try photoStore.savePhoto(
+                data: heicData,
+                orientation: 1,
+                width: width,
+                height: height,
+                renderEVBias: 0,
+                filmSimID: nil,
+                liveVideoData: nil,
+                location: nil,
+                takenAt: .now,
+                halfframeGroupID: nil
             )
         }.value
         photos.insert(record, at: 0)
@@ -126,10 +151,27 @@ final class NormalPhotoLibrary {
     }
 
     /// 原图与配方随时重新生成缩略图；不覆盖原图，也不把缓存当成数据源。
+    /// 已有更大尺寸的已渲染缓存时直接降采样复用（省整条调色管线，同格页预热依赖此路径）。
     func renderedImageData(for record: PhotoRecord, maxPixelSize: Int) async throws -> Data {
         let key = cacheKey(for: record, maxPixelSize: maxPixelSize)
         if let cached = renderedCache[key] { return cached }
         guard let photoStore else { throw LibraryError.unavailable }
+        let prefix = "\(record.id)|\(record.filmSimID ?? "none")|"
+        if let reuse = renderedCache
+            .compactMap({ entry -> (size: Int, data: Data)? in
+                guard entry.key.hasPrefix(prefix),
+                      let size = Int(entry.key.dropFirst(prefix.count)),
+                      size >= maxPixelSize else { return nil }
+                return (size, entry.value)
+            })
+            .min(by: { $0.size < $1.size }) {
+            // 取最小可用的大尺寸再降采样，避免从 2400 硬缩 360 的多余解码
+            let data = try await Task.detached(priority: .utility) {
+                try Self.downscaleHEIF(reuse.data, maxPixelSize: maxPixelSize)
+            }.value
+            renderedCache[key] = data
+            return data
+        }
         let data = try await Task.detached(priority: .utility) {
             let started = Date()
             let raw = try photoStore.loadData(record)
@@ -164,6 +206,18 @@ final class NormalPhotoLibrary {
 
     private func cacheKey(for record: PhotoRecord, maxPixelSize: Int) -> String {
         "\(record.id)|\(record.filmSimID ?? "none")|\(maxPixelSize)"
+    }
+
+    /// 已渲染 HEIF 字节 → 目标尺寸 HEIF（ImageIO 降采样，EXIF 转正语义与显示路径一致）。
+    private nonisolated static func downscaleHEIF(_ data: Data, maxPixelSize: Int) throws -> Data {
+        let cgImage = try ImageCodec.decodeThumbnailCGImage(data, maxPixelSize: maxPixelSize)
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            out as CFMutableData, UTType.heic.identifier as CFString, 1, nil)
+        else { throw ImageCodecError.destinationFailed }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        guard CGImageDestinationFinalize(destination) else { throw ImageCodecError.encodeFailed }
+        return out as Data
     }
 
     // MARK: - 全分辨率最终成片（F2 成片纪律：CPU 参考管线，HEIF 落盘缓存）

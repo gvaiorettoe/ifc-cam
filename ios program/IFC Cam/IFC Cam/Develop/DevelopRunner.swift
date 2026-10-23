@@ -240,8 +240,11 @@ extension DevelopRunner {
                     let result = try FastDevelop.process(
                         width: decoded.width, height: decoded.height, rgb8: decoded.rgb,
                         originalData: data, configuration: configuration, renderer: renderer)
+                    let pixels = roll.lightLeakSeq == frame.seq
+                        ? RewindLightLeak.apply(to: result.rgba8, width: result.width, height: result.height)
+                        : result.rgba8
                     let encoded = try ImageCodec.encodeHEIF(
-                        rgba8: result.rgba8, width: result.width, height: result.height)
+                        rgba8: pixels, width: result.width, height: result.height)
                     return RenderOutput(
                         data: encoded,
                         degraded: result.status != .full,
@@ -251,7 +254,9 @@ extension DevelopRunner {
                 // CPU 参考路径（基准/测试口径；Metal 缺失或光晕配方时兜底）
                 let image = try ImageCodec.decode(data)
                 let result = Pipeline.process(image, configuration: configuration)
-                let encoded = try ImageCodec.encodeHEIF(result.image)
+                let finishedImage = roll.lightLeakSeq == frame.seq
+                    ? RewindLightLeak.apply(to: result.image) : result.image
+                let encoded = try ImageCodec.encodeHEIF(finishedImage)
                 return RenderOutput(
                     data: encoded,
                     degraded: result.status != .full,
@@ -268,5 +273,42 @@ extension DevelopRunner {
             throw ProfileParseError.missingField("资源 \(id).cube")
         }
         return try LUTParser.parse(String(contentsOf: url, encoding: .utf8))
+    }
+}
+
+/// 回卷漏光只在被抽中的首段画格成片末端叠加，原始照片文件始终保持原样。
+nonisolated enum RewindLightLeak {
+    private static func strength(x: Int, y: Int, width: Int, height: Int) -> Float {
+        let horizontal = max(0, 1 - Float(x) / max(Float(width) * 0.28, 1))
+        let vertical = 0.75 + 0.25 * sin(Float(y) / max(Float(height), 1) * .pi)
+        return 0.22 * horizontal * horizontal * vertical
+    }
+
+    static func apply(to image: FloatImage) -> FloatImage {
+        var output = image
+        for y in 0..<image.height {
+            for x in 0..<min(image.width, Int(Float(image.width) * 0.28) + 1) {
+                let amount = strength(x: x, y: y, width: image.width, height: image.height)
+                let i = (y * image.width + x) * 3
+                output.pixels[i] = min(1, output.pixels[i] + amount)
+                output.pixels[i + 1] = min(1, output.pixels[i + 1] + amount * 0.48)
+                output.pixels[i + 2] = min(1, output.pixels[i + 2] + amount * 0.12)
+            }
+        }
+        return output
+    }
+
+    static func apply(to rgba: [UInt8], width: Int, height: Int) -> [UInt8] {
+        var output = rgba
+        for y in 0..<height {
+            for x in 0..<min(width, Int(Float(width) * 0.28) + 1) {
+                let amount = strength(x: x, y: y, width: width, height: height)
+                let i = (y * width + x) * 4
+                output[i] = UInt8(min(255, Float(output[i]) + amount * 255))
+                output[i + 1] = UInt8(min(255, Float(output[i + 1]) + amount * 122))
+                output[i + 2] = UInt8(min(255, Float(output[i + 2]) + amount * 31))
+            }
+        }
+        return output
     }
 }

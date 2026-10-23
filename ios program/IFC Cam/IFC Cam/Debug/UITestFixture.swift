@@ -17,6 +17,8 @@ import UserNotifications
 enum UITestFixtureMode: String {
     case empty
     case seeded
+    /// 真机权限验收（麦克风拒绝路径）：清空 + 一卷半格在拍且 A 格已拍（旁注/语音可达）。
+    case twinRoll
 
     static var current: UITestFixtureMode? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -46,8 +48,14 @@ enum UITestFixture {
 
     /// 建库后调用：seeded 模式写入确定性种子（直接写库，不经 @MainActor 会话层）。
     static func seedIfRequested(rollStore: RollStore, photoStore: PhotoStore) {
-        guard UITestFixtureMode.current == .seeded else { return }
-        RollLibrarySeed.seedUITestFixture(rollStore: rollStore, photoStore: photoStore)
+        switch UITestFixtureMode.current {
+        case .seeded:
+            RollLibrarySeed.seedUITestFixture(rollStore: rollStore, photoStore: photoStore)
+        case .twinRoll:
+            RollLibrarySeed.seedTwinRollFixture(rollStore: rollStore, photoStore: photoStore)
+        default:
+            break
+        }
     }
 }
 #endif

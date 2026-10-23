@@ -201,6 +201,10 @@ private struct EmailSignInSheet: View {
     @State private var codeSent = false
     @State private var isWorking = false
     @State private var failed = false
+    #if DEBUG
+    /// 服务端 DEV_MODE 下发的明文验证码（本地联调/真机验收读取；生产恒 nil）。
+    @State private var devCode: String?
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -216,6 +220,18 @@ private struct EmailSignInSheet: View {
                         TextField("account.codePlaceholder", text: $code)
                             .keyboardType(.numberPad)
                     }
+                    #if DEBUG
+                    // dev 验证码回显（服务端 DEV_MODE 下发时）：真机验收/本地联调读取，
+                    // 生产服务端不下发 devCode，本段自然不显示。
+                    if let devCode {
+                        Section {
+                            Text("dev 验证码：\(devCode)")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("account.devCode")
+                        }
+                    }
+                    #endif
                 }
             }
             .navigationTitle("account.emailSignIn")
@@ -243,7 +259,11 @@ private struct EmailSignInSheet: View {
         defer { isWorking = false }
         do {
             if !codeSent {
+                #if DEBUG
+                devCode = try await account.requestEmailCode(email: email)
+                #else
                 _ = try await account.requestEmailCode(email: email)
+                #endif
                 codeSent = true
             } else {
                 try await account.verifyEmail(email: email, code: code)

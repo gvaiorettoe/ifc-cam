@@ -32,7 +32,7 @@ struct LivePhotoExporter: Sendable {
         guard await library.ensureAddPermission() else {
             throw LivePhotoExportError.permissionDenied
         }
-        try library.addLivePhoto(photoURL: photoURL, videoURL: videoURL, toAlbumID: albumID)
+        try await library.addLivePhoto(photoURL: photoURL, videoURL: videoURL, toAlbumID: albumID)
     }
 }
 

@@ -2,18 +2,28 @@
 //  NormalTwinTests.swift
 //  IFC CamTests
 //
-//  半格·随拍随记（§3.1）与胶片模拟试片的持久化/排版/渲染：
+//  半格·随拍随记（§3.1）与普通模式偏好的持久化/排版：
 //  ① PhotoStore v8：同格分组 ID、旁注写入与清空、同格查询、删除（记录+原图+实况视频+记忆级联）
 //  ② NormalPhotoLibrary 透传：保存归组、写旁注、清分组、删除后列表与成片缓存同步
 //  ③ TwinLayout：EXIF 方向转正后的横竖拍判定（排版铁律：横拍上图下文、竖拍左图右文）
-//  ④ FilmSimPreview：逐卷试片渲染（全部 19 卷可渲染、不同卷产出不同画面）
-//  ⑤ AppSettings：normal.filmSimID / liveOn / halfMode 持久化（对齐 Web localStorage）
+//  ④ AppSettings：normal.filmSimID / liveOn / halfMode 持久化（对齐 Web localStorage）
 //
 
 import Foundation
 import Testing
 import UIKit
 @testable import IFC_Cam
+
+@Suite("拍摄方向")
+struct CaptureRotationTests {
+    @Test("横持手机时即使界面仍为竖屏，也按实际握持方向写入 EXIF")
+    func physicalOrientationWins() {
+        #expect(CaptureRotation.angle(device: .landscapeLeft, interface: .portrait) == 0)
+        #expect(CaptureRotation.angle(device: .landscapeRight, interface: .portrait) == 180)
+        #expect(CaptureRotation.angle(device: .portrait, interface: .landscapeLeft) == 90)
+        #expect(CaptureRotation.angle(device: .unknown, interface: .landscapeLeft) == 180)
+    }
+}
 
 // MARK: - ① PhotoStore v8
 
@@ -163,7 +173,7 @@ struct NormalTwinLibraryTests {
 @Suite("半格排版方向判定")
 struct TwinLayoutTests {
 
-    @Test("横拍上图下文、竖拍左图右文（按 EXIF 转正后的可视宽高）")
+    @Test("横竖拍按 EXIF 转正后的可视宽高判定")
     func orientationMatrix() {
         // 直出横拍（无旋转标记，原始宽 > 高）
         #expect(TwinLayout.isLandscape(orientation: 1, width: 4032, height: 3024))
@@ -182,32 +192,7 @@ struct TwinLayoutTests {
     }
 }
 
-// MARK: - ④ 胶片模拟试片渲染
-
-@Suite("胶片模拟试片渲染")
-struct FilmSimPreviewTests {
-
-    @Test("全部可选卷都能渲染试片，且不同卷产出不同画面")
-    func renderAllStocks() async throws {
-        let base = try ImageCodec.decodeThumbnail(
-            TestImageFactory.makeHEIF(index: 21), maxPixelSize: 256)
-        let rendered = await FilmSimPreview.render(base: base, stocks: FilmStock.allStocks)
-        #expect(rendered.count == FilmStock.allStocks.count)
-        let warm = try #require(rendered["nuanyang400"]?.pngData())
-        let mono = try #require(rendered["moji400"]?.pngData())
-        #expect(warm != mono)
-    }
-
-    @Test("底图缩放：超过限长的帧缩到限定尺寸内")
-    func baseScaleDown() throws {
-        let base = try ImageCodec.decodeThumbnail(
-            TestImageFactory.makeHEIF(index: 22), maxPixelSize: 256)
-        // decodeThumbnail 已缩放；断言试片底图尺寸不超过限长（渲染耗时有界）
-        #expect(max(base.width, base.height) <= 256)
-    }
-}
-
-// MARK: - ⑤ 普通模式偏好持久化
+// MARK: - ④ 普通模式偏好持久化
 
 @Suite("普通模式偏好持久化")
 @MainActor

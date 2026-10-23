@@ -26,8 +26,10 @@ struct FilmCameraView: View {
 
     @State private var flash: FlashMode = .auto
     @State private var showDevelopConfirm = false
+    @State private var showRewindConfirm = false
     @State private var showNeedAdvanceHint = false
     @State private var noteTarget: NoteTarget?
+    @State private var locationCenter: LocationCenter?
 
     private var roll: Roll? {
         library.roll(rollID)
@@ -63,8 +65,13 @@ struct FilmCameraView: View {
         }
         .background(Color(.systemBackground))
         .task {
+            if locationCenter == nil {
+                locationCenter = LocationCenter(provider: CoreLocationProvider(),
+                                                recordLocation: { settings.recordLocation })
+            }
             await camera.configureIfNeeded()
             camera.start()
+            await locationCenter?.prepareForShooting()
         }
         .onDisappear { camera.stop() }
         .onAppear {
@@ -81,6 +88,17 @@ struct FilmCameraView: View {
             Button("film.keepShooting", role: .cancel) {}
         } message: {
             developMessage(roll)
+        }
+        .confirmationDialog("film.rewindTitle", isPresented: $showRewindConfirm,
+                            titleVisibility: .visible) {
+            Button("film.rewind") {
+                if (try? library.rewindEmptyRoll(rollID: roll.requireID)) != nil {
+                    router.reset(to: .filmPicker)
+                }
+            }
+            Button("film.keepShooting", role: .cancel) {}
+        } message: {
+            Text("film.rewindHint")
         }
         .sheet(item: $noteTarget) { target in
             FrameNoteSheet(rollID: roll.requireID, seq: target.seq)
@@ -165,6 +183,16 @@ struct FilmCameraView: View {
                     Color.clear
                 }
             }
+            if let capability = camera.zoomCapability, capability.allAnchors.count > 1 {
+                CameraZoomGroups(capability: capability, currentZoom: camera.zoomFactor,
+                                 identifierPrefix: "film.zoom") { group in
+                    guard let target = capability.nextInGroup(groupID: group.id,
+                                                              currentZoom: camera.zoomFactor) else { return }
+                    Task { await camera.setZoom(target) }
+                }
+                .padding(.bottom, 38)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
         }
         .padding(.horizontal)
         .padding(.vertical, 4)
@@ -187,6 +215,7 @@ struct FilmCameraView: View {
                     Label("frame.noteAction", systemImage: "square.and.pencil")
                         .font(.caption)
                 }
+                .accessibilityIdentifier("frame.noteAction")
             }
         }
         .padding(.horizontal)
@@ -204,17 +233,22 @@ struct FilmCameraView: View {
 
     private func bottomBar(_ roll: Roll) -> some View {
         HStack {
-            Button { showDevelopConfirm = true } label: {
+            Button {
+                if roll.shotCount == 0 { showRewindConfirm = true }
+                else { showDevelopConfirm = true }
+            } label: {
                 VStack(spacing: 4) {
-                    Image(systemName: "testtube.2")
+                    Image(systemName: roll.shotCount == 0 ? "arrow.uturn.backward" : "testtube.2")
                         .font(.title2)
-                    Text("film.develop")
-                        .font(.caption2)
+                    Group {
+                        if roll.shotCount == 0 { Text("film.rewind") }
+                        else { Text("film.develop") }
+                    }
+                    .font(.caption2)
                 }
                 .frame(width: 64)
             }
-            .disabled(roll.shotCount == 0)
-            .accessibilityIdentifier("film.develop")
+            .accessibilityIdentifier(roll.shotCount == 0 ? "film.rewind" : "film.develop")
 
             Spacer()
 
@@ -234,11 +268,21 @@ struct FilmCameraView: View {
 
             Spacer()
 
-            // 扳手位（待真机：沿弧线拖拽约 120° + 棘轮声震；骨架为点按）
+            // 可见机械扳手：轴心、把手和待过片角度；点按执行可靠的过片事务。
             Button { advance(roll) } label: {
                 VStack(spacing: 4) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.title2)
+                    ZStack {
+                        Capsule()
+                            .fill(roll.isPendingAdvance ? Color.primary : Color.secondary)
+                            .frame(width: 8, height: 35)
+                            .offset(y: -9)
+                            .rotationEffect(.degrees(roll.isPendingAdvance ? 52 : 18), anchor: .bottom)
+                        Circle()
+                            .fill(Color(.systemGray2))
+                            .frame(width: 16, height: 16)
+                            .offset(y: 13)
+                    }
+                    .frame(height: 30)
                     Text("film.advance")
                         .font(.caption2)
                 }
@@ -275,7 +319,8 @@ struct FilmCameraView: View {
         // 真实采集 → 可靠保存落库；待真机：取景器黑屏 ~0.2s（反光板）+ 快门声 + 快门震动；不预览照片（决策 #30）
         Task {
             guard let photo = await capturePhoto(roll: roll) else { return }
-            _ = try? library.recordShot(rollID: roll.requireID, photo: photo)
+            _ = try? library.recordShot(rollID: roll.requireID, photo: photo,
+                                        location: locationCenter?.lastFix)
         }
     }
 

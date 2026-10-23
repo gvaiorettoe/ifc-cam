@@ -101,6 +101,12 @@ enum RollLibrarySeed {
         }
     }
 
+    /// 麦克风权限验收夹具：一卷半格在拍、A 格已拍 1 张（旁注/语音入口可达）。
+    static func seedTwinRollFixture(rollStore: RollStore, photoStore: PhotoStore) {
+        try? seedShooting(rollStore: rollStore, photoStore: photoStore,
+                          stock: .nuanyang400, format: .twin, capacity: 12, shots: 1)
+    }
+
     // MARK: - 零件
 
     @discardableResult

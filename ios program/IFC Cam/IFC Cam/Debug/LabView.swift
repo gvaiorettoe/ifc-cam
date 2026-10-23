@@ -378,6 +378,7 @@ struct LabView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule())
+                    .accessibilityIdentifier("lab.burst")
 
                     Button {
                         Task { await lab.captureOne(using: camera) }
@@ -388,6 +389,7 @@ struct LabView: View {
                         }
                     }
                     .disabled(lab.isBursting)
+                    .accessibilityIdentifier("lab.capture")
                 }
 
                 // 计划 F2 Step 3：滤镜预览帧率实测（开启后每秒刷新管线/上屏帧数）

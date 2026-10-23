@@ -12,9 +12,29 @@
 
 import AVFoundation
 import Combine
+import CoreMotion
 import CoreVideo
 import ImageIO
 import UIKit
+
+enum CaptureRotation {
+    static func angle(device: UIDeviceOrientation, interface: UIInterfaceOrientation) -> CGFloat {
+        switch device {
+        case .portrait: return 90
+        case .portraitUpsideDown: return 270
+        case .landscapeLeft: return 0
+        case .landscapeRight: return 180
+        default:
+            switch interface {
+            case .portrait: return 90
+            case .portraitUpsideDown: return 270
+            case .landscapeLeft: return 180
+            case .landscapeRight: return 0
+            default: return 90
+            }
+        }
+    }
+}
 
 /// 一张拍下的照片及其关键元数据。
 struct CapturedPhoto: Sendable {
@@ -149,6 +169,18 @@ final class CameraController: NSObject, ObservableObject {
     /// videoZoomFactor KVO：系统控件（Camera Control 滑动）驱动时把倍数同步回界面。
     nonisolated(unsafe) private var zoomObservation: NSKeyValueObservation?
 
+    // MARK: - 握持方向（W10 竖横混拍：运动传感器优先，见 CaptureOrientation）
+
+    /// 运动传感器：只订阅加速度计（最省电），15Hz 足够方向推断；仅在会话运行期间订阅。
+    private let motionManager = CMMotionManager()
+    private let motionQueue = OperationQueue()
+    /// 最近重力向量、最后已知物理方向与「是否收到过样本」；仅经 gravityLock 读写
+    /// （运动回调队列与快门路径可能并访，非主 Actor 共享状态）。
+    nonisolated(unsafe) private var latestGravity: (x: Double, y: Double, z: Double)?
+    nonisolated(unsafe) private var lastKnownDeviceOrientation: UIDeviceOrientation = .portrait
+    nonisolated(unsafe) private var hasMotionSample = false
+    private let gravityLock = NSLock()
+
     // MARK: - 配置（一次性）
 
     func configureIfNeeded() async {
@@ -204,6 +236,14 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 // 变焦：发布能力分组；iOS 18+ 挂系统变焦控件（Camera Control 滑动直接驱动 videoZoomFactor）。
                 let capability = Self.makeZoomCapability(device: device)
+                // 每次进入拍摄从主摄 1× 开始，避免虚拟多摄设备沿用上次硬件焦段。
+                do {
+                    try device.lockForConfiguration()
+                    device.videoZoomFactor = capability.clamp(1)
+                    device.unlockForConfiguration()
+                } catch {
+                    print("[CameraController] initial zoom unchanged: \(error)")
+                }
                 Task { @MainActor in
                     self.zoomCapability = capability
                     self.zoomFactor = device.videoZoomFactor
@@ -228,6 +268,8 @@ final class CameraController: NSObject, ObservableObject {
     // MARK: - 会话控制
 
     func start() {
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        startMotionUpdates()
         sessionQueue.async { [weak self] in
             guard let self, !self.session.isRunning else { return }
             self.session.startRunning()
@@ -236,11 +278,61 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     func stop() {
+        UIDevice.current.endGeneratingDeviceOrientationNotifications()
+        stopMotionUpdates()
         sessionQueue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
             self.session.stopRunning()
             Task { @MainActor in self.isRunning = false }
         }
+    }
+
+    // MARK: - 运动传感器（拍摄方向，W10）
+
+    /// 会话运行期间以 15Hz 订阅加速度计：每次样本更新重力向量，方向明确时顺带
+    /// 更新「最后已知物理方向」。无硬件（模拟器）时静默跳过，快门路径回落旧逻辑。
+    private func startMotionUpdates() {
+        guard motionManager.isAccelerometerAvailable, !motionManager.isAccelerometerActive else { return }
+        motionManager.accelerometerUpdateInterval = 1.0 / 15.0
+        motionManager.startAccelerometerUpdates(to: motionQueue) { [weak self] data, _ in
+            guard let self, let data else { return }
+            let a = data.acceleration
+            self.gravityLock.lock()
+            self.latestGravity = (a.x, a.y, a.z)
+            self.hasMotionSample = true
+            if let orientation = CaptureOrientation.deviceOrientation(
+                gravityX: a.x, gravityY: a.y, gravityZ: a.z) {
+                self.lastKnownDeviceOrientation = orientation
+            }
+            self.gravityLock.unlock()
+        }
+    }
+
+    private func stopMotionUpdates() {
+        if motionManager.isAccelerometerActive {
+            motionManager.stopAccelerometerUpdates()
+        }
+    }
+
+    /// 快门时刻的物理握持方向。优先级：最新重力向量 → 最后已知物理方向 →
+    /// UIDevice（未知/平放时由 CaptureRotation.angle 回落界面方向）。
+    /// 从未收到过运动样本（模拟器/无硬件）时保持既有 UIDevice/界面回落行为不变。
+    private func physicalOrientation() -> UIDeviceOrientation {
+        gravityLock.lock()
+        let gravity = latestGravity
+        let lastKnown = lastKnownDeviceOrientation
+        let hasSample = hasMotionSample
+        gravityLock.unlock()
+        if let gravity,
+           let derived = CaptureOrientation.deviceOrientation(
+               gravityX: gravity.x, gravityY: gravity.y, gravityZ: gravity.z) {
+            return derived
+        }
+        guard hasSample else { return UIDevice.current.orientation }
+        if lastKnown != .unknown, lastKnown != .faceUp, lastKnown != .faceDown {
+            return lastKnown
+        }
+        return UIDevice.current.orientation
     }
 
     // MARK: - 曝光补偿（计划 F3：拍摄期硬件承载）
@@ -252,7 +344,7 @@ final class CameraController: NSObject, ObservableObject {
     /// 否则抛 NSGenericException 直接闪退——模拟器无法暴露此约束。
     @discardableResult
     func setExposureBias(_ ev: Float) async -> Float {
-        await withCheckedContinuation { cont in
+        return await withCheckedContinuation { cont in
             sessionQueue.async { [self] in
                 guard let device = videoDevice else {
                     cont.resume(returning: 0)
@@ -295,9 +387,17 @@ final class CameraController: NSObject, ObservableObject {
     }
 
     /// 从设备组装变焦能力：切换点排序去重（含 1x），分组与上限按 Web 配置口径生成。
+    /// 真机口径：虚拟多摄的 switchOver 列表不含「设备最小变焦」——iPhone Pro 三摄为
+    /// [1,2,4]，超广角 0.5x 只在 minAvailableVideoZoomFactor 暴露（2026-10-23 真机
+    /// 验收发现广角档缺失）；并入以恢复广角档锚点与 0.5x 下限（D3）。
     nonisolated static func makeZoomCapability(device: AVCaptureDevice) -> ZoomCapability {
-        makeZoomCapability(
-            switchOvers: device.virtualDeviceSwitchOverVideoZoomFactors.map(\.doubleValue),
+        var factors = device.virtualDeviceSwitchOverVideoZoomFactors.map(\.doubleValue)
+        let minZoom = Double(device.minAvailableVideoZoomFactor)
+        if minZoom > 0, minZoom < 1, !factors.contains(where: { abs($0 - minZoom) < 0.005 }) {
+            factors.append(minZoom)
+        }
+        return makeZoomCapability(
+            switchOvers: factors,
             hardwareMax: device.activeFormat.videoMaxZoomFactor
         )
     }
@@ -367,7 +467,13 @@ final class CameraController: NSObject, ObservableObject {
     /// 拍一张照片（支持 HEIF 的设备上落 HEIF）；返回 nil 表示未运行、连接未就绪或上一张未完成。
     /// livePhoto = true 且设备支持时同步录制约 3 秒配对视频（决策 #2）。
     func capturePhoto(livePhoto: Bool = false) async -> CapturedPhoto? {
-        await withCheckedContinuation { cont in
+        // 界面可能锁在竖屏，照片仍应跟随手机实际握持方向（重力向量优先，不受方向通知滞后影响）。
+        let deviceOrientation = physicalOrientation()
+        let interfaceOrientation = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }?.interfaceOrientation ?? .portrait
+        let rotationAngle = CaptureRotation.angle(device: deviceOrientation, interface: interfaceOrientation)
+        return await withCheckedContinuation { cont in
             sessionQueue.async { [self] in
                 guard session.isRunning,
                       photoContinuation == nil,
@@ -378,6 +484,10 @@ final class CameraController: NSObject, ObservableObject {
                     return
                 }
                 photoContinuation = cont
+                // AVCapture 的自然画面以横屏为 0°；每次快门按当前界面方向写入旋转。
+                if connection.isVideoRotationAngleSupported(rotationAngle) {
+                    connection.videoRotationAngle = rotationAngle
+                }
                 pendingPhoto = nil
                 pendingLiveMovieURL = nil
                 let settings: AVCapturePhotoSettings

@@ -29,8 +29,8 @@ struct NormalCameraView: View {
     @State private var fpsReport: String?
     #endif
     @State private var showSimPicker = false
-    /// 试片底图（开胶片浮层时抓取；nil = 无真实帧，DEBUG 下回退合成帧）。
-    @State private var simPreviewBase: FloatImage?
+    /// 在弹层关闭后才装配所选胶片，避免选择期间启动滤镜渲染。
+    @State private var pendingFilmSelection: FilmStock?
     @State private var savedPulse = false
     @State private var isCapturing = false
     @State private var captureError: String?
@@ -61,9 +61,9 @@ struct NormalCameraView: View {
         .ifcOnCameraCapture { Task { await shoot() } }
         .navigationTitle("home.modeNormal")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showSimPicker) {
-            FilmSimSheet(selectedID: filmSim?.id, baseFrame: simPreviewBase) { stock in
-                selectFilm(stock)
+        .sheet(isPresented: $showSimPicker, onDismiss: finishSimSelection) {
+            FilmSimSheet(selectedID: filmSim?.id) { stock in
+                pendingFilmSelection = stock
             }
         }
         .task {
@@ -82,6 +82,7 @@ struct NormalCameraView: View {
         .onDisappear {
             camera.videoFrameHandler = nil
             camera.stop()
+            if router.path.isEmpty { router.pendingTwinPhotoID = nil }
         }
         #if DEBUG
         .task(id: filmSim?.id) { await measurePreviewFor60Seconds() }
@@ -188,7 +189,7 @@ struct NormalCameraView: View {
     private var viewfinder: some View {
         ZStack {
             Group {
-                if let previewRenderer {
+                if let previewRenderer, !showSimPicker {
                     FilteredPreviewView(renderer: previewRenderer)
                 } else {
                     CameraPreview(session: camera.session)
@@ -253,15 +254,15 @@ struct NormalCameraView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
             #endif
-            // 变焦区（Web camera-zoom.js 布局：读数胶囊在上、分组胶囊在下，取景器底部居中）
+            // 紧凑变焦区：平时只显示焦段，读数仅在切换/捏合时出现。
             if let capability = camera.zoomCapability {
-                VStack(spacing: 7) {
-                    zoomReadout(capability)
+                VStack(spacing: 2) {
+                    if zoomReadoutVisible { zoomReadout(capability) }
                     if capability.allAnchors.count > 1 {
                         zoomPills(capability)
                     }
                 }
-                .padding(10)
+                .padding(.bottom, 16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
@@ -297,56 +298,18 @@ struct NormalCameraView: View {
         let mm = ZoomCapability.focalMM(for: capability.snappedAnchor(for: zoom) ?? zoom)
         return Text("\(mm)mm")
             .font(.caption.weight(.semibold).monospacedDigit())
-            .foregroundStyle(Color(ifcHex: "F5CB60"))
+            .foregroundStyle(.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
             .background(.black.opacity(0.5), in: .capsule)
-            .opacity(zoomReadoutVisible ? 1 : 0)
-            .animation(.easeInOut(duration: 0.2), value: zoomReadoutVisible)
             .accessibilityHidden(true)
     }
 
-    /// 分组胶囊：一档一胶囊，胶囊内列组内标称焦段；吸附档所在组高亮（胶片黄）。
+    /// 参考图的三张独立焦段卡：组内仍按现有规则循环。
     private func zoomPills(_ capability: ZoomCapability) -> some View {
-        let zoom = camera.zoomFactor
-        let snapped = capability.snappedAnchor(for: zoom)
-        return HStack(spacing: 6) {
-            ForEach(capability.groups) { group in
-                let isActive = snapped.map { group.anchors.contains($0) } == true
-                Button {
-                    tapZoomGroup(group, in: capability)
-                } label: {
-                    HStack(spacing: 8) {
-                        ForEach(group.anchors, id: \.self) { anchor in
-                            Text("\(ZoomCapability.focalMM(for: anchor))")
-                                .font(.caption2.weight(snapped == anchor ? .bold : .medium))
-                                .underline(snapped == anchor)
-                                .opacity(isActive ? 1 : 0.75)
-                        }
-                    }
-                    .monospacedDigit()
-                    .padding(.horizontal, 13)
-                    .padding(.vertical, 6)
-                    .foregroundStyle(isActive ? Color(ifcHex: "F5CB60") : Color(white: 0.85))
-                    .background(
-                        isActive ? Color(ifcHex: "F5CB60").opacity(0.18) : Color.clear,
-                        in: .capsule
-                    )
-                }
-                .accessibilityLabel(zoomGroupLabel(group.id))
-                .accessibilityValue("\(ZoomCapability.focalMM(for: snapped ?? zoom))mm")
-                .accessibilityIdentifier("camera.zoom.\(group.id)")
-            }
-        }
-        .padding(4)
-        .background(.black.opacity(0.42), in: .capsule)
-    }
-
-    private func zoomGroupLabel(_ id: String) -> LocalizedStringKey {
-        switch id {
-        case "wide": "camera.zoomWide"
-        case "tele": "camera.zoomTele"
-        default: "camera.zoomStandard"
+        CameraZoomGroups(capability: capability, currentZoom: camera.zoomFactor,
+                         identifierPrefix: "camera.zoom") { group in
+            tapZoomGroup(group, in: capability)
         }
     }
 
@@ -380,22 +343,24 @@ struct NormalCameraView: View {
         if let stock {
             do {
                 let configuration = try FilmPreviewConfiguration.load(for: stock)
-                let renderer = try MetalPreviewRenderer()
+                let renderer = try previewRenderer ?? MetalPreviewRenderer()
                 if let configuration { renderer.setConfiguration(configuration) }
                 previewRenderer = renderer
                 attachPreviewHandler()
                 filmSim = stock
                 previewError = nil
+                settings.normalFilmSimID = stock.id
             } catch {
                 previewError = error.localizedDescription
+                if previewRenderer != nil { attachPreviewHandler() }
             }
         } else {
             camera.videoFrameHandler = nil
             previewRenderer = nil
             filmSim = nil
             previewError = nil
+            settings.normalFilmSimID = nil
         }
-        settings.normalFilmSimID = stock?.id
     }
 
     #if DEBUG
@@ -497,21 +462,20 @@ struct NormalCameraView: View {
         .padding(.vertical, 12)
     }
 
-    /// 打开胶片浮层：抓当前取景帧作试片底图（Web grabFrame(0.25) 对应）；
-    /// 无真实帧时 DEBUG 回退合成帧（模拟器可演示），Release/真机留灰底。
+    /// 选择期间停止当前 GPU 预览；无需抓帧或逐卷生成试片。
     private func openSimSheet() {
-        if let frame = camera.latestPreviewFrame() {
-            simPreviewBase = FilmSimPreview.baseImage(from: frame)
-        } else {
-            simPreviewBase = nil
-            #if DEBUG
-            if let data = try? SyntheticCapture.makeHEIF(index: 0) {
-                simPreviewBase = try? ImageCodec.decodeThumbnail(
-                    data, maxPixelSize: FilmSimPreview.baseMaxPixelSize)
-            }
-            #endif
-        }
+        pendingFilmSelection = nil
+        camera.videoFrameHandler = nil
         showSimPicker = true
+    }
+
+    private func finishSimSelection() {
+        if let stock = pendingFilmSelection {
+            selectFilm(stock)
+        } else if previewRenderer != nil {
+            attachPreviewHandler()
+        }
+        pendingFilmSelection = nil
     }
 
     private func shoot() async {
@@ -519,17 +483,27 @@ struct NormalCameraView: View {
         isCapturing = true
         captureError = nil
         let selectedFilmID = filmSim?.id
-        let halfMode = settings.normalHalfMode
+        let pendingTwin = router.pendingTwinPhotoID
+        let halfMode = settings.normalHalfMode || pendingTwin != nil
         defer { isCapturing = false }
         guard let captured = await camera.capturePhoto(livePhoto: settings.normalLiveOn) else {
             captureError = String(localized: "camera.captureNotReady")
             return
         }
         // 半格·随拍随记（§3.1）：第一张保存即生成同格分组 ID，进入同格选择页。
-        let groupID = halfMode ? UUID().uuidString : nil
+        let firstTwin = pendingTwin.flatMap { id in library.photos.first { $0.id == id } }
+        if pendingTwin != nil && firstTwin == nil {
+            router.pendingTwinPhotoID = nil
+            captureError = String(localized: "camera.saveFailed")
+            return
+        }
+        let groupID = firstTwin?.halfframeGroupID ?? (halfMode ? UUID().uuidString : nil)
         let record: PhotoRecord
         do {
-            record = try await library.save(captured, filmSimID: selectedFilmID,
+            if let firstTwin, firstTwin.halfframeGroupID == nil, let groupID {
+                try await library.assignHalfframeGroup(photoID: firstTwin.id, groupID: groupID)
+            }
+            record = try await library.save(captured, filmSimID: firstTwin?.filmSimID ?? selectedFilmID,
                                             location: locationCenter?.lastFix,
                                             halfframeGroupID: groupID)
         } catch {
@@ -537,9 +511,18 @@ struct NormalCameraView: View {
             print("[NormalCameraView] save failed: \(error)")
             return
         }
+        // 预热缩略图缓存（360 图库格 + 720 同格页）：后台跑调色管线，
+        // 进同格页/图库时直接命中缓存，不再等首屏整条管线渲染。
+        Task(priority: .utility) {
+            _ = try? await library.renderedImageData(for: record, maxPixelSize: 360)
+            _ = try? await library.renderedImageData(for: record, maxPixelSize: 720)
+        }
         // 定位被拒中文引导：本张无位置（记录开启但系统拒绝授权）时提示；授权恢复后自动消失
         locationDeniedHint = settings.recordLocation && (locationCenter?.authorizationDenied ?? false)
-        if halfMode {
+        if let firstTwin {
+            router.pendingTwinPhotoID = nil
+            router.path.append(AppRoute.normalTwin(photoID: firstTwin.id))
+        } else if halfMode {
             router.path.append(AppRoute.normalTwin(photoID: record.id))
         } else {
             withAnimation(.easeInOut(duration: 0.25)) {
@@ -572,6 +555,57 @@ private struct BlankFilmCanView: View {
         }
         .frame(width: width, height: height)
         .accessibilityHidden(true)
+    }
+}
+
+/// 三张独立毛玻璃焦段卡，结构对应参考图；颜色遵循 IFC Cam 白色相机 UI。
+struct CameraZoomGroups: View {
+    let capability: ZoomCapability
+    let currentZoom: Double
+    let identifierPrefix: String
+    let onTap: (ZoomGroup) -> Void
+
+    private var selected: Double? { capability.snappedAnchor(for: currentZoom) }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(capability.groups) { group in
+                let active = selected.map { group.anchors.contains($0) } == true
+                Button { onTap(group) } label: {
+                    HStack(spacing: 7) {
+                        ForEach(group.anchors, id: \.self) { anchor in
+                            Text("\(ZoomCapability.focalMM(for: anchor))")
+                                .font(.system(size: 13, weight: selected == anchor ? .bold : .medium)
+                                    .monospacedDigit())
+                                .foregroundStyle(Color.white.opacity(selected == anchor ? 1 : 0.72))
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(minWidth: group.anchors.count == 1 ? 44 : 68, minHeight: 32)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(Color.black.opacity(0.42), in: Capsule())
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(Color.white.opacity(active ? 0.26 : 0.11), lineWidth: 0.7)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(groupLabel(group.id))
+                .accessibilityValue("\(ZoomCapability.focalMM(for: selected ?? currentZoom))mm")
+                .accessibilityAddTraits(active ? .isSelected : [])
+                .accessibilityIdentifier("\(identifierPrefix).\(group.id)")
+            }
+        }
+    }
+
+    private func groupLabel(_ id: String) -> LocalizedStringKey {
+        switch id {
+        case "wide": "camera.zoomWide"
+        case "tele": "camera.zoomTele"
+        default: "camera.zoomStandard"
+        }
     }
 }
 

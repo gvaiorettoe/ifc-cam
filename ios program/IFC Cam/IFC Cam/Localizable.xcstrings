@@ -4850,31 +4850,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photo map coming soon (MapKit)"
+            "value": "No photos with a recorded location yet. Enable location recording when shooting."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "撮影地図は今後対応（MapKit）"
+            "value": "位置情報のある写真はまだありません。撮影時に位置情報の記録を有効にしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "촬영 지도는 추후 지원(MapKit)"
+            "value": "위치가 기록된 사진이 없습니다. 촬영할 때 위치 기록을 켜 주세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拍摄足迹地图待接入（MapKit）"
+            "value": "还没有记录地点的照片。拍摄时开启地点记录即可留下足迹。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "拍攝足跡地圖待接入（MapKit）"
+            "value": "還沒有記錄地點的照片。拍攝時開啟地點記錄即可留下足跡。"
           }
         }
       }
@@ -5768,31 +5768,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Film Camera"
+            "value": "IFC Cam"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フィルムカメラ"
+            "value": "IFC Cam"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "필름 카메라"
+            "value": "IFC Cam"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "胶片相机"
+            "value": "IFC Cam"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "膠片相機"
+            "value": "IFC Cam"
           }
         }
       }
@@ -9168,31 +9168,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ Import real film"
+            "value": "Import real film"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ 実フィルムを読み込む"
+            "value": "実フィルムを読み込む"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ 실제 필름 가져오기"
+            "value": "실제 필름 가져오기"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ 导入真实胶卷"
+            "value": "导入真实胶卷"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "＋ 匯入真實膠卷"
+            "value": "匯入真實膠卷"
           }
         }
       }
@@ -10882,6 +10882,40 @@
         }
       }
     },
+    "twin.save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存"
+          }
+        }
+      }
+    },
     "twin.saveAs135": {
       "localizations": {
         "en": {
@@ -10912,6 +10946,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "儲存為 135 畫幅"
+          }
+        }
+      }
+    },
+    "twin.saveCollage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コラージュ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "콜라주"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拼图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拼圖"
+          }
+        }
+      }
+    },
+    "twin.saveMode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存方法"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장 방식"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存方式"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存方式"
+          }
+        }
+      }
+    },
+    "twin.saveSeparate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別々に保存"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "따로 저장"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分别存储"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分別儲存"
           }
         }
       }
@@ -11025,7 +11161,143 @@
     "取消": {},
     "清空验证照片": {},
     "连拍 100 张": {},
-    "连拍中 %lld/100": {}
+    "连拍中 %lld/100": {},
+    "film.rewind": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewind"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "巻き戻す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "되감기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回卷"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回捲"
+          }
+        }
+      }
+    },
+    "film.rewindTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewind this roll?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このフィルムを巻き戻しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 필름을 되감을까요?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回卷这卷胶卷？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回捲這卷膠卷？"
+          }
+        }
+      }
+    },
+    "film.rewindHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This roll is unexposed. You can reload it later. An early final photo may rarely show a subtle light leak; originals stay untouched."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未撮影のフィルムです。後で再装填できます。完成画像の最初の数コマにまれに軽い光漏れが生じますが、元画像は変わりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 촬영하지 않은 필름입니다. 나중에 다시 넣을 수 있습니다. 초기 완성 사진에 드물게 약한 빛샘이 생길 수 있지만 원본은 그대로 유지됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这卷尚未拍摄。回卷后可在“我的”重新装入。前段画格的最终成片有小概率出现轻微漏光，原图不受影响。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這卷尚未拍攝。回捲後可在「我的」重新裝入。前段畫格的最終成片有小機率出現輕微漏光，原圖不受影響。"
+          }
+        }
+      }
+    },
+    "film.reloadRewound": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再装填"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 넣기"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新装入"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新裝入"
+          }
+        }
+      }
+    }
   },
   "version": "1.0"
 }

@@ -19,8 +19,11 @@ final class MainPathUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        // 接真实持久层后走夹具：每次启动清库，保证确定性空 App（DEBUG-only 路径）
-        app.launchArguments = ["-AppleLanguages", "(en)", "-UITestFixture", "empty"]
+        // 接真实持久层后走夹具：每次启动清库，保证确定性空 App（DEBUG-only 路径）。
+        // -normal.halfMode 0：普通模式画幅持久化在 UserDefaults，真机上若用户开过
+        // 半格，快门会进同格选择页（TwinNoteView）导致 galleryLink 不可达；
+        // 启动参数经 NSArgumentDomain 覆盖读取，不改写用户已存偏好。
+        app.launchArguments = ["-AppleLanguages", "(en)", "-UITestFixture", "empty", "-normal.halfMode", "0"]
         app.launch()
     }
 
@@ -100,7 +103,7 @@ final class MainPathUITests: XCTestCase {
         // 按返回键标题逐级回首页（上一级标题即返回键文案）
         app.navigationBars["Album"].buttons["Normal"].tap()
         XCTAssertTrue(app.buttons["camera.shutter"].waitForExistence(timeout: 5))
-        app.navigationBars["Normal"].buttons["Film Camera"].tap()
+        app.navigationBars["Normal"].buttons["IFC Cam"].tap()
         XCTAssertTrue(app.buttons["home.filmCard"].waitForExistence(timeout: 5))
 
         // 首页 → 设置页：免过片开关可达（Form 懒渲染，滚到可命中）。

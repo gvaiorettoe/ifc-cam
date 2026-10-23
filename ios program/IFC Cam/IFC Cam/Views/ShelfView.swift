@@ -127,7 +127,7 @@ struct ShelfView: View {
                 maxSelectionCount: ImportEngine.hardPhotoCap,
                 matching: .images
             ) {
-                Label("shelf.importRoll", systemImage: "plus")
+                Text("shelf.importRoll")
                     .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
