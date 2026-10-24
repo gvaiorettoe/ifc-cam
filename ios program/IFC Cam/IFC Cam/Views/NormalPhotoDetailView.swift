@@ -230,6 +230,7 @@ struct NormalPhotoDetailView: View {
                         .frame(maxWidth: .infinity)
                         .buttonStyle(.borderedProminent)
                         .tint(.red)
+                        .accessibilityIdentifier("detail.deleteConfirm")
                     }
                     .padding(14)
                     .frame(width: 238)

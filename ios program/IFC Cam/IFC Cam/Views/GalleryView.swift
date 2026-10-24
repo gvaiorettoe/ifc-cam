@@ -44,6 +44,10 @@ struct GalleryView: View {
     @State private var cellFrames: [String: CGRect] = [:]
     @State private var dragStartID: String?
     @State private var dragSelecting = true
+    /// 网格长按计时：按压 0.45s 后触发多选（手写计时，见 cellPressGesture）。
+    @State private var longPressTask: Task<Void, Never>?
+    /// 本次按压是否已由长按触发多选（抬手时据此吞掉点按，无论按住多久）。
+    @State private var longPressFired = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -204,14 +208,46 @@ struct GalleryView: View {
                                        value: [photo.id: proxy.frame(in: .named("galleryGrid"))])
             }
         }
-        .onLongPressGesture(minimumDuration: 0.45) {
-            guard !selecting else { return }
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            selecting = true
-            selectedIDs.insert(photo.id)
-            suppressTapUntil = Date().addingTimeInterval(0.8)
-        }
+        .simultaneousGesture(cellPressGesture(for: photo))
         .accessibilityIdentifier("gallery.photoCell")
+    }
+
+    /// 长按 0.45s 进入多选。不用 onLongPressGesture：实测 Button + ScrollView 组合下
+    /// 长按手势被吞（长按不触发、松手才补点按误开详情），改用 zero-distance 拖拽
+    /// 手势在按下瞬间手动计时，拖动超过 12pt 或抬手即取消（滚动/点按不受影响）。
+    private func cellPressGesture(for photo: PhotoRecord) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                guard !selecting else { return }
+                if longPressTask == nil {
+                    longPressFired = false
+                    let id = photo.id
+                    longPressTask = Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        guard !Task.isCancelled else { return }
+                        await MainActor.run {
+                            guard !selecting else { return }
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            selecting = true
+                            selectedIDs.insert(id)
+                            longPressFired = true
+                        }
+                    }
+                }
+                if abs(value.translation.width) > 12 || abs(value.translation.height) > 12 {
+                    longPressTask?.cancel()
+                    longPressTask = nil
+                }
+            }
+            .onEnded { _ in
+                longPressTask?.cancel()
+                longPressTask = nil
+                // 长按已触发多选：抬手点按一律吞掉（无论按住多久），防止误开详情或反选
+                if longPressFired {
+                    suppressTapUntil = Date().addingTimeInterval(0.3)
+                    longPressFired = false
+                }
+            }
     }
 
     /// 选择态从一个缩略图拖到另一个时，连续选中或取消经过的照片。

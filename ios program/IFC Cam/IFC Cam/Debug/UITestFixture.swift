@@ -19,6 +19,9 @@ enum UITestFixtureMode: String {
     case seeded
     /// 真机权限验收（麦克风拒绝路径）：清空 + 一卷半格在拍且 A 格已拍（旁注/语音可达）。
     case twinRoll
+    /// 图库照片页走查（浏览/选片/详情）：清空普通照片库后种 3 张确定性合成原片。
+    /// 模拟器无法配置真实相机输入，普通模式拍摄不可用，故直接种库。
+    case normalSeed
 
     static var current: UITestFixtureMode? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -55,6 +58,28 @@ enum UITestFixture {
             RollLibrarySeed.seedTwinRollFixture(rollStore: rollStore, photoStore: photoStore)
         default:
             break
+        }
+    }
+
+    /// 建库前调用：normalSeed 模式清空普通照片库（normal-captures）后写入 3 张
+    /// 确定性合成原片（SyntheticCapture 渐变片，内容与卷种子同源），供图库
+    /// 照片页的浏览 / 长按选片 / 详情删除走查使用。App 的 NormalPhotoLibrary
+    /// 在种子写入之后才构造，启动即可读到。
+    static func seedNormalPhotosIfRequested() {
+        guard UITestFixtureMode.current == .normalSeed else { return }
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let directory = docs.appendingPathComponent("normal-captures", isDirectory: true)
+        try? FileManager.default.removeItem(at: directory)
+        do {
+            let store = try PhotoStore(directory: directory)
+            for index in 0..<3 {
+                let data = try SyntheticCapture.makeHEIF(index: index)
+                _ = try store.savePhoto(
+                    data: data, orientation: 1,
+                    width: Int32(SyntheticCapture.width), height: Int32(SyntheticCapture.height))
+            }
+        } catch {
+            print("[UITestFixture] normal photo seed failed: \(error)")
         }
     }
 }

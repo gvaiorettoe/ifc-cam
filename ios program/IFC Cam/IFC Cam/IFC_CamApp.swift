@@ -35,6 +35,7 @@ struct IFC_CamApp: App {
         let library = RollLibrary.production() ?? RollLibrary.fallback()
         #if DEBUG
         UITestFixture.seedIfRequested(rollStore: library.rollStore, photoStore: library.photoStore)
+        UITestFixture.seedNormalPhotosIfRequested()
         if let mode = G2PreviewMode.current {
             G2PreviewFixture.seed(rollStore: library.rollStore, photoStore: library.photoStore, for: mode)
             _store = State(initialValue: G2PreviewFixture.makeStore(for: mode))
