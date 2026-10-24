@@ -312,11 +312,26 @@ struct NormalPhotoDetailView: View {
         }
     }
 
+    /// 删除后翻页目标（对齐苹果相册 / Web 查看器）：优先切到下一张；
+    /// 删的是末张则切到上一张；删光（remainingIDs 为空）返回 nil。
+    static func nextID(afterDeleting deletedIndex: Int?, remainingIDs: [String]) -> String? {
+        guard let deletedIndex, !remainingIDs.isEmpty else { return nil }
+        return remainingIDs[min(deletedIndex, remainingIDs.count - 1)]
+    }
+
+    /// 删除后留在浏览态（对齐苹果相册）：切到下一张；末张则上一张；删光才退回相册。
     private func deleteCurrent(_ record: PhotoRecord) {
+        let deletedIndex = visiblePhotos.firstIndex { $0.id == record.id }
         Task {
             do {
                 try await library.delete(photoID: record.id)
-                dismiss()
+                // 库里已不含被删照片，visiblePhotos 即剩余可翻页照片
+                let remainingIDs = visiblePhotos.map(\.id)
+                guard let nextID = Self.nextID(afterDeleting: deletedIndex, remainingIDs: remainingIDs) else {
+                    dismiss()
+                    return
+                }
+                selectedPhotoID = nextID
             } catch {
                 changeError = String(localized: "camera.filterChangeFailed")
                 print("[NormalPhotoDetailView] delete failed: \(error)")
