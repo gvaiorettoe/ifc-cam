@@ -56,13 +56,20 @@ struct ZoomGroup: Sendable, Equatable, Identifiable {
 
 /// 变焦能力与档位分组（对齐 Web camera-zoom.js：分组胶囊点按循环 + 双指捏合 ±4% 吸附；
 /// 无长焦机型去长焦档但保留数码变焦）。纯数据，分组/夹取/吸附逻辑可单测。
+///
+/// 坐标约定（2026-10-26，Expo expo-camera PR #45409 同款修正）：全部倍数均按
+/// 「主摄 1× 等效」归一化——虚拟多摄同时含超广角+广角构成（三摄/双摄广角）时，
+/// videoZoomFactor 1.0 对应超广角镜头，系统相机「1×」位于首个镜头切换点
+/// （iPhone 15 Pro 起典型为 2.0）。设备边界换算：deviceFactor = 归一化倍数 × mainFactor。
 struct ZoomCapability: Sendable, Equatable {
-    /// 镜头切换点（虚拟多摄设备暴露，如 [0.5, 1, 2, 4]；单摄为 [1]）。
+    /// 镜头切换点（归一化，如 [0.5, 1, 2, 4]；单摄为 [1]）。
     let switchOverFactors: [Double]
-    /// 数码变焦上限（已按产品质量夹取：有长焦 8x / 无长焦 4x，对齐 Web maxDigitalZoom）。
+    /// 数码变焦上限（归一化；已按产品质量夹取：有长焦 8x / 无长焦 4x，对齐 Web maxDigitalZoom）。
     let maxFactor: Double
     /// 胶囊分组（空组不出现；长焦组在上限允许时追加 8x 数码锚点）。
     let groups: [ZoomGroup]
+    /// 主摄 1× 等效对应的硬件 videoZoomFactor（虚拟多摄可能 ≠ 1；归一化基准）。
+    let mainFactor: Double
 
     /// 吸附容差（Web SNAP_RATIO：相对偏差 ±4%）。
     static let snapRatio = 0.04
@@ -236,17 +243,21 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 // 变焦：发布能力分组；iOS 18+ 挂系统变焦控件（Camera Control 滑动直接驱动 videoZoomFactor）。
                 let capability = Self.makeZoomCapability(device: device)
-                // 每次进入拍摄从主摄 1× 开始，避免虚拟多摄设备沿用上次硬件焦段。
+                // 每次进入拍摄从主摄 1× 等效开始（虚拟多摄设备该值 = mainFactor ≠ 1，
+                // Expo expo-camera PR #45409）；避免沿用上次硬件焦段。
                 do {
                     try device.lockForConfiguration()
-                    device.videoZoomFactor = capability.clamp(1)
+                    device.videoZoomFactor = capability.mainFactor
                     device.unlockForConfiguration()
                 } catch {
                     print("[CameraController] initial zoom unchanged: \(error)")
                 }
+                #if DEBUG
+                print("[CameraController] zoom diag: constituents=\(device.constituentDevices.map(\.deviceType.rawValue)) switchOver=\(device.virtualDeviceSwitchOverVideoZoomFactors) min=\(device.minAvailableVideoZoomFactor) main=\(capability.mainFactor) setTo=\(device.videoZoomFactor)")
+                #endif
                 Task { @MainActor in
                     self.zoomCapability = capability
-                    self.zoomFactor = device.videoZoomFactor
+                    self.zoomFactor = 1
                 }
                 observeZoomFactor(device: device)
                 if #available(iOS 18.0, *) {
@@ -273,6 +284,18 @@ final class CameraController: NSObject, ObservableObject {
         sessionQueue.async { [weak self] in
             guard let self, !self.session.isRunning else { return }
             self.session.startRunning()
+            // 会话启动可能重置虚拟多摄的 videoZoomFactor（Expo PR #45409：默认落回
+            // 超广角 1.0），启动后重新钉回主摄 1× 等效。
+            if let device = self.videoDevice {
+                let capability = Self.makeZoomCapability(device: device)
+                do {
+                    try device.lockForConfiguration()
+                    device.videoZoomFactor = capability.mainFactor
+                    device.unlockForConfiguration()
+                } catch {
+                    print("[CameraController] start zoom reset failed: \(error)")
+                }
+            }
             Task { @MainActor in self.isRunning = true }
         }
     }
@@ -386,32 +409,40 @@ final class CameraController: NSObject, ObservableObject {
         return nil
     }
 
-    /// 从设备组装变焦能力：切换点排序去重（含 1x），分组与上限按 Web 配置口径生成。
-    /// 真机口径：虚拟多摄的 switchOver 列表不含「设备最小变焦」——iPhone Pro 三摄为
-    /// [1,2,4]，超广角 0.5x 只在 minAvailableVideoZoomFactor 暴露（2026-10-23 真机
-    /// 验收发现广角档缺失）；并入以恢复广角档锚点与 0.5x 下限（D3）。
+    /// 从设备组装变焦能力（全部归一化到主摄 1× 等效坐标）。
+    /// 主摄判定（Expo expo-camera PR #45409 同款修正）：虚拟多摄同时含超广角+广角
+    /// 构成（三摄/双摄广角）时 videoZoomFactor 1.0 对应超广角，系统相机「1×」位于
+    /// 首个镜头切换点（iPhone 15 Pro 起典型 2.0）；其余设备 1.0 即主摄。
     nonisolated static func makeZoomCapability(device: AVCaptureDevice) -> ZoomCapability {
         var factors = device.virtualDeviceSwitchOverVideoZoomFactors.map(\.doubleValue)
         let minZoom = Double(device.minAvailableVideoZoomFactor)
-        if minZoom > 0, minZoom < 1, !factors.contains(where: { abs($0 - minZoom) < 0.005 }) {
+        let constituents = device.constituentDevices
+        let hasUltraWide = constituents.contains { $0.deviceType == .builtInUltraWideCamera }
+        let hasWide = constituents.contains { $0.deviceType == .builtInWideAngleCamera }
+        let mainFactor = (hasUltraWide && hasWide) ? (factors.first ?? 1) : 1
+        // 超广角档 = 设备最小可用倍数（老机型 0.5；主摄≠1 的新语义机型为 1.0）
+        if minZoom > 0, minZoom < mainFactor, !factors.contains(where: { abs($0 - minZoom) < 0.005 }) {
             factors.append(minZoom)
         }
         return makeZoomCapability(
             switchOvers: factors,
-            hardwareMax: device.activeFormat.videoMaxZoomFactor
+            hardwareMax: device.activeFormat.videoMaxZoomFactor,
+            mainFactor: mainFactor
         )
     }
 
-    /// 纯逻辑版（测试用）：切换点排序去重、保证含 1x；
+    /// 纯逻辑版（测试用）：先按 mainFactor 归一化再排序去重、保证含 1x；
     /// 数码上限对齐 Web DEVICE_PROFILES——有长焦机型 8x（200mm 端）、无长焦机型 4x，
     /// 上限不低于最高镜头切换点（地板规则）；分组 = 广角(<1) / 标准(1..<3) / 长焦(≥3)，
     /// 长焦组在上限达到 8x 时追加 8x 数码锚点（Web pro 配置的 200mm 档）。
-    nonisolated static func makeZoomCapability(switchOvers: [Double], hardwareMax: CGFloat) -> ZoomCapability {
-        var factors = Set(switchOvers.map { ($0 * 100).rounded() / 100 })
+    nonisolated static func makeZoomCapability(switchOvers: [Double], hardwareMax: CGFloat,
+                                               mainFactor: Double = 1) -> ZoomCapability {
+        let base = Swift.max(mainFactor, 0.001)
+        var factors = Set(switchOvers.map { (($0 / base) * 100).rounded() / 100 })
         factors.insert(1)
         let sorted = factors.sorted()
         let hasTelephoto = sorted.contains { $0 >= 3 }
-        let cap = Swift.min(Double(hardwareMax), hasTelephoto ? 8 : 4)
+        let cap = Swift.min(Double(hardwareMax) / base, hasTelephoto ? 8 : 4)
         let maxFactor = Swift.max(cap, sorted.last ?? 1)
 
         var groups: [ZoomGroup] = []
@@ -422,10 +453,12 @@ final class CameraController: NSObject, ObservableObject {
         var telephoto = sorted.filter { $0 >= 3 }
         if !telephoto.isEmpty, maxFactor >= 8, !telephoto.contains(8) { telephoto.append(8) }
         if !telephoto.isEmpty { groups.append(ZoomGroup(id: "tele", anchors: telephoto)) }
-        return ZoomCapability(switchOverFactors: sorted, maxFactor: maxFactor, groups: groups)
+        return ZoomCapability(switchOverFactors: sorted, maxFactor: maxFactor,
+                              groups: groups, mainFactor: mainFactor)
     }
 
-    /// 设置变焦倍数（夹取到能力范围）；返回实际生效值。无相机硬件时返回 1 且不产生效果。
+    /// 设置变焦倍数（归一化坐标，夹取到能力范围）；返回实际生效值。
+    /// 设备边界：deviceFactor = 归一化倍数 × mainFactor。无相机硬件时返回 1 且不产生效果。
     @discardableResult
     func setZoom(_ factor: Double) async -> Double {
         await withCheckedContinuation { cont in
@@ -435,14 +468,15 @@ final class CameraController: NSObject, ObservableObject {
                     return
                 }
                 // 能力直接由设备现算，避免跨 actor 读 @Published。
-                let clamped = Self.makeZoomCapability(device: device).clamp(factor)
+                let capability = Self.makeZoomCapability(device: device)
+                let clamped = capability.clamp(factor)
                 do {
                     try device.lockForConfiguration()
-                    device.videoZoomFactor = clamped
+                    device.videoZoomFactor = clamped * capability.mainFactor
                     device.unlockForConfiguration()
                 } catch {
                     Task { @MainActor in self.lastError = "变焦设置失败：\(error.localizedDescription)" }
-                    cont.resume(returning: device.videoZoomFactor)
+                    cont.resume(returning: clamped)
                     return
                 }
                 Task { @MainActor in self.zoomFactor = clamped }
@@ -451,13 +485,15 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    /// KVO 同步：Camera Control 滑动 / 系统控件直接改 videoZoomFactor 时回写界面状态。
+    /// KVO 同步：Camera Control 滑动 / 系统控件直接改 videoZoomFactor 时回写界面状态
+    /// （设备倍数 ÷ mainFactor 归一化）。
     private func observeZoomFactor(device: AVCaptureDevice) {
         zoomObservation?.invalidate()
         zoomObservation = device.observe(\.videoZoomFactor, options: [.new]) { [weak self] _, change in
             guard let value = change.newValue else { return }
             Task { @MainActor in
-                self?.zoomFactor = value
+                guard let self, let capability = self.zoomCapability else { return }
+                self.zoomFactor = value / capability.mainFactor
             }
         }
     }

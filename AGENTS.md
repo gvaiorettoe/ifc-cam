@@ -6,6 +6,13 @@
 
 用户于 2026-10-20 确认 iOS App 的正式名称为 **IFC Cam**：IFC 是 **Instant Film Cabinet** 的缩写，Cam 是 **Camera** 的缩写。建立 Xcode 工程及配置面向用户的 App 显示名称时使用 `IFC Cam`。用户已注册域名 `ifccam.top`，Bundle Identifier 确定为 `top.ifccam.app`（未来子 target 在其后追加段，如 `top.ifccam.app.watchkitapp`）。
 
+## 问题解决：优先复用开源方案（长期规则，2026-10-26 用户要求）
+
+- 遇到任何功能或缺陷问题，**先到 GitHub 等开源社区检索现成解决方案**（关键词组合检索，如「AVCaptureDevice videoZoomFactor ultra wide virtual device」），优先采用经过验证的开源实现或社区公认修法（expo-camera、Exyte MediaPicker 等成熟仓库的同类修正常见），并在代码注释中注明来源（PR/issue 链接）；不要从零重复造轮子。
+- 检索无果、开源方案与产品决策冲突或引入成本明显过高时，才允许自行实现，并在提交说明中注明检索过程与取舍理由。
+- 每次接手新任务**自动执行本条**，无须用户重复提醒。
+- 例子（已落地）：主摄 1× 归一化采用 Expo expo-camera PR #45409 的修法（虚拟多摄含超广+广角构成时 videoZoomFactor 1.0 = 超广角，主摄 = 首个切换点）。
+
 ## iOS 工程位置与署名
 
 - 用户于 2026-10-20 确认：所有 iOS 开发任务（完整版、技术小样及后续原生工程）都在仓库根目录的 `ios program/` 文件夹内执行。完整版工程已建立于 `ios program/IFC Cam/IFC Cam.xcodeproj`。同日用户进一步拍板：**只保留 IFC Cam 单一工程**——技术小样 FilmProto 的 F1/F2 成果（Store/Capture/Engine、三款滤镜资源、全部测试）已 `git mv` 并入 IFC Cam，FilmProto 目录已删除；后续 F3/F4 及全部 iOS 工作均在 IFC Cam 内进行（计划 F 文件头部的路径叙述为合并前历史，以本句为准）。注意路径含空格，命令行引用时须加引号。

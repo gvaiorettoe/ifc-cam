@@ -111,10 +111,11 @@ struct FilmCameraView: View {
                 Image(systemName: flashIcon)
             }
             Spacer()
+            // ISO 标（右上角）：紧凑小尺寸（2026-10-26 真机反馈「设置太大」）
             Text("film.iso \(library.stock(for: roll).iso)")
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
                 .background(Color(.tertiarySystemFill), in: .capsule)
         }
         .padding(.horizontal)

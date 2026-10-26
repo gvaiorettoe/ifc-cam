@@ -119,6 +119,7 @@ struct NormalCameraView: View {
                     .labelStyle(.iconOnly)
             }
             Spacer()
+            // 实况开关（右上角）：紧凑小尺寸（2026-10-26 真机反馈「设置太大」）
             Toggle(isOn: Binding(
                 get: { settings.normalLiveOn },
                 set: { settings.normalLiveOn = $0 }
@@ -126,6 +127,8 @@ struct NormalCameraView: View {
                 Text("camera.live")
             }
             .toggleStyle(.button)
+            .controlSize(.small)
+            .font(.caption)
             .fixedSize()
         }
         .padding(.horizontal)
@@ -558,7 +561,7 @@ private struct BlankFilmCanView: View {
     }
 }
 
-/// 三张独立毛玻璃焦段卡，结构对应参考图；颜色遵循 IFC Cam 白色相机 UI。
+/// 三张独立毛玻璃焦段卡（2026-10-26 真机反馈：单层毛玻璃 + 圆形，去掉胶囊双层底）。
 struct CameraZoomGroups: View {
     let capability: ZoomCapability
     let currentZoom: Double
@@ -572,24 +575,23 @@ struct CameraZoomGroups: View {
             ForEach(capability.groups) { group in
                 let active = selected.map { group.anchors.contains($0) } == true
                 Button { onTap(group) } label: {
-                    HStack(spacing: 7) {
+                    HStack(spacing: 4) {
                         ForEach(group.anchors, id: \.self) { anchor in
                             Text("\(ZoomCapability.focalMM(for: anchor))")
-                                .font(.system(size: 13, weight: selected == anchor ? .bold : .medium)
+                                .font(.system(size: group.anchors.count > 1 ? 11 : 13,
+                                              weight: selected == anchor ? .bold : .medium)
                                     .monospacedDigit())
-                                .foregroundStyle(Color.white.opacity(selected == anchor ? 1 : 0.72))
+                                .foregroundStyle(Color.white.opacity(selected == anchor ? 1 : 0.75))
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .frame(minWidth: group.anchors.count == 1 ? 44 : 68, minHeight: 32)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .background(Color.black.opacity(0.42), in: Capsule())
+                    .padding(.horizontal, 6)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background(.ultraThinMaterial, in: Circle())
                     .overlay {
-                        Capsule()
-                            .strokeBorder(Color.white.opacity(active ? 0.26 : 0.11), lineWidth: 0.7)
+                        Circle()
+                            .strokeBorder(Color.white.opacity(active ? 0.3 : 0.12), lineWidth: 0.7)
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(groupLabel(group.id))

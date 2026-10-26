@@ -127,4 +127,38 @@ struct CameraZoomTests {
         #expect(ZoomCapability.focalMM(for: 1.3) == 31)
         #expect(ZoomCapability.focalMM(for: 2.5) == 60)
     }
+
+    // MARK: - 主摄归一化（Expo expo-camera PR #45409 同款修正）
+
+    @Test("主摄≠1 的虚拟多摄（iPhone 15 Pro+ 语义）：设备倍数 [1,2,6] 按 mainFactor 2 归一化为 [0.5,1,3]")
+    func mainFactorNormalization() {
+        // 设备坐标：1.0 = 超广角、2.0 = 主摄、6.0 = 3× 长焦；硬件上限 32（设备坐标）
+        let cap = CameraController.makeZoomCapability(switchOvers: [1, 2, 6], hardwareMax: 32, mainFactor: 2)
+        #expect(cap.mainFactor == 2)
+        #expect(cap.switchOverFactors == [0.5, 1, 3])
+        #expect(cap.groups == [
+            ZoomGroup(id: "wide", anchors: [0.5]),
+            ZoomGroup(id: "standard", anchors: [1]),
+            ZoomGroup(id: "tele", anchors: [3, 8]),
+        ])
+        #expect(cap.clamp(0.2) == 0.5)
+        #expect(cap.clamp(1) == 1)
+        #expect(cap.maxFactor == 8)
+    }
+
+    @Test("mainFactor 默认 1：与旧口径一致（回归）")
+    func mainFactorDefaultIsOne() {
+        let cap = CameraController.makeZoomCapability(switchOvers: [0.5, 1, 2, 4], hardwareMax: 123)
+        #expect(cap.mainFactor == 1)
+        #expect(cap.switchOverFactors == [0.5, 1, 2, 4])
+    }
+
+    @Test("主摄≠1 且归一化硬件上限不足 8：长焦组不追加 8x 数码锚点")
+    func mainFactorCappedMax() {
+        // 设备坐标 [1,2,10]（0.5×/1×/5×），硬件上限 12 → 归一化上限 6
+        let cap = CameraController.makeZoomCapability(switchOvers: [1, 2, 10], hardwareMax: 12, mainFactor: 2)
+        #expect(cap.switchOverFactors == [0.5, 1, 5])
+        #expect(cap.groups.last == ZoomGroup(id: "tele", anchors: [5]))
+        #expect(cap.maxFactor == 6)
+    }
 }
