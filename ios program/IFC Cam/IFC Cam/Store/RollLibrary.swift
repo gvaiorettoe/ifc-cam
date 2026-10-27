@@ -196,7 +196,7 @@ final class RollLibrary {
 
     /// 全量重读卷与任务（冲扫泵状态变化、页面出现时调用；画格缓存不动）。
     func refresh() {
-        rolls = ((try? rollStore.listRolls()) ?? []).sorted { ($0.id ?? 0) > ($1.id ?? 0) }
+        rolls = (try? rollStore.listRollsForShelf()) ?? []
         var tasks: [Int64: DevelopTask] = [:]
         for roll in rolls {
             guard let id = roll.id,
@@ -209,6 +209,30 @@ final class RollLibrary {
     /// 重读单卷画格（封卷/冲扫收尾等外部变更后调用）。
     func reloadFrames(rollID: Int64) {
         framesCache[rollID] = (try? rollStore.frames(rollID: rollID)) ?? []
+    }
+
+    /// 把一卷移到当前分类的指定格位；其他分类的相对顺序保持不变。
+    @discardableResult
+    func moveRoll(rollID: Int64, to destination: Int, in scope: ShelfScope) throws -> Bool {
+        let scoped = rolls(matching: "", in: scope)
+        guard let source = scoped.firstIndex(where: { $0.id == rollID }) else { return false }
+        let target = max(0, min(destination, scoped.count - 1))
+        guard source != target else { return false }
+
+        var reordered = scoped
+        let moving = reordered.remove(at: source)
+        reordered.insert(moving, at: min(target, reordered.count))
+        var global = rolls
+        let scopePositions = rolls.indices.filter {
+            scope.contains(kind: rolls[$0].kind, status: rolls[$0].status)
+        }
+        guard scopePositions.count == reordered.count else { return false }
+        for (position, replacement) in zip(scopePositions, reordered) {
+            global[position] = replacement
+        }
+        try rollStore.updateShelfOrder(orderedRollIDs: global.map(\.requireID))
+        refresh()
+        return true
     }
 
     // MARK: - 装卷
@@ -253,6 +277,27 @@ final class RollLibrary {
         try rollStore.updateRoll(roll)
         refresh()
         return roll
+    }
+
+    // MARK: - 整卷删除（胶卷架长按/左滑删除，2026-10-26 用户要求）
+
+    /// 删除整卷：卷行/画格/冲洗任务同一事务删除，随后清理成片与原图文件。
+    /// 冲扫中的卷不可删（任务在跑，避免泵读到悬空记录）。
+    func deleteRoll(rollID: Int64) throws {
+        guard let roll = roll(rollID), roll.status != "developing" else {
+            throw RollError.deletingDeveloping
+        }
+        let cleanup = try rollStore.deleteRoll(rollID: rollID)
+        for name in cleanup.renderedNames {
+            rollStore.deleteRendered(name)
+        }
+        for photoID in cleanup.photoIDs {
+            // 个别文件删除失败由 PhotoStore.recover() 启动时清孤儿
+            try? photoStore.deletePhoto(id: photoID)
+        }
+        framesCache.removeValue(forKey: rollID)
+        latestTasks.removeValue(forKey: rollID)
+        refresh()
     }
 
     // MARK: - 拍摄 / 过片（§5.2 时序；规则复刻 MockRoll）

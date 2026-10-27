@@ -127,15 +127,26 @@ struct LUTParserTests {
                            contains: "非有限数值")
     }
 
-    @Test("三款首发卷的 .cube 原样解析通过（当前为恒等占位 LUT）")
+    @Test("三款首发卷使用非恒等真实 LUT，解析尺寸与数值范围合法")
     func bundledLUTsParse() throws {
         for file in ["nuanyang400.cube", "qingri100.cube", "moji400.cube"] {
             let lut = try loadBundledLUT(file)
-            #expect(lut.size == 17)
-            // 当前占位 LUT 为恒等：抽查网格点
-            #expect(abs(lut.value(b: 4, g: 9, r: 13, channel: 0) - 13.0 / 16.0) < 1e-6)
-            #expect(abs(lut.value(b: 4, g: 9, r: 13, channel: 1) - 9.0 / 16.0) < 1e-6)
-            #expect(abs(lut.value(b: 4, g: 9, r: 13, channel: 2) - 4.0 / 16.0) < 1e-6)
+            #expect((2...64).contains(lut.size))
+            #expect(lut.data.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 })
+            let maxShift = (0..<lut.data.count).map { index -> Float in
+                let gridIndex = index / 3
+                let r = gridIndex % lut.size
+                let g = (gridIndex / lut.size) % lut.size
+                let b = gridIndex / (lut.size * lut.size)
+                let expected: Float
+                switch index % 3 {
+                case 0: expected = Float(r) / Float(lut.size - 1)
+                case 1: expected = Float(g) / Float(lut.size - 1)
+                default: expected = Float(b) / Float(lut.size - 1)
+                }
+                return abs(lut.data[index] - expected)
+            }.max() ?? 0
+            #expect(maxShift > 0.01, "\(file) 仍是恒等占位 LUT")
         }
     }
 }

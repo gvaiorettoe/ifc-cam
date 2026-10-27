@@ -2,7 +2,7 @@
 //  NormalCameraView.swift
 //  IFC Cam
 //
-//  普通模式拍摄页（§3.1）：顶栏（闪光灯/实况）→ 取景器（分组变焦胶囊 + 捏合吸附）
+//  普通模式拍摄页（§3.1）：顶栏（闪光灯 / 胶片名 / 实况）→ 取景器（分组变焦胶囊 + 捏合吸附）
 //  → 画幅选择（135画幅 / 半格相机，互斥）→ 底栏三段（相册缩略图 / 快门 / 胶片罐入口）。
 //  非破坏性存储：原图 + 滤镜参数（决策 #8）。
 //  半格·随拍随记：开半格拍完第一张 → push 同格选择页（TwinNoteView）；
@@ -31,6 +31,8 @@ struct NormalCameraView: View {
     @State private var showSimPicker = false
     /// 在弹层关闭后才装配所选胶片，避免选择期间启动滤镜渲染。
     @State private var pendingFilmSelection: FilmStock?
+    /// 区分取消弹层与明确选择 nil（无滤镜）。
+    @State private var hasPendingFilmSelection = false
     @State private var savedPulse = false
     @State private var isCapturing = false
     @State private var captureError: String?
@@ -55,18 +57,22 @@ struct NormalCameraView: View {
             formatSelector
             bottomBar
         }
-        .background(Color(.systemBackground))
+        .background(HomePalette.background)
+        .tint(Color.primary)
         // Camera Control / Action Button（iOS 18+ SwiftUI 修饰符，低版本自动无操作）。
-        // 滑动调焦由 iOS 18 AVCaptureSystemZoomSlider 在会话层承载（见 CameraController）。
+        // 机身 Camera Control 分别提供变焦与明确的前后摄选项。
         .ifcOnCameraCapture { Task { await shoot() } }
         .navigationTitle("home.modeNormal")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(HomePalette.background, for: .navigationBar)
         .sheet(isPresented: $showSimPicker, onDismiss: finishSimSelection) {
             FilmSimSheet(selectedID: filmSim?.id) { stock in
                 pendingFilmSelection = stock
+                hasPendingFilmSelection = true
             }
         }
         .task {
+            camera.hapticsEnabled = settings.haptics
             if locationCenter == nil {
                 locationCenter = LocationCenter(
                     provider: CoreLocationProvider(),
@@ -78,6 +84,9 @@ struct NormalCameraView: View {
             camera.start()
             // 进入拍摄读一次位置（开关关闭/拒绝授权都只是本张无位置，不阻断）
             await locationCenter?.prepareForShooting()
+        }
+        .onChange(of: settings.haptics) { _, enabled in
+            camera.hapticsEnabled = enabled
         }
         .onDisappear {
             camera.videoFrameHandler = nil
@@ -110,29 +119,53 @@ struct NormalCameraView: View {
         }
     }
 
-    // MARK: - 顶栏（闪光灯 / 实况；画幅选择已移至取景器下方，2026-10-20 修订 1）
+    // MARK: - 顶栏（闪光灯 / 胶片名 / 实况；画幅选择已移至取景器下方，2026-10-20 修订 1）
 
     private var topBar: some View {
         HStack {
             Button { cycleFlash() } label: {
                 Label(flashTitle, systemImage: flashIcon)
                     .labelStyle(.iconOnly)
+                    .frame(width: 34, height: 34)
+                    .background(CameraGlassBackground(Circle()))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            // 胶片名（选中模拟时显示）：顶栏居中，不压取景器（2026-10-26 真机反馈）
+            if let filmSim {
+                Text(filmSim.displayName)
+                    .font(.caption2.weight(.medium))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(CameraGlassBackground(Capsule()))
             }
             Spacer()
-            // 实况开关（右上角）：紧凑小尺寸（2026-10-26 真机反馈「设置太大」）
-            Toggle(isOn: Binding(
-                get: { settings.normalLiveOn },
-                set: { settings.normalLiveOn = $0 }
-            )) {
-                Text("camera.live")
+            if camera.canSwitchCamera {
+                CameraPositionSwitchButton(iconColor: .primary, scrimColor: .clear) {
+                    Task { await camera.switchCamera() }
+                }
+                .disabled(camera.isSwitchingCamera || isCapturing)
             }
-            .toggleStyle(.button)
-            .controlSize(.small)
-            .font(.caption)
+            Button {
+                settings.normalLiveOn.toggle()
+            } label: {
+                Text("camera.live")
+                    .foregroundStyle(settings.normalLiveOn ? Color.primary : Color.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(CameraGlassBackground(Capsule(), emphasized: settings.normalLiveOn))
+                    .frame(minHeight: 44)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
             .fixedSize()
+            .accessibilityLabel("camera.live")
+            .accessibilityAddTraits(settings.normalLiveOn ? .isSelected : [])
         }
         .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
     }
 
     private var flashTitle: LocalizedStringKey {
@@ -162,43 +195,32 @@ struct NormalCameraView: View {
     // MARK: - 画幅选择（135画幅 / 半格相机互斥，取景器下方；§3.1 + 2026-10-20 修订 1）
 
     private var formatSelector: some View {
-        HStack(spacing: 5) {
-            formatButton(title: "camera.modeFull", selected: !settings.normalHalfMode) {
-                settings.normalHalfMode = false
-            }
-            formatButton(title: "camera.modeTwin", selected: settings.normalHalfMode) {
-                settings.normalHalfMode = true
-            }
-        }
-        .frame(minHeight: 44)
-        .accessibilityIdentifier("camera.formatSelector")
+        CameraFormatSwitch(selection: formatBinding)
     }
 
-    private func formatButton(title: LocalizedStringKey, selected: Bool,
-                              action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 7)
-                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                .background(selected ? Color.accentColor.opacity(0.16) : Color.clear, in: .capsule)
-        }
-        .accessibilityAddTraits(selected ? .isSelected : [])
+    private var formatBinding: Binding<FilmFormat> {
+        Binding(
+            get: { settings.normalHalfMode ? .twin : .full },
+            set: { settings.normalHalfMode = $0 == .twin }
+        )
     }
 
     // MARK: - 取景器（变焦分组胶囊 + 焦段读数 + 双指捏合吸附，决策 D3/#18）
 
     private var viewfinder: some View {
         ZStack {
-            Group {
+            ZStack {
+                CameraPreview(
+                    session: camera.session,
+                    isMirrored: camera.cameraPosition == .front
+                )
+                    .opacity(previewRenderer == nil || showSimPicker ? 1 : 0)
                 if let previewRenderer, !showSimPicker {
                     FilteredPreviewView(renderer: previewRenderer)
-                } else {
-                    CameraPreview(session: camera.session)
+                        .scaleEffect(x: camera.cameraPosition == .front ? -1 : 1, y: 1)
                 }
             }
-            .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            .aspectRatio(0.73, contentMode: .fit)
             .background(.black)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             if let error = captureError ?? previewError ?? camera.lastError ?? library.errorMessage {
@@ -237,15 +259,7 @@ struct NormalCameraView: View {
                 .padding(.bottom, 44)
                 .accessibilityIdentifier("camera.locationDeniedHint")
             }
-            if let filmSim {
-                Text(filmSim.displayName)
-                    .font(.caption2.weight(.medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(.ultraThinMaterial, in: .capsule)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            }
+            // 胶片名已上移至顶栏（2026-10-26 真机反馈：原位置压取景器）
             #if DEBUG
             if let fpsReport {
                 Text(fpsReport)
@@ -258,14 +272,14 @@ struct NormalCameraView: View {
             }
             #endif
             // 紧凑变焦区：平时只显示焦段，读数仅在切换/捏合时出现。
-            if let capability = camera.zoomCapability {
+            if let capability = camera.zoomCapability, !camera.isSystemControlPresented {
                 VStack(spacing: 2) {
                     if zoomReadoutVisible { zoomReadout(capability) }
                     if capability.allAnchors.count > 1 {
                         zoomPills(capability)
                     }
                 }
-                .padding(.bottom, 16)
+                .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
@@ -338,11 +352,10 @@ struct NormalCameraView: View {
 
     /// 吸附/切档轻震（Web navigator.vibrate(8) 的 iPhone 手感对应）。
     private func zoomHaptic() {
-        guard settings.haptics else { return }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        IFCHaptics.light(enabled: settings.haptics)
     }
 
-    private func selectFilm(_ stock: FilmStock?) {
+    private func selectFilm(_ stock: FilmStock?, userInitiated: Bool = false) {
         if let stock {
             do {
                 let configuration = try FilmPreviewConfiguration.load(for: stock)
@@ -353,6 +366,7 @@ struct NormalCameraView: View {
                 filmSim = stock
                 previewError = nil
                 settings.normalFilmSimID = stock.id
+                if userInitiated { IFCHaptics.selection(enabled: settings.haptics) }
             } catch {
                 previewError = error.localizedDescription
                 if previewRenderer != nil { attachPreviewHandler() }
@@ -363,6 +377,7 @@ struct NormalCameraView: View {
             filmSim = nil
             previewError = nil
             settings.normalFilmSimID = nil
+            if userInitiated { IFCHaptics.selection(enabled: settings.haptics) }
         }
     }
 
@@ -425,6 +440,7 @@ struct NormalCameraView: View {
                 .frame(width: 48, height: 48)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             }
+            .buttonStyle(.plain)
             .frame(width: 64)
             .accessibilityIdentifier("camera.galleryLink")
 
@@ -433,13 +449,16 @@ struct NormalCameraView: View {
             Button { Task { await shoot() } } label: {
                 ZStack {
                     Circle()
-                        .strokeBorder(.primary, lineWidth: 4)
+                        .strokeBorder(.white, lineWidth: 4)
                         .frame(width: 68, height: 68)
                     Circle()
-                        .fill(savedPulse ? Color.accentColor : Color.primary)
+                        .fill(.white.opacity(savedPulse ? 0.72 : 1))
                         .frame(width: 56, height: 56)
                 }
+                .background(CameraGlassBackground(Circle()))
+                .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("camera.shutter")
             .accessibilityIdentifier("camera.shutter")
             .disabled(isCapturing || library.errorMessage != nil)
@@ -456,6 +475,7 @@ struct NormalCameraView: View {
                     Text("camera.filmSim")
                         .font(.caption2)
                 }
+                .foregroundStyle(.primary)
                 .frame(width: 64)
             }
             .accessibilityLabel(filmSim.map { Text("camera.filmSim") + Text(" · ") + Text($0.displayName) } ?? Text("camera.filmSim"))
@@ -468,17 +488,19 @@ struct NormalCameraView: View {
     /// 选择期间停止当前 GPU 预览；无需抓帧或逐卷生成试片。
     private func openSimSheet() {
         pendingFilmSelection = nil
+        hasPendingFilmSelection = false
         camera.videoFrameHandler = nil
         showSimPicker = true
     }
 
     private func finishSimSelection() {
-        if let stock = pendingFilmSelection {
-            selectFilm(stock)
+        if hasPendingFilmSelection {
+            selectFilm(pendingFilmSelection, userInitiated: true)
         } else if previewRenderer != nil {
             attachPreviewHandler()
         }
         pendingFilmSelection = nil
+        hasPendingFilmSelection = false
     }
 
     private func shoot() async {
@@ -522,6 +544,7 @@ struct NormalCameraView: View {
         }
         // 定位被拒中文引导：本张无位置（记录开启但系统拒绝授权）时提示；授权恢复后自动消失
         locationDeniedHint = settings.recordLocation && (locationCenter?.authorizationDenied ?? false)
+        IFCHaptics.light(enabled: settings.haptics)
         if let firstTwin {
             router.pendingTwinPhotoID = nil
             router.path.append(AppRoute.normalTwin(photoID: firstTwin.id))
@@ -538,7 +561,7 @@ struct NormalCameraView: View {
 }
 
 /// 空白罐占位（Web createCan {blank:true} 对应）：未选胶卷时的中性罐轮廓。
-private struct BlankFilmCanView: View {
+struct BlankFilmCanView: View {
     let width: CGFloat
 
     var body: some View {
@@ -561,7 +584,7 @@ private struct BlankFilmCanView: View {
     }
 }
 
-/// 三张独立毛玻璃焦段卡（2026-10-26 真机反馈：单层毛玻璃 + 圆形，去掉胶囊双层底）。
+/// 三张独立毛玻璃焦段卡，结构对应参考图；颜色遵循 IFC Cam 白色相机 UI。
 struct CameraZoomGroups: View {
     let capability: ZoomCapability
     let currentZoom: Double
@@ -571,27 +594,28 @@ struct CameraZoomGroups: View {
     private var selected: Double? { capability.snappedAnchor(for: currentZoom) }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ForEach(capability.groups) { group in
                 let active = selected.map { group.anchors.contains($0) } == true
                 Button { onTap(group) } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 6) {
                         ForEach(group.anchors, id: \.self) { anchor in
                             Text("\(ZoomCapability.focalMM(for: anchor))")
-                                .font(.system(size: group.anchors.count > 1 ? 11 : 13,
-                                              weight: selected == anchor ? .bold : .medium)
+                                .font(.system(size: 12, weight: selected == anchor ? .bold : .medium)
                                     .monospacedDigit())
-                                .foregroundStyle(Color.white.opacity(selected == anchor ? 1 : 0.75))
+                                .foregroundStyle(Color.white.opacity(selected == anchor ? 1 : 0.72))
                         }
                     }
-                    .padding(.horizontal, 6)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .background(.ultraThinMaterial, in: Circle())
+                    .padding(.horizontal, 8)
+                    .frame(minWidth: group.anchors.count == 1 ? 44 : 64, minHeight: 30)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(Color.black.opacity(0.42), in: Capsule())
                     .overlay {
-                        Circle()
-                            .strokeBorder(Color.white.opacity(active ? 0.3 : 0.12), lineWidth: 0.7)
+                        Capsule()
+                            .strokeBorder(Color.white.opacity(active ? 0.26 : 0.11), lineWidth: 0.7)
                     }
-                    .contentShape(Circle())
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(groupLabel(group.id))
@@ -618,23 +642,4 @@ struct CameraZoomGroups: View {
     .environment(NormalPhotoLibrary())
     .environment(AppSettings())
     .environment(AppRouter())
-}
-
-
-// MARK: - Camera Control 可用性包装
-
-extension View {
-    /// Camera Control / Action Button 按下抬起触发（iOS 18+ onCameraCaptureEvent）；
-    /// iOS 17.x 无此修饰符，返回原视图（变焦/快门界面路径不受影响）。
-    @ViewBuilder
-    func ifcOnCameraCapture(perform action: @escaping () -> Void) -> some View {
-        if #available(iOS 18.0, *) {
-            self.onCameraCaptureEvent { event in
-                guard event.phase == .ended else { return }
-                action()
-            }
-        } else {
-            self
-        }
-    }
 }

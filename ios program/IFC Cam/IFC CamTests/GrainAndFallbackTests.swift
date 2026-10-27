@@ -190,7 +190,7 @@ struct GrainAndFallbackTests {
 
     // MARK: 分级回退（pipeline.py process）
 
-    @Test("退化曲线压平输出：full → no_texture 均失败 → safe_profile 保留原图色彩")
+    @Test("退化曲线压平输出：full → no_texture 均失败 → safe_profile 仅保留 LUT")
     func fallbackToSafeProfile() throws {
         var profile = try loadBundledProfile("nuanyang400", grainDisabled: true)
         profile.curve = [SIMD2(0, 0.5), SIMD2(1, 0.5)]   // 输出被压平为常数
@@ -201,12 +201,9 @@ struct GrainAndFallbackTests {
         #expect(result.status == .safeProfile)
         #expect(result.qcReasons.count >= 2, "两级失败原因都应保留：\(result.qcReasons)")
         #expect(result.qcReasons.allSatisfy { $0.contains("输出异常平坦") })
-        // 安全配方 = 恒等曲线 + 恒等占位 LUT → 输出 ≈ 原图
-        var maxDiff = Float(0)
-        for i in 0..<input.pixels.count {
-            maxDiff = max(maxDiff, abs(result.image.pixels[i] - input.pixels[i]))
-        }
-        #expect(maxDiff <= 1e-6, "safe_profile 输出应≈原图，最大偏差 \(maxDiff)")
+        // 安全配方 = 恒等曲线 + 无 EV 偏移 + 仅 LUT，不绕过真实色彩变换。
+        let expected = Pipeline.safeGrade(input, lut: lut)
+        #expect(result.image == expected)
     }
 
     @Test("安全配方也失败（恒值 LUT）：unprocessed 逐位保留原图")

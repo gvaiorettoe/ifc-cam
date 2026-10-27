@@ -43,6 +43,7 @@ enum RollError: Error, Equatable {
     case slotBPending      // 半格 B 张未拍完，不能切换画幅
     case noteOnBFrame      // 旁注只能写在 A 张
     case notSealed         // 未封卷：档案备注不可写
+    case deletingDeveloping // 冲扫中的卷不可删除（2026-10-26 胶卷架删除）
 }
 
 /// 照片占位。hue 仅用于骨架缩略图配色；待接入原图/成片文件后替换为真实资源引用。

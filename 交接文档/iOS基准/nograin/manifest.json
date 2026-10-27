@@ -13,70 +13,70 @@
         {
           "case": "gradient",
           "path": "交接文档/iOS基准/nograin/nuanyang400/00_gradient.png",
-          "sha256": "cc1631b4e71d7759f22e7105a8779c73fdfa0dd921bbe256159d4a49b67939d5",
+          "sha256": "48c39013f47a8b306cb1ec473dfebfe3b03d728ab47c2f0802ec3e85635f64b7",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "low_light",
           "path": "交接文档/iOS基准/nograin/nuanyang400/01_low_light.png",
-          "sha256": "2feae8471aacf2356010864f0d21e52386093b1acea6d3af4975891a8e003eb0",
+          "sha256": "5ba34939e43da3915bfb9de778315895aa3917d16b168e33af43448e8a16ff77",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "high_key",
           "path": "交接文档/iOS基准/nograin/nuanyang400/02_high_key.png",
-          "sha256": "5a2c0a192b8a493b62f583b7dcb5357b7c536ab18c3af79bba7d6a7aebfbfba6",
+          "sha256": "a8c4e36b39595a289670aaf7a8413caa490d8ee08da45324da4505e3c5fee6dc",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "backlight",
           "path": "交接文档/iOS基准/nograin/nuanyang400/03_backlight.png",
-          "sha256": "09fd57c0fa3f6a15be4a5f9568ef9348c5a226ee67560aa4bea6eb9f9fda2750",
+          "sha256": "5b7e82b1e11db70f771f3f9f5e52be025c845a99d1427ab488c719d6024ee799",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "skin_tone_patch",
           "path": "交接文档/iOS基准/nograin/nuanyang400/04_skin_tone_patch.png",
-          "sha256": "eacbe4f550bb33d2f8797841b38c690052cb360c5c350a33d9d3405a9d46cd39",
+          "sha256": "dfa257eac7dee73d2e90e60cc2519d90d6147cbaf003c9c190367182858d92e0",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "saturated",
           "path": "交接文档/iOS基准/nograin/nuanyang400/05_saturated.png",
-          "sha256": "ecaa6a4918e97ca064d7ba63002e1a1eabb4ae7a25d2c30da641aec291293685",
+          "sha256": "1014a29909761e670fffcf8e76bc8d5ad89bab4b217cccc4f86023d2164492ee",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "grayscale",
           "path": "交接文档/iOS基准/nograin/nuanyang400/06_grayscale.png",
-          "sha256": "a40d71a79e2c85fc157ee5240f55c4bf1746b04d26bb6a02d074f8611b14c058",
+          "sha256": "cef57181dbcce59b50f676261c0d9b1bf314dad9942e8a3b56d5cc8e76ba1164",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "checker",
           "path": "交接文档/iOS基准/nograin/nuanyang400/07_checker.png",
-          "sha256": "07eeef83d6086c9c2f24ec6d33db5520b7cec3645558dfd1d16e79b95fa79d8f",
+          "sha256": "f64840dc1f756cf02b7756e8d7bf091d8a8e23faa63256e25a82c5e3ced70b57",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "cool_warm",
           "path": "交接文档/iOS基准/nograin/nuanyang400/08_cool_warm.png",
-          "sha256": "1df2cc366f7a2724f8c3a4f0d724a56d759b9c3840e6e7a8357129e86b0e0575",
+          "sha256": "f477c8c2aaff223c23acaa72fe8e70be15fdef8888b4c0b4d64a25bd951a61e9",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "warm_patch",
           "path": "交接文档/iOS基准/nograin/nuanyang400/09_warm_patch.png",
-          "sha256": "359b912adc50102194e21bc9c4ca7d5fd6b0cbfbb2ce2c6dc2a1944be8490073",
+          "sha256": "32b3dd0bdd262b4c5f72c84ac96cb3dafe0d93dd074b5965eda1dad4f710541f",
           "status": "full",
           "qc_reasons": []
         }
@@ -88,70 +88,70 @@
         {
           "case": "gradient",
           "path": "交接文档/iOS基准/nograin/qingri100/00_gradient.png",
-          "sha256": "b96e3dcdc08130efbe8a9913dc3ec8f1b29d0ed34b35768a632710d953fcd163",
+          "sha256": "01505482a75dd93fa3298b5e00145db67275e18443bfa153614d9d689d0e6141",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "low_light",
           "path": "交接文档/iOS基准/nograin/qingri100/01_low_light.png",
-          "sha256": "29a006fc2a884dec097497c00c12c914fb3227f6e782537e9663de5286239cdf",
+          "sha256": "3c83a7c9b2c42884d039823c3be0d72f19f72240436501f5b2834cdd7761793e",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "high_key",
           "path": "交接文档/iOS基准/nograin/qingri100/02_high_key.png",
-          "sha256": "ffe69e8486b56378342886e4383c88c837f194ea9000dbc2051bafd19bb48cb2",
+          "sha256": "1a2c9d7fd120213228b2ae86720dead089bb6881fe0ceab030a6a143a7d408df",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "backlight",
           "path": "交接文档/iOS基准/nograin/qingri100/03_backlight.png",
-          "sha256": "b6bfed107e877c2bb3f25c7c41166ccfdfea74f61ec23b39b7d07ece018eaaef",
+          "sha256": "04e7d9bf7b20c5f1aa74d665680ed25c0778fc509f5b675015f6113bd08dcd3a",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "skin_tone_patch",
           "path": "交接文档/iOS基准/nograin/qingri100/04_skin_tone_patch.png",
-          "sha256": "2f3a8e3b441cf39a6696244996ad2808de8c2e87dfff1ae08b0f664898182b0d",
+          "sha256": "90c0a1a28b807f62c627dee6509fe0d2763a22b29970724bbe9fd3e3806ebac2",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "saturated",
           "path": "交接文档/iOS基准/nograin/qingri100/05_saturated.png",
-          "sha256": "49bade009f15f209cd3a1cd362ed9c7ac5113923672f06613459c30e6312fb96",
+          "sha256": "bfc713c378323c6447e558e1b90f702c5fef0a5a126137a56624219bc476773a",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "grayscale",
           "path": "交接文档/iOS基准/nograin/qingri100/06_grayscale.png",
-          "sha256": "0e5994370ae59e92e4dad85b78ceec3dd13123f6ebdcb79503504c0ea819aad0",
+          "sha256": "8d0296467bb8813f1d1898a85586a81e4adc04f5082829f2245e509e9c1cd3dd",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "checker",
           "path": "交接文档/iOS基准/nograin/qingri100/07_checker.png",
-          "sha256": "3ca9890d2add76d6fad72419e94f228ead8580b1c1a720afbba2647431ee5fb5",
+          "sha256": "f5a3d0c43e94933bc92fe746fc058c35e6651a62943618bba816c331b4c47f93",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "cool_warm",
           "path": "交接文档/iOS基准/nograin/qingri100/08_cool_warm.png",
-          "sha256": "ae1f9f8ec698a599513cf9c45b62bfe69527332c4918053685ed8d641d9f5932",
+          "sha256": "cfdd95872a55c57afd78313966e5a91949b90c6fefb9486bf7b0b4f338db4b2b",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "warm_patch",
           "path": "交接文档/iOS基准/nograin/qingri100/09_warm_patch.png",
-          "sha256": "be9c993b4d1ec57e6ff62b60efef30cb784272dc2197286bdd14d0d9af1aa534",
+          "sha256": "60ee06d456cee4e324dbb1a3f62dd6da5e3548b4b17c40c6d0e5e5676f3b60b3",
           "status": "full",
           "qc_reasons": []
         }
@@ -163,70 +163,70 @@
         {
           "case": "gradient",
           "path": "交接文档/iOS基准/nograin/moji400/00_gradient.png",
-          "sha256": "8f55ee905b34f4a3bb6dbc25b5d9bb68839c795a5877ea0eeaedf290489aff4e",
+          "sha256": "848ac04991929808cc6b6d73ce896cfd6f11a803e3dcd115d1fbde9478f1353f",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "low_light",
           "path": "交接文档/iOS基准/nograin/moji400/01_low_light.png",
-          "sha256": "431e95a153d880c4db75a7ac9543cf7648e12338a842ab2551a514bc094a88e5",
+          "sha256": "b47feccc49fa312ebeef5b725dd95bea8dc8cfff00e3f827565ac5c074aac5e4",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "high_key",
           "path": "交接文档/iOS基准/nograin/moji400/02_high_key.png",
-          "sha256": "dc7844ce6738442d45cabaee70028797fa52cfce6b6e72714979c1317525b160",
+          "sha256": "a0da45072bf58381808360d74206bcfa0e8060d8cc3381c0542600a5a72c3417",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "backlight",
           "path": "交接文档/iOS基准/nograin/moji400/03_backlight.png",
-          "sha256": "728c41a933f0eec9eb08812dcb78f7817fdcb788ff59f21c2ac06c57d8fb1e90",
+          "sha256": "9b584f38b032472b6c61228570b573869a1ca475e8f0bb12dc50ac65c4eeb8c7",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "skin_tone_patch",
           "path": "交接文档/iOS基准/nograin/moji400/04_skin_tone_patch.png",
-          "sha256": "acb2d4d3dd832e534dc56475fd89e0b811883f13392c46d42932caf601555000",
+          "sha256": "0fba4edac6f1f2733a9420a6331949616b8851601fa963d691c1f9ae7cfb4b98",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "saturated",
           "path": "交接文档/iOS基准/nograin/moji400/05_saturated.png",
-          "sha256": "6364fbb683a14b108b37d69fc9514cff091d6634a0a7eb3e67f82db7eff92479",
+          "sha256": "987cd4b5e68fc18bb5b5d7699d08e21dae931f3046104fd86051f4a68a1446ee",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "grayscale",
           "path": "交接文档/iOS基准/nograin/moji400/06_grayscale.png",
-          "sha256": "55eefdf21d8d68c10c661624da8c65cbb7f928686427005af2ece2292b1fd036",
+          "sha256": "404a9b434adcb83cc19a8e05d3487a064fde41acaf6a151fdf47e56d0880e0d7",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "checker",
           "path": "交接文档/iOS基准/nograin/moji400/07_checker.png",
-          "sha256": "b8c9a898f3ca4ff815b483b07a56360260a4c959ae67bae55b53b6a259af2661",
+          "sha256": "51a471474195f5d9ae2fc6567c69b0d2b24bf5001759acac8b8278902ebf6989",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "cool_warm",
           "path": "交接文档/iOS基准/nograin/moji400/08_cool_warm.png",
-          "sha256": "86b787fa3dec55f6c828d01b17fff43c5a83fd7c29eb4b19e4f2da7fa4d694fa",
+          "sha256": "5e59116d0ca181a251d83d9f0770d4aafc9850808bdc667a6ebee1640f3eab88",
           "status": "full",
           "qc_reasons": []
         },
         {
           "case": "warm_patch",
           "path": "交接文档/iOS基准/nograin/moji400/09_warm_patch.png",
-          "sha256": "2cf52d8ca707ddd942f8fc20cd662a01695613d372b4d1bcc23112e5714d5a8f",
+          "sha256": "6e46cf056e628c132923fafa1e340938a31dddb21885172f4ef1eeb6abb29f51",
           "status": "full",
           "qc_reasons": []
         }

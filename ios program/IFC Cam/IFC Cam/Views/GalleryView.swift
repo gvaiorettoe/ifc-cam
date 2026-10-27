@@ -28,6 +28,7 @@ struct GalleryView: View {
     @Environment(MockRollStore.self) private var store
     @Environment(NormalPhotoLibrary.self) private var normalPhotos
     @Environment(TripCenter.self) private var tripCenter
+    @Environment(AppSettings.self) private var settings
     @State private var category: Category = .photos
     @State private var showTripCreate = false
     /// 多选模式（对齐 Web 相册选择栏 / 苹果原生相册）：长按或右上「选择」进入。
@@ -227,7 +228,7 @@ struct GalleryView: View {
                         guard !Task.isCancelled else { return }
                         await MainActor.run {
                             guard !selecting else { return }
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            IFCHaptics.selection(enabled: settings.haptics)
                             selecting = true
                             selectedIDs.insert(id)
                             longPressFired = true

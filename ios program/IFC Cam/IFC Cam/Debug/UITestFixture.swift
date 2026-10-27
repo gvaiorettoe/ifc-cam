@@ -22,6 +22,8 @@ enum UITestFixtureMode: String {
     /// 图库照片页走查（浏览/选片/详情）：清空普通照片库后种 3 张确定性合成原片。
     /// 模拟器无法配置真实相机输入，普通模式拍摄不可用，故直接种库。
     case normalSeed
+    /// 17 卷已成片：胶卷架两页、页内拖拽与空格放置。
+    case shelfPaging
 
     static var current: UITestFixtureMode? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -56,6 +58,8 @@ enum UITestFixture {
             RollLibrarySeed.seedUITestFixture(rollStore: rollStore, photoStore: photoStore)
         case .twinRoll:
             RollLibrarySeed.seedTwinRollFixture(rollStore: rollStore, photoStore: photoStore)
+        case .shelfPaging:
+            RollLibrarySeed.seedShelfPaging(rollStore: rollStore)
         default:
             break
         }

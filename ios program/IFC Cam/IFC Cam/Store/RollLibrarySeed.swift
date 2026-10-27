@@ -101,6 +101,18 @@ enum RollLibrarySeed {
         }
     }
 
+    /// 胶卷架分页/拖拽夹具：17 卷按 Shelf 01...17 排列，不占在拍卷。
+    static func seedShelfPaging(rollStore: RollStore) {
+        for index in stride(from: 16, through: 0, by: -1) {
+            let stock = FilmStock.allStocks[index % FilmStock.allStocks.count]
+            _ = try? rollStore.insertRoll(Roll(
+                name: "Shelf \(String(format: "%02d", index + 1))",
+                filmID: stock.id, capacity: 36,
+                shotCount: 0, status: "developed", kind: "shot"
+            ))
+        }
+    }
+
     /// 麦克风权限验收夹具：一卷半格在拍、A 格已拍 1 张（旁注/语音入口可达）。
     static func seedTwinRollFixture(rollStore: RollStore, photoStore: PhotoStore) {
         try? seedShooting(rollStore: rollStore, photoStore: photoStore,

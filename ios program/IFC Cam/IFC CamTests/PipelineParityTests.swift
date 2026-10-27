@@ -39,9 +39,9 @@ struct PipelineParityTests {
             "nuanyang400.yaml": "cba9fe5ca6dddfdedce948704edbf716eeed506836ef54cbb8f27d0224eec7d7",
             "qingri100.yaml": "b2a8ae39d625cd708aa2ea715757fc0a06ca800da95d4e6dce4d19408f6d3900",
             "moji400.yaml": "e01da9bb0faaf69515dbde7659abeff938175a91c356f221e9b88b04a62a9ccb",
-            "nuanyang400.cube": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
-            "qingri100.cube": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
-            "moji400.cube": "486ff5838f3a10b70bb9f2820b739e23e7be83d6fe0260548232b7f2dfd0c7ba",
+            "nuanyang400.cube": "b04667e739e2c2170673088be3c9519b7fb48099b0632f94c3aba0e0b6da08e6",
+            "qingri100.cube": "8d2ca3af7b292895b8c54717574dae5d2d6833afe10b828ad05c926adeb16cef",
+            "moji400.cube": "abc7c0a34b318c1c18f990518bbaa4a086bd68e2bd33321ed478d1eaa2291e00",
         ]
         for (file, hash) in expected {
             let actual = try sha256Hex(of: bundledFilmsDir.appendingPathComponent(file))
@@ -57,7 +57,12 @@ struct PipelineParityTests {
         var profile = try loadBundledProfile("nuanyang400")
         profile.curve = [SIMD2(0, 0), SIMD2(1, 1)]
         profile.grainStrength = 0
-        let lut = try loadBundledLUT(profile.lutFile!)
+        let lut = LUT3D(size: 2, data: [
+            0, 0, 0, 1, 0, 0,
+            0, 1, 0, 1, 1, 0,
+            0, 0, 1, 1, 0, 1,
+            0, 1, 1, 1, 1, 1,
+        ])
         let result = Pipeline.process(
             img, configuration: .init(profile: profile, lut: lut, ev: 0, seed: baselineSeed))
         #expect(result.status == .full)
@@ -112,7 +117,7 @@ struct PipelineParityTests {
 
     // MARK: moji400 灰度
 
-    @Test("灰度 LUT 机制：节点映射为灰度时输出 R=G=B；当前占位 LUT 为恒等（差异见记录）")
+    @Test("灰度 LUT 机制：合成与真实黑白 LUT 均保持 R=G=B")
     func mojiGrayscaleMechanism() throws {
         // 合成灰度 LUT：每个节点 (r,g,b) → (v,v,v)，v 为节点坐标均值。
         // 三线性插值三通道算术完全一致 → 输出 R=G=B 位级相等。
@@ -139,13 +144,17 @@ struct PipelineParityTests {
                     "像素 \(p) 通道不等：\(out.pixels[base...base + 2])")
         }
 
-        // 已知事实（2026-10-20 复核）：当前 moji400.cube 为恒等占位 LUT，Web 基准输出本身
-        // R≠G≠B（nograin/moji400/00_gradient.png 实测 max|R−G|=242）。管线的灰度产出机制
-        // 由上方合成 LUT 证明；真实黑白 LUT 入库后须重跑 parity 并复核本条。
-        let placeholder = try loadBundledLUT("moji400.cube")
-        #expect(abs(placeholder.value(b: 3, g: 11, r: 7, channel: 0) - 7.0 / 16.0) < 1e-6)
-        #expect(abs(placeholder.value(b: 3, g: 11, r: 7, channel: 1) - 11.0 / 16.0) < 1e-6)
-        #expect(abs(placeholder.value(b: 3, g: 11, r: 7, channel: 2) - 3.0 / 16.0) < 1e-6)
+        // 真实黑白 LUT：渐变输入的每个像素也应保持 R=G=B，不再接受恒等占位表。
+        let real = try loadBundledLUT("moji400.cube")
+        let grayRamp = FloatImage(width: 4, height: 4,
+                                  pixels: (0..<48).map { Float($0) / 47.0 })
+        let realOutput = Pipeline.applyLUT(grayRamp, lut: real)
+        for p in 0..<(grayRamp.width * grayRamp.height) {
+            let base = p * 3
+            #expect(abs(realOutput.pixels[base] - realOutput.pixels[base + 1]) < 1e-6
+                    && abs(realOutput.pixels[base + 1] - realOutput.pixels[base + 2]) < 1e-6,
+                    "真实黑白 LUT 像素 \(p) 通道不等：\(realOutput.pixels[base...base + 2])")
+        }
     }
 
     // MARK: EV 语义（exposure.py apply_ev）
@@ -208,7 +217,11 @@ struct PipelineParityTests {
                 }
             }
         }
-        let luts = [try loadBundledLUT("nuanyang400.cube"), LUT3D(size: n, data: data)]
+        let luts = [
+            try LUTParser.parse(LUTParser.identityCubeText(size: 2)),
+            try loadBundledLUT("nuanyang400.cube"),
+            LUT3D(size: n, data: data),
+        ]
         var lutDiffs: [(max: Float, mean: Double)] = []
         for (index, lut) in luts.enumerated() {
             let cpu = Pipeline.applyLUT(img, lut: lut)

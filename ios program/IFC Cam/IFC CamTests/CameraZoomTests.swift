@@ -11,6 +11,7 @@
 //  ⑥ 标称焦段 mm 映射与 24mm 等效换算回落
 //
 
+import AVFoundation
 import Foundation
 import Testing
 @testable import IFC_Cam

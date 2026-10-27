@@ -92,7 +92,7 @@ final class AppSettings {
     var saveToSystem: Bool {
         didSet { defaults.set(saveToSystem, forKey: Key.saveToSystem) }
     }
-    /// §5.4：拟音 / 震动 / 减少动画开关（骨架仅持久化，待接入 Haptics 与动效）。
+    /// §5.4：拟音 / 震动 / 减少动画开关；震动用于拍摄、变焦、镜头切换、过片、选片与胶卷架落点。
     var sounds: Bool {
         didSet { defaults.set(sounds, forKey: Key.sounds) }
     }

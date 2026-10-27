@@ -5,11 +5,12 @@
 //  胶片模式拍摄页（§3.2 第 2–5 步）：取景原色所见（不加滤镜）、
 //  计数器「第 N 格·A/B ｜ 已拍 M 张」、ISO 标、闪光灯、画幅紧凑选择（取景器下方）、
 //  过片扳手位、左下常驻「冲洗」入口；拍满自动进入同一封卷确认。
-//  待专项：对焦框 + EV 滑动、扳手 120° 拖拽手势与棘轮震动、快门声。
+//  待专项：对焦框 + EV 滑动、扳手 120° 拖拽手势、快门声；过片成功震动已接入。
 //  已接入：可靠保存（F1，PhotoStore + 帧/计数单事务）、冲扫队列（F4，DevelopCenter 封卷即泵）；
 //  模拟器 DEBUG 下快门回退确定性合成原片（SyntheticCapture），真机永远真实采集。
 //
 
+import AVFoundation
 import SwiftUI
 
 struct FilmCameraView: View {
@@ -50,6 +51,7 @@ struct FilmCameraView: View {
         }
         .navigationTitle("home.modeFilm")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(HomePalette.background, for: .navigationBar)
     }
 
     // MARK: - 拍摄中
@@ -63,8 +65,11 @@ struct FilmCameraView: View {
             formatPicker(roll)
             bottomBar(roll)
         }
-        .background(Color(.systemBackground))
+        .background(HomePalette.background)
+        .tint(Color.primary)
+        .ifcOnCameraCapture { tapShutter(roll) }
         .task {
+            camera.hapticsEnabled = settings.haptics
             if locationCenter == nil {
                 locationCenter = LocationCenter(provider: CoreLocationProvider(),
                                                 recordLocation: { settings.recordLocation })
@@ -72,6 +77,9 @@ struct FilmCameraView: View {
             await camera.configureIfNeeded()
             camera.start()
             await locationCenter?.prepareForShooting()
+        }
+        .onChange(of: settings.haptics) { _, enabled in
+            camera.hapticsEnabled = enabled
         }
         .onDisappear { camera.stop() }
         .onAppear {
@@ -109,17 +117,28 @@ struct FilmCameraView: View {
         HStack {
             Button { cycleFlash() } label: {
                 Image(systemName: flashIcon)
+                    .frame(width: 34, height: 34)
+                    .background(CameraGlassBackground(Circle()))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
+            .buttonStyle(.plain)
             Spacer()
+            if camera.canSwitchCamera {
+                CameraPositionSwitchButton(iconColor: .primary, scrimColor: .clear) {
+                    Task { await camera.switchCamera() }
+                }
+                .disabled(camera.isSwitchingCamera)
+            }
             // ISO 标（右上角）：紧凑小尺寸（2026-10-26 真机反馈「设置太大」）
             Text("film.iso \(library.stock(for: roll).iso)")
                 .font(.caption2.weight(.semibold))
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
-                .background(Color(.tertiarySystemFill), in: .capsule)
+                .background(CameraGlassBackground(Capsule()))
         }
         .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
     }
 
     private var flashIcon: String {
@@ -163,8 +182,11 @@ struct FilmCameraView: View {
     /// 取景器：胶片模式不加滤镜（原色所见，决策 #19）。
     private func viewfinder(_ roll: Roll) -> some View {
         ZStack {
-            CameraPreview(session: camera.session)
-                .aspectRatio(3.0 / 4.0, contentMode: .fit)
+            CameraPreview(
+                session: camera.session,
+                isMirrored: camera.cameraPosition == .front
+            )
+                .aspectRatio(0.73, contentMode: .fit)
                 .background(.black)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             if let error = camera.lastError {
@@ -184,14 +206,19 @@ struct FilmCameraView: View {
                     Color.clear
                 }
             }
-            if let capability = camera.zoomCapability, capability.allAnchors.count > 1 {
-                CameraZoomGroups(capability: capability, currentZoom: camera.zoomFactor,
-                                 identifierPrefix: "film.zoom") { group in
-                    guard let target = capability.nextInGroup(groupID: group.id,
-                                                              currentZoom: camera.zoomFactor) else { return }
-                    Task { await camera.setZoom(target) }
+            if let capability = camera.zoomCapability, !camera.isSystemControlPresented {
+                HStack(spacing: 8) {
+                    if capability.allAnchors.count > 1 {
+                        CameraZoomGroups(capability: capability, currentZoom: camera.zoomFactor,
+                                         identifierPrefix: "film.zoom") { group in
+                            guard let target = capability.nextInGroup(groupID: group.id,
+                                                                      currentZoom: camera.zoomFactor) else { return }
+                            IFCHaptics.light(enabled: settings.haptics)
+                            Task { await camera.setZoom(target) }
+                        }
+                    }
                 }
-                .padding(.bottom, 38)
+                .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
@@ -202,12 +229,12 @@ struct FilmCameraView: View {
     /// 画幅紧凑选择（135 / 半格互斥）。仅完整画格之间可切换（§5.3）。
     private func formatPicker(_ roll: Roll) -> some View {
         VStack(spacing: 6) {
-            Picker("picker.formatTitle", selection: formatBinding(roll)) {
-                Text("format.full").tag(FilmFormat.full)
-                Text("format.twin").tag(FilmFormat.twin)
-            }
-            .pickerStyle(.segmented)
-            .disabled(roll.isPendingAdvance || roll.currentSlot == "B")
+            CameraFormatSwitch(
+                selection: formatBinding(roll),
+                fullTitle: "format.full",
+                twinTitle: "format.twin",
+                isDisabled: roll.isPendingAdvance || roll.currentSlot == "B"
+            )
 
             if let seq = noteTargetSeq(roll) {
                 Button {
@@ -247,6 +274,7 @@ struct FilmCameraView: View {
                     }
                     .font(.caption2)
                 }
+                .foregroundStyle(.primary)
                 .frame(width: 64)
             }
             .accessibilityIdentifier(roll.shotCount == 0 ? "film.rewind" : "film.develop")
@@ -256,13 +284,16 @@ struct FilmCameraView: View {
             Button { tapShutter(roll) } label: {
                 ZStack {
                     Circle()
-                        .strokeBorder(.primary, lineWidth: 4)
+                        .strokeBorder(.white, lineWidth: 4)
                         .frame(width: 68, height: 68)
                     Circle()
                         .fill(shutterFill(roll))
                         .frame(width: 56, height: 56)
                 }
+                .background(CameraGlassBackground(Circle()))
+                .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
             }
+            .buttonStyle(.plain)
             .disabled(roll.isFull)
             .accessibilityLabel("camera.shutter")
             .accessibilityIdentifier("film.shutter")
@@ -288,7 +319,7 @@ struct FilmCameraView: View {
                         .font(.caption2)
                 }
                 .frame(width: 64)
-                .foregroundStyle(roll.isPendingAdvance ? Color.accentColor : Color.secondary)
+                .foregroundStyle(roll.isPendingAdvance ? Color.primary : Color.secondary)
             }
             .disabled(!roll.isPendingAdvance)
             .accessibilityIdentifier("film.advance")
@@ -298,7 +329,7 @@ struct FilmCameraView: View {
     }
 
     private func shutterFill(_ roll: Roll) -> Color {
-        roll.isPendingAdvance && !settings.freeAdvance ? Color(.systemGray4) : .primary
+        .white.opacity(roll.isPendingAdvance && !settings.freeAdvance ? 0.58 : 1)
     }
 
     private func tapShutter(_ roll: Roll) {
@@ -315,13 +346,20 @@ struct FilmCameraView: View {
         showNeedAdvanceHint = false
         // 免过片模式：先自动过片再拍（默认关，保留扳手仪式）
         if settings.freeAdvance, roll.isPendingAdvance, !roll.isFull {
-            try? library.advance(rollID: roll.requireID)
+            if (try? library.advance(rollID: roll.requireID)) != nil {
+                IFCHaptics.advance(enabled: settings.haptics)
+            }
         }
-        // 真实采集 → 可靠保存落库；待真机：取景器黑屏 ~0.2s（反光板）+ 快门声 + 快门震动；不预览照片（决策 #30）
+        // 真实采集 → 可靠保存落库；待真机：取景器黑屏 ~0.2s（反光板）与快门声；快门震动已接入；不预览照片（决策 #30）
         Task {
             guard let photo = await capturePhoto(roll: roll) else { return }
-            _ = try? library.recordShot(rollID: roll.requireID, photo: photo,
-                                        location: locationCenter?.lastFix)
+            do {
+                _ = try library.recordShot(rollID: roll.requireID, photo: photo,
+                                           location: locationCenter?.lastFix)
+                IFCHaptics.light(enabled: settings.haptics)
+            } catch {
+                print("[FilmCameraView] record shot failed: \(error)")
+            }
         }
     }
 
@@ -339,7 +377,9 @@ struct FilmCameraView: View {
     }
 
     private func advance(_ roll: Roll) {
-        _ = try? library.advance(rollID: roll.requireID)
+        if (try? library.advance(rollID: roll.requireID)) != nil {
+            IFCHaptics.advance(enabled: settings.haptics)
+        }
         // 待真机：拖到位弹回 + 底部齿孔带走格动画 + 计数更新动效（§5.2 第 4 步）
     }
 
@@ -466,7 +506,7 @@ private struct FrameNoteSheet: View {
                             Label("frame.noteVoice",
                                   systemImage: voice?.isRecording == true ? "stop.circle.fill" : "mic")
                         }
-                        .foregroundStyle(voice?.isRecording == true ? Color.accentColor : .primary)
+                        .foregroundStyle(.primary)
                         .accessibilityIdentifier("frame.noteVoice")
                         if voice?.isRecording == true {
                             ProgressView()

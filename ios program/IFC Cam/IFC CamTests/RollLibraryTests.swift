@@ -412,4 +412,108 @@ struct RollLibraryTests {
         #expect(displayed.count == 1 && displayed[0].b == nil)
         #expect(library.roll(roll.requireID)?.status == "developed")
     }
+
+    // MARK: - 整卷删除（胶卷架长按/左滑删除，2026-10-26）
+
+    @Test("删除已成片卷：卷/帧/任务记录与成片、原图文件一并清除")
+    func deleteDevelopedRoll() async throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let library = library(rig, center: makeCenter(rig))
+        let roll = try library.loadFilm(.nuanyang400, format: .full, capacity: 3)
+        try library.recordShot(rollID: roll.requireID, photo: try shot(1))
+        try library.advance(rollID: roll.requireID)
+        await library.sealAndDevelop(rollID: roll.requireID)
+
+        let framesBefore = library.frames(rollID: roll.requireID)
+        #expect(!framesBefore.isEmpty)
+        let renderedBefore = try FileManager.default
+            .contentsOfDirectory(atPath: rig.rollStore.renderedDirectory.path)
+            .filter { $0.hasSuffix(".heic") }
+        #expect(!renderedBefore.isEmpty)
+
+        try library.deleteRoll(rollID: roll.requireID)
+
+        #expect(library.roll(roll.requireID) == nil)
+        #expect(library.frames(rollID: roll.requireID).isEmpty)
+        #expect(library.latestTasks[roll.requireID] == nil)
+        let renderedAfter = try FileManager.default
+            .contentsOfDirectory(atPath: rig.rollStore.renderedDirectory.path)
+            .filter { $0.hasSuffix(".heic") }
+        #expect(renderedAfter.isEmpty)
+        // 原图一并清除：帧引用的 photoID 在 PhotoStore 中记录与文件都不可再查到
+        for photoID in framesBefore.compactMap(\.photoID) {
+            #expect(try rig.photoStore.photo(id: photoID) == nil)
+        }
+    }
+
+    @Test("删除拍摄中卷：允许，未封卷也直接整卷移除")
+    func deleteShootingRoll() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let library = library(rig)
+        let roll = try library.loadFilm(.qingri100, format: .full, capacity: 3)
+        try library.recordShot(rollID: roll.requireID, photo: try shot(2))
+
+        try library.deleteRoll(rollID: roll.requireID)
+
+        #expect(library.roll(roll.requireID) == nil)
+        #expect(library.activeRoll == nil)
+        #expect(try rig.rollStore.roll(roll.requireID) == nil)
+    }
+
+    @Test("冲扫中的卷拒绝删除（RollError.deletingDeveloping）")
+    func deleteDevelopingRollRejected() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let library = library(rig)
+        let roll = try library.loadFilm(.nuanyang400, format: .full, capacity: 3)
+        try library.recordShot(rollID: roll.requireID, photo: try shot(3))
+        // 无冲扫中枢装配：封卷后只转状态（developing），模拟冲扫中
+        library.seal(rollID: roll.requireID)
+        #expect(library.roll(roll.requireID)?.status == "developing")
+
+        #expect(throws: RollError.deletingDeveloping) {
+            try library.deleteRoll(rollID: roll.requireID)
+        }
+        #expect(library.roll(roll.requireID) != nil)
+    }
+
+    @Test("胶卷架排序：精确落格、分类隔离、重开保持且新卷仍最前")
+    func reorderRollPersistsAcrossReopen() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let library = library(rig)
+        let first = try library.loadFilm(.qingri100, format: .full)
+        let second = try library.loadFilm(.nuanyang400, format: .full)
+        let third = try library.loadFilm(.moji400, format: .full)
+        let importedID = try rig.rollStore.insertRoll(Roll(
+            name: "导入卷", filmID: nil, capacity: 36,
+            shotCount: 0, status: "developed", kind: "imported"
+        ))
+        library.refresh()
+
+        func ids(_ scope: ShelfScope) -> [Int64] {
+            library.rolls(matching: "", in: scope).map(\.requireID)
+        }
+        #expect(ids(.shooting) == [third, second, first].map(\.requireID))
+        #expect(try library.moveRoll(rollID: first.requireID, to: 1, in: .shooting))
+        #expect(ids(.shooting) == [third, first, second].map(\.requireID))
+        #expect(try library.moveRoll(rollID: first.requireID, to: 99, in: .shooting))
+        #expect(ids(.shooting) == [third, second, first].map(\.requireID))
+        #expect(try library.moveRoll(rollID: third.requireID, to: 1, in: .shooting))
+        #expect(ids(.shooting) == [second, third, first].map(\.requireID))
+        #expect(try library.moveRoll(rollID: third.requireID, to: 0, in: .shooting))
+        #expect(ids(.shooting) == [third, second, first].map(\.requireID))
+        #expect(ids(.imported) == [importedID])
+
+        let reopened = RollLibrary(rollStore: rig.rollStore, photoStore: rig.photoStore, developCenter: nil)
+        #expect(reopened.rolls(matching: "", in: .shooting).map(\.requireID)
+            == [third, second, first].map(\.requireID))
+        #expect(reopened.rolls(matching: "", in: .imported).map(\.requireID) == [importedID])
+        let newest = try reopened.loadFilm(.qingri100, format: .full)
+        #expect(reopened.rolls(matching: "", in: .shooting).map(\.requireID)
+            == [newest, third, second, first].map(\.requireID))
+        #expect(try reopened.moveRoll(rollID: Int64.max, to: 0, in: .shooting) == false)
+    }
 }

@@ -298,6 +298,13 @@ nonisolated final class RollStore: @unchecked Sendable {
                 t.add(column: "has_rewound", .boolean).notNull().defaults(to: false)
             }
         }
+        migrator.registerMigration("v4_roll_shelf_order") { db in
+            try db.alter(table: "rolls") { t in
+                t.add(column: "shelf_order", .integer)
+            }
+            // 与迁移前 RollLibrary 的 id 倒序一致：最新卷仍排在最前。
+            try db.execute(sql: "UPDATE rolls SET shelf_order = -id")
+        }
         try migrator.migrate(dbPool)
     }
 
@@ -307,9 +314,18 @@ nonisolated final class RollStore: @unchecked Sendable {
     func insertRoll(_ roll: Roll) throws -> Int64 {
         var roll = roll
         try dbPool.write { db in
+            let nextOrder = try Int.fetchOne(
+                db,
+                sql: "SELECT COALESCE(MIN(shelf_order), 0) - 1 FROM rolls"
+            ) ?? -1
             try roll.insert(db)
             // didInsert 未触发时兜底：rowid 表可直接取 lastInsertedRowID
             if roll.id == nil { roll.id = db.lastInsertedRowID }
+            guard let id = roll.id else { throw RollStoreError.insertNoID("rolls") }
+            try db.execute(
+                sql: "UPDATE rolls SET shelf_order = ? WHERE id = ?",
+                arguments: [nextOrder, id]
+            )
         }
         guard let id = roll.id else {
             throw RollStoreError.insertNoID("rolls")
@@ -329,8 +345,27 @@ nonisolated final class RollStore: @unchecked Sendable {
         }
     }
 
+    /// 仅胶卷架使用用户排序；同步、导出等其他调用方保留 listRolls 的 id 顺序。
+    func listRollsForShelf() throws -> [Roll] {
+        try dbPool.read { db in
+            try Roll.order(Column("shelf_order"), Column("id").desc).fetchAll(db)
+        }
+    }
+
     func updateRoll(_ roll: Roll) throws {
         try dbPool.write { db in try roll.update(db) }
+    }
+
+    /// 一次事务保存完整顺序；任一数据库错误都会回滚整批修改。
+    func updateShelfOrder(orderedRollIDs: [Int64]) throws {
+        try dbPool.write { db in
+            for (index, id) in orderedRollIDs.enumerated() {
+                try db.execute(
+                    sql: "UPDATE rolls SET shelf_order = ? WHERE id = ?",
+                    arguments: [index, id]
+                )
+            }
+        }
     }
 
     // MARK: - frames
@@ -507,6 +542,24 @@ nonisolated final class RollStore: @unchecked Sendable {
     func deleteRendered(_ name: String) {
         try? fm.removeItem(at: renderedDirectory.appendingPathComponent(name))
         try? PhotoStore.fullSync(directory: renderedDirectory)
+    }
+
+    // MARK: - 整卷删除（胶卷架长按/左滑删除，2026-10-26 用户要求）
+
+    /// 删除整卷：develop_tasks + frames + rolls 行同一事务删除。
+    /// 返回需要落盘清理的成片文件名与照片 UUID（照片文件在独立 PhotoStore，
+    /// 跨库外键由会话层协调删除；个别文件删除失败由各库 recover() 兜底清孤儿）。
+    @discardableResult
+    func deleteRoll(rollID: Int64) throws -> (renderedNames: [String], photoIDs: [String]) {
+        try dbPool.write { db in
+            let frames = try Frame.filter(Column("roll_id") == rollID).fetchAll(db)
+            let renderedNames = frames.compactMap(\.renderedPath)
+            let photoIDs = frames.compactMap(\.photoID)
+            _ = try DevelopTask.filter(Column("roll_id") == rollID).deleteAll(db)
+            _ = try Frame.filter(Column("roll_id") == rollID).deleteAll(db)
+            _ = try Roll.filter(Column("id") == rollID).deleteAll(db)
+            return (renderedNames, photoIDs)
+        }
     }
 
     // MARK: - 启动恢复

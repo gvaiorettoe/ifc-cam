@@ -6,14 +6,25 @@
 //  底部「＋导入真实胶卷」。
 //  胶卷架为整页大格子柜（5 列 × 3 行一整架，格子连通一体；卷按顺序入格、空格留空），
 //  罐体为圆柱纸标罐（长高比 1.71、卷名随柱面弯曲），点选先取出、片头向右甩出再导航。
-//  减少动态效果跳过位移；长按多选/拖动排序（Web G1 修订 #3）仍待专项。
-//  底片可见性：拍摄中/冲扫中的卷只显示卷名/日期/计数/状态（决策 #30）。
+//  每 15 卷一页，左右滑动翻页；原生拖拽可移到当前页任意格位并持久化，保留长按删除。
+//  减少动态效果跳过位移；底片可见性：拍摄中/冲扫中的卷只显示卷名/日期/计数/状态（决策 #30）。
 //  导入（D4/D5②/D9 + W5）：系统 PhotosPicker 免授权多选 → ImportRollSheet 表单，
 //  引擎见 Store/ImportEngine.swift（排序/验证/草稿续导/负片翻正/失联占位）。
 //
 
 import PhotosUI
 import SwiftUI
+
+enum ShelfPaging {
+    static func pageCount(for itemCount: Int, capacity: Int) -> Int {
+        guard itemCount > 0, capacity > 0 else { return 1 }
+        return (itemCount + capacity - 1) / capacity
+    }
+
+    static func clampedPage(_ page: Int, itemCount: Int, capacity: Int) -> Int {
+        max(0, min(page, pageCount(for: itemCount, capacity: capacity) - 1))
+    }
+}
 
 struct ShelfView: View {
     @Environment(RollLibrary.self) private var library
@@ -32,12 +43,20 @@ struct ShelfView: View {
     @State private var importContext: ImportSheetContext?
     @State private var resumeDraft: ImportDraft?
     @State private var showResumePrompt = false
+    /// 待删除确认的卷（长按/左滑 → 确认弹层）。
+    @State private var pendingDelete: Roll?
+    @State private var shelfPage = 0
+    @State private var dropTarget: Int?
 
     /// 一整架的容量：5 列 × 3 行，一页就一整个大架子。
     private let cabinetCapacity = 15
 
     private var filtered: [Roll] {
         library.rolls(matching: query, in: scope)
+    }
+
+    private var pageCount: Int {
+        ShelfPaging.pageCount(for: filtered.count, capacity: cabinetCapacity)
     }
 
     var body: some View {
@@ -65,8 +84,27 @@ struct ShelfView: View {
                 scope = .developed
             }
         }
-        .onChange(of: scope) { cancelExtraction() }
-        .onChange(of: query) { cancelExtraction() }
+        .onChange(of: scope) {
+            cancelExtraction()
+            shelfPage = 0
+            dropTarget = nil
+        }
+        .onChange(of: query) {
+            cancelExtraction()
+            shelfPage = 0
+            dropTarget = nil
+        }
+        .onChange(of: shelfPage) {
+            cancelExtraction()
+            dropTarget = nil
+        }
+        .onChange(of: pageCount) {
+            shelfPage = ShelfPaging.clampedPage(
+                shelfPage,
+                itemCount: filtered.count,
+                capacity: cabinetCapacity
+            )
+        }
         .onDisappear(perform: cancelExtraction)
         .onChange(of: importPicks) { _, picks in
             // 选图完成：立即建草稿开表单（暂存相在表单内逐张推进，杀进程可续导）
@@ -104,6 +142,25 @@ struct ShelfView: View {
             }
         } message: {
             Text("import.resumeBody")
+        }
+        // 删除确认（长按/左滑共用）：再次点「删除」才真正执行
+        .confirmationDialog(
+            "shelf.deleteRollTitle",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { roll in
+            Button("shelf.deleteRoll", role: .destructive) {
+                try? library.deleteRoll(rollID: roll.requireID)
+                pendingDelete = nil
+            }
+            .accessibilityIdentifier("shelf.deleteConfirm")
+            Button("common.cancel", role: .cancel) {}
+        } message: { roll in
+            Text("shelf.deleteRollMessage \(roll.name)")
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -182,33 +239,46 @@ struct ShelfView: View {
     }
 
     private var shelfCabinets: some View {
-        ScrollView {
-            VStack(spacing: 28) {
-                ForEach(
-                    Array(stride(from: 0, to: filtered.count, by: cabinetCapacity)),
-                    id: \.self
-                ) { start in
-                    cabinetSection(start: start)
+        TabView(selection: $shelfPage) {
+            ForEach(0..<pageCount, id: \.self) { page in
+                ScrollView {
+                    cabinetSection(start: page * cabinetCapacity)
+                        .padding(.horizontal, 10)
+                        .padding(.top, 10)
+                        .padding(.bottom, pageCount > 1 ? 36 : 10)
                 }
+                .scrollIndicators(.hidden)
+                .tag(page)
+                .accessibilityIdentifier("shelf.page.\(page)")
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
         }
+        .tabViewStyle(.page(indexDisplayMode: pageCount > 1 ? .automatic : .never))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("shelf.pager")
     }
 
     private func cabinetSection(start: Int) -> some View {
         FilmCabinetGrid(columns: 5, rows: 3) { index, canWidth in
             let rollIndex = start + index
             if rollIndex < filtered.count {
-                rollCell(filtered[rollIndex], canWidth: canWidth)
+                shelfSlot(at: rollIndex) {
+                    rollCell(filtered[rollIndex], index: rollIndex, canWidth: canWidth)
+                }
             } else {
-                ShelfCubbyCell(stock: nil, canWidth: canWidth)
+                shelfSlot(at: rollIndex) {
+                    ShelfCubbyCell(stock: nil, canWidth: canWidth)
+                }
+                .accessibilityElement()
+                .accessibilityHidden(false)
+                .accessibilityLabel(Text("shelf.emptySlot"))
+                .accessibilityIdentifier("shelf.slot.\(rollIndex)")
             }
         }
     }
 
-    private func rollCell(_ roll: Roll, canWidth: CGFloat) -> some View {
-        Button {
+    @ViewBuilder
+    private func rollCell(_ roll: Roll, index: Int, canWidth: CGFloat) -> some View {
+        let cell = Button {
             open(roll)
         } label: {
             ShelfCubbyCell(
@@ -223,13 +293,110 @@ struct ShelfView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("shelf.rollLink")
+        // 长按 → 删除（原生 contextMenu；冲扫中的卷不可删）
+        .contextMenu {
+            if roll.status != "developing" {
+                Button(role: .destructive) {
+                    pendingDelete = roll
+                } label: {
+                    Label("shelf.deleteRoll", systemImage: "trash")
+                }
+                .accessibilityIdentifier("shelf.deleteRoll")
+            }
+        }
+
+        if query.isEmpty {
+            cell
+                .draggable(String(roll.requireID))
+                .accessibilityAction(named: Text("shelf.moveEarlier")) {
+                    moveWithAccessibility(roll, from: index, to: index - 1)
+                }
+                .accessibilityAction(named: Text("shelf.moveLater")) {
+                    moveWithAccessibility(roll, from: index, to: index + 1)
+                }
+                .accessibilityLabel(Text(roll.name))
+                .accessibilityIdentifier("shelf.rollLink")
+        } else {
+            cell
+                .accessibilityLabel(Text(roll.name))
+                .accessibilityIdentifier("shelf.rollLink")
+        }
+    }
+
+    /// 系统拖拽/放置，兼容当前 iOS 17.6 部署目标：
+    /// https://developer.apple.com/documentation/swiftui/view/dropdestination(for:action:istargeted:)
+    @ViewBuilder
+    private func shelfSlot<Content: View>(at index: Int,
+                                          @ViewBuilder content: () -> Content) -> some View {
+        let slot = content()
+        if query.isEmpty {
+            slot
+                .dropDestination(for: String.self) { items, _ in
+                    performDrop(items, at: index)
+                } isTargeted: { targeted in
+                    updateDropTarget(targeted, at: index)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(dropTarget == index ? Color.accentColor : Color.clear, lineWidth: 2)
+                }
+        } else {
+            slot
+        }
+    }
+
+    private func performDrop(_ items: [String], at destination: Int) -> Bool {
+        defer { dropTarget = nil }
+        guard let payload = items.first, let rollID = Int64(payload) else { return false }
+        do {
+            return try library.moveRoll(rollID: rollID, to: destination, in: scope)
+        } catch {
+            return false
+        }
+    }
+
+    private func updateDropTarget(_ targeted: Bool, at index: Int) {
+        if targeted {
+            guard dropTarget != index else { return }
+            dropTarget = index
+            IFCHaptics.selection(enabled: settings.haptics)
+        } else if dropTarget == index {
+            dropTarget = nil
+        }
+    }
+
+    private func moveWithAccessibility(_ roll: Roll, from index: Int, to destination: Int) {
+        guard destination >= 0, destination < filtered.count else { return }
+        if performDrop([String(roll.requireID)], at: destination) {
+            IFCHaptics.selection(enabled: settings.haptics)
+        }
     }
 
     private var rollList: some View {
         List(filtered, id: \.id) { roll in
             rollLink(roll) {
                 RollRow(roll: roll, stock: library.stock(for: roll))
+            }
+            // 左滑 → 红色删除（swipeActions，Apple 标准交互）；长按同样可删（contextMenu）
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if roll.status != "developing" {
+                    Button(role: .destructive) {
+                        pendingDelete = roll
+                    } label: {
+                        Label("shelf.deleteRoll", systemImage: "trash")
+                    }
+                    .accessibilityIdentifier("shelf.deleteRow")
+                }
+            }
+            .contextMenu {
+                if roll.status != "developing" {
+                    Button(role: .destructive) {
+                        pendingDelete = roll
+                    } label: {
+                        Label("shelf.deleteRoll", systemImage: "trash")
+                    }
+                    .accessibilityIdentifier("shelf.deleteRoll")
+                }
             }
         }
         .listStyle(.plain)

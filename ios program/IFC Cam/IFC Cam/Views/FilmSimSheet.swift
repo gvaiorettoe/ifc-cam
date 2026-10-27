@@ -3,8 +3,7 @@
 //  IFC Cam
 //
 //  普通模式胶片模拟浮层（对齐 Web normal.js openFilmSheet）：
-//  胶卷横排（罐体 + 卷名 + 选中态），点选后才启动实时滤镜预览；
-//  选择器无「无滤镜」项——换/去滤镜事后在详情页做（Web 端同款取舍）。
+//  首项无滤镜（原图），随后胶卷横排（罐体 + 卷名 + 选中态）；关闭后才装配预览。
 //
 
 import SwiftUI
@@ -12,7 +11,7 @@ import SwiftUI
 struct FilmSimSheet: View {
     /// 当前选中卷（高亮描边）；nil = 无滤镜。
     let selectedID: String?
-    let onSelect: (FilmStock) -> Void
+    let onSelect: (FilmStock?) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -20,6 +19,32 @@ struct FilmSimSheet: View {
         NavigationStack {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 16) {
+                    Button {
+                        onSelect(nil)
+                        dismiss()
+                    } label: {
+                        VStack(spacing: 8) {
+                            BlankFilmCanView(width: 76)
+                            Text("camera.noFilter")
+                                .font(.caption2)
+                                .foregroundStyle(.primary)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.85)
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(5)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(
+                                    selectedID == nil ? Color.primary : Color.clear,
+                                    lineWidth: 2
+                                )
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selectedID == nil ? .isSelected : [])
+                    .accessibilityIdentifier("filmSim.noFilter")
+
                     ForEach(FilmStock.allStocks) { stock in
                         Button {
                             onSelect(stock)
@@ -36,7 +61,7 @@ struct FilmSimSheet: View {
                             .overlay {
                                 RoundedRectangle(cornerRadius: 10)
                                     .strokeBorder(
-                                        stock.id == selectedID ? Color.accentColor : Color.clear,
+                                        stock.id == selectedID ? Color.primary : Color.clear,
                                         lineWidth: 2
                                     )
                             }
@@ -61,6 +86,10 @@ struct FilmSimSheet: View {
     }
 }
 
-#Preview {
+#Preview("有滤镜") {
     FilmSimSheet(selectedID: "nuanyang400") { _ in }
+}
+
+#Preview("无滤镜") {
+    FilmSimSheet(selectedID: nil) { _ in }
 }

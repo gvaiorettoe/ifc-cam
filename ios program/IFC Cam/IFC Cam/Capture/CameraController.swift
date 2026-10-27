@@ -162,8 +162,9 @@ final class CameraController: NSObject, ObservableObject {
     /// 实况拍摄暂存（只在 sessionQueue 上读写）：照片数据与配对 mov 临时地址。
     nonisolated(unsafe) private var pendingPhoto: CapturedPhoto?
     nonisolated(unsafe) private var pendingLiveMovieURL: URL?
-    /// 当前相机输入设备（配置时记录，仅 sessionQueue 访问），用于曝光补偿。
+    /// 当前相机输入设备与输入（仅 sessionQueue 访问），用于曝光补偿和前后摄切换。
     nonisolated(unsafe) private var videoDevice: AVCaptureDevice?
+    nonisolated(unsafe) private var videoInput: AVCaptureDeviceInput?
     private var isConfigured = false
 
     @Published private(set) var isRunning = false
@@ -173,6 +174,15 @@ final class CameraController: NSObject, ObservableObject {
     /// 变焦能力分组与当前倍数（分组胶囊 / 双指缩放 / Camera Control 滑动共用同一状态）。
     @Published private(set) var zoomCapability: ZoomCapability?
     @Published private(set) var zoomFactor: Double = 1
+    @Published private(set) var cameraPosition: AVCaptureDevice.Position = .back
+    @Published private(set) var canSwitchCamera = false
+    @Published private(set) var isSwitchingCamera = false
+    var hapticsEnabled = true
+    /// 自定义 Camera Control 仅在 sessionQueue 上读写；AnyObject 避免向低系统版本暴露新类型。
+    nonisolated(unsafe) private var cameraZoomControl: AnyObject?
+    nonisolated(unsafe) private var cameraPositionControl: AnyObject?
+    /// Camera Control 全屏时隐藏应用内重复的焦段与镜头浮层。
+    @Published private(set) var isSystemControlPresented = false
     /// videoZoomFactor KVO：系统控件（Camera Control 滑动）驱动时把倍数同步回界面。
     nonisolated(unsafe) private var zoomObservation: NSKeyValueObservation?
 
@@ -210,6 +220,7 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 session.addInput(input)
                 videoDevice = device
+                videoInput = input
 
                 guard session.canAddOutput(photoOutput) else {
                     cont.resume(returning: "无法配置照片输出")
@@ -255,17 +266,16 @@ final class CameraController: NSObject, ObservableObject {
                 #if DEBUG
                 print("[CameraController] zoom diag: constituents=\(device.constituentDevices.map(\.deviceType.rawValue)) switchOver=\(device.virtualDeviceSwitchOverVideoZoomFactors) min=\(device.minAvailableVideoZoomFactor) main=\(capability.mainFactor) setTo=\(device.videoZoomFactor)")
                 #endif
+                let position = device.position
+                let canSwitch = Self.bestCamera(for: .front) != nil
                 Task { @MainActor in
                     self.zoomCapability = capability
                     self.zoomFactor = 1
+                    self.cameraPosition = position
+                    self.canSwitchCamera = canSwitch
                 }
                 observeZoomFactor(device: device)
-                if #available(iOS 18.0, *) {
-                    let zoomSlider = AVCaptureSystemZoomSlider(device: device)
-                    if session.canAddControl(zoomSlider) {
-                        session.addControl(zoomSlider)
-                    }
-                }
+                configureCaptureControls(for: device)
                 cont.resume(returning: nil)
             }
         }
@@ -273,6 +283,74 @@ final class CameraController: NSObject, ObservableObject {
             lastError = errorMessage
         } else {
             isConfigured = true
+        }
+    }
+
+    /// Camera Control 的变焦仅覆盖真实焦段；前后摄由有图标和文字的独立 picker 明确选择。
+    /// Apple 的公开 AVCaptureSlider 只能给整条控件一个 symbol，不能给末端档位单独加前摄图标。
+    /// https://developer.apple.com/documentation/avfoundation/enhancing-your-app-experience-with-the-camera-control
+    /// Apple 开源示例中的切换控件图标：https://github.com/apple/ml-fastvlm/blob/main/app/Video/CameraControlsView.swift
+    nonisolated private func configureCaptureControls(for device: AVCaptureDevice) {
+        guard #available(iOS 18.0, *) else { return }
+        for control in session.controls {
+            session.removeControl(control)
+        }
+        cameraZoomControl = nil
+        cameraPositionControl = nil
+        guard session.supportsControls else { return }
+        session.setControlsDelegate(self, queue: sessionQueue)
+
+        let capability = Self.makeZoomCapability(device: device)
+        if capability.mainFactor != 1 {
+            let slider = AVCaptureSlider(
+                String(localized: "camera.zoom"),
+                symbolName: "plusminus.magnifyingglass",
+                in: Float(capability.switchOverFactors.first ?? 1)...Float(capability.maxFactor)
+            )
+            slider.localizedValueFormat = "%@×"
+            slider.prominentValues = capability.allAnchors.map { Float($0) }
+            slider.value = Float(capability.clamp(Double(device.videoZoomFactor) / capability.mainFactor))
+            slider.setActionQueue(sessionQueue) { [weak self, weak slider] value in
+                guard let self, let slider,
+                      self.videoDevice === device, self.cameraZoomControl === slider else { return }
+                self.applyCameraControlZoom(value, device: device, capability: capability)
+            }
+            if session.canAddControl(slider) {
+                cameraZoomControl = slider
+                session.addControl(slider)
+            }
+        } else {
+            let zoomSlider = AVCaptureSystemZoomSlider(device: device)
+            if session.canAddControl(zoomSlider) {
+                session.addControl(zoomSlider)
+            }
+        }
+        guard Self.bestCamera(for: device.position == .back ? .front : .back) != nil else { return }
+        let picker = AVCaptureIndexPicker(
+            String(localized: "camera.switchPosition"),
+            symbolName: "arrow.triangle.2.circlepath.camera.fill",
+            localizedIndexTitles: [String(localized: "camera.back"), String(localized: "camera.front")]
+        )
+        picker.selectedIndex = device.position == .front ? 1 : 0
+        picker.setActionQueue(sessionQueue) { [weak self, weak picker] selectedIndex in
+            guard let self, let picker,
+                  self.videoDevice === device, self.cameraPositionControl === picker else { return }
+            let currentIndex = device.position == .front ? 1 : 0
+            guard selectedIndex != currentIndex else { return }
+            picker.isEnabled = false
+            Task { @MainActor [weak self, weak picker] in
+                guard let self else { return }
+                let switched = await self.switchCamera()
+                self.sessionQueue.async { [weak self, weak picker] in
+                    guard let self, let picker, self.cameraPositionControl === picker else { return }
+                    picker.isEnabled = true
+                    if !switched { picker.selectedIndex = currentIndex }
+                }
+            }
+        }
+        if session.canAddControl(picker) {
+            cameraPositionControl = picker
+            session.addControl(picker)
         }
     }
 
@@ -303,6 +381,7 @@ final class CameraController: NSObject, ObservableObject {
     func stop() {
         UIDevice.current.endGeneratingDeviceOrientationNotifications()
         stopMotionUpdates()
+        isSystemControlPresented = false
         sessionQueue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
             self.session.stopRunning()
@@ -395,9 +474,86 @@ final class CameraController: NSObject, ObservableObject {
 
     // MARK: - 变焦（真实镜头分组 + 数码变焦，决策 D3）
 
+    /// 前后摄在同一串行会话中切换；拍摄中或新输入不可用时保持原镜头。
+    @discardableResult
+    func switchCamera() async -> Bool {
+        guard canSwitchCamera, !isSwitchingCamera else { return false }
+        isSwitchingCamera = true
+        defer { isSwitchingCamera = false }
+        return await withCheckedContinuation { cont in
+            sessionQueue.async { [self] in
+                guard let oldInput = videoInput,
+                      let oldDevice = videoDevice,
+                      photoContinuation == nil else {
+                    cont.resume(returning: false)
+                    return
+                }
+                let targetPosition: AVCaptureDevice.Position = oldDevice.position == .back ? .front : .back
+                guard let device = Self.bestCamera(for: targetPosition),
+                      let input = try? AVCaptureDeviceInput(device: device) else {
+                    cont.resume(returning: false)
+                    return
+                }
+
+                session.beginConfiguration()
+                defer { session.commitConfiguration() }
+                session.removeInput(oldInput)
+                guard session.canAddInput(input) else {
+                    session.addInput(oldInput)
+                    configureCaptureControls(for: oldDevice)
+                    cont.resume(returning: false)
+                    return
+                }
+                session.addInput(input)
+                videoInput = input
+                videoDevice = device
+
+                let capability = Self.makeZoomCapability(device: device)
+                do {
+                    try device.lockForConfiguration()
+                    device.videoZoomFactor = capability.mainFactor
+                    device.setExposureTargetBias(0)
+                    device.unlockForConfiguration()
+                } catch {
+                    Task { @MainActor in self.lastError = "切换后变焦设置失败：\(error.localizedDescription)" }
+                }
+                configureCaptureControls(for: device)
+                observeZoomFactor(device: device)
+                let position = device.position
+                let canSwitch = Self.bestCamera(for: oldDevice.position) != nil
+                Task { @MainActor in
+                    self.cameraPosition = position
+                    self.zoomCapability = capability
+                    self.zoomFactor = 1
+                    self.exposureBias = 0
+                    self.canSwitchCamera = canSwitch
+                    IFCHaptics.selection(enabled: self.hapticsEnabled)
+                }
+                cont.resume(returning: true)
+            }
+        }
+    }
+
+    nonisolated private static func bestCamera(for position: AVCaptureDevice.Position) -> AVCaptureDevice? {
+        switch position {
+        case .front:
+            for deviceType in [AVCaptureDevice.DeviceType.builtInWideAngleCamera,
+                               .builtInTrueDepthCamera] {
+                if let device = AVCaptureDevice.default(deviceType, for: .video, position: .front) {
+                    return device
+                }
+            }
+            return nil
+        case .back:
+            return bestBackCamera()
+        default:
+            return nil
+        }
+    }
+
     /// 后置虚拟多摄优先：三摄 → 双摄广角（含超广）→ 双摄 → 单广角。
     /// 虚拟设备暴露镜头切换点，变焦倍数在切换点间平滑过渡（光学），之外为数码裁切。
-    private static func bestBackCamera() -> AVCaptureDevice? {
+    nonisolated private static func bestBackCamera() -> AVCaptureDevice? {
         for deviceType in [AVCaptureDevice.DeviceType.builtInTripleCamera,
                            .builtInDualWideCamera,
                            .builtInDualCamera,
@@ -485,15 +641,39 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
+    /// 自定义滑杆回调已在 sessionQueue；按主摄等效坐标转换后更新真实镜头。
+    nonisolated private func applyCameraControlZoom(
+        _ value: Float, device: AVCaptureDevice, capability: ZoomCapability
+    ) {
+        let target = capability.clamp(Double(value)) * capability.mainFactor
+        guard abs(Double(device.videoZoomFactor) - target) > 0.0001 else { return }
+        do {
+            try device.lockForConfiguration()
+            device.videoZoomFactor = target
+            device.unlockForConfiguration()
+        } catch {
+            Task { @MainActor in self.lastError = "变焦设置失败：\(error.localizedDescription)" }
+        }
+    }
+
     /// KVO 同步：Camera Control 滑动 / 系统控件直接改 videoZoomFactor 时回写界面状态
     /// （设备倍数 ÷ mainFactor 归一化）。
-    private func observeZoomFactor(device: AVCaptureDevice) {
+    nonisolated private func observeZoomFactor(device: AVCaptureDevice) {
         zoomObservation?.invalidate()
         zoomObservation = device.observe(\.videoZoomFactor, options: [.new]) { [weak self] _, change in
             guard let value = change.newValue else { return }
             Task { @MainActor in
                 guard let self, let capability = self.zoomCapability else { return }
                 self.zoomFactor = value / capability.mainFactor
+            }
+            self?.sessionQueue.async { [weak self] in
+                guard let self, self.videoDevice === device else { return }
+                if #available(iOS 18.0, *), let slider = self.cameraZoomControl as? AVCaptureSlider {
+                    let zoom = Float(Double(value) / Self.makeZoomCapability(device: device).mainFactor)
+                    if abs(slider.value - zoom) > 0.0001 {
+                        slider.value = zoom
+                    }
+                }
             }
         }
     }
@@ -555,6 +735,23 @@ final class CameraController: NSObject, ObservableObject {
         default:
             return false
         }
+    }
+}
+
+@available(iOS 18.0, *)
+extension CameraController: AVCaptureSessionControlsDelegate {
+    nonisolated func sessionControlsDidBecomeActive(_ session: AVCaptureSession) {}
+
+    nonisolated func sessionControlsWillEnterFullscreenAppearance(_ session: AVCaptureSession) {
+        Task { @MainActor in self.isSystemControlPresented = true }
+    }
+
+    nonisolated func sessionControlsWillExitFullscreenAppearance(_ session: AVCaptureSession) {
+        Task { @MainActor in self.isSystemControlPresented = false }
+    }
+
+    nonisolated func sessionControlsDidBecomeInactive(_ session: AVCaptureSession) {
+        Task { @MainActor in self.isSystemControlPresented = false }
     }
 }
 

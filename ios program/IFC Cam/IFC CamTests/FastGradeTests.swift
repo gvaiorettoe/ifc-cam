@@ -136,16 +136,20 @@ struct FastGradeTests {
 
         var flat = try loadBundledProfile("nuanyang400", grainDisabled: true)
         flat.curve = [SIMD2(0, 0.5), SIMD2(1, 0.5)]
-        let identityLUT = try loadBundledLUT(flat.lutFile!)
+        let lut = try loadBundledLUT(flat.lutFile!)
         let safe = try FastDevelop.process(
             width: w, height: h, rgb8: rgb, originalData: data,
-            configuration: .init(profile: flat, lut: identityLUT, ev: 0, seed: baselineSeed),
+            configuration: .init(profile: flat, lut: lut, ev: 0, seed: baselineSeed),
             renderer: renderer)
         #expect(safe.status == .safeProfile)
         #expect(safe.qcReasons.allSatisfy { $0.contains("输出异常平坦") })
-        // 安全配方（恒等曲线 + 恒等占位 LUT）输出 ≈ 原图
-        let safeStats = compareRGB8(Self.stripRGBA(safe.rgba8), rgb)
-        #expect(safeStats.meanAbsDiff <= 1.0, "safe_profile 应≈原图，mean |Δ| \(safeStats.meanAbsDiff)")
+        // 安全配方去除曲线和 EV，但保留 LUT；快路径应对齐同一语义的 CPU 参考。
+        let expected = Pipeline.process(
+            FloatImage(width: w, height: h, rgb8: rgb),
+            configuration: .init(profile: flat, lut: lut, ev: 0, seed: baselineSeed))
+        #expect(expected.status == .safeProfile)
+        let safeStats = compareRGB8(Self.stripRGBA(safe.rgba8), expected.image.quantizedRGB8())
+        #expect(safeStats.meanAbsDiff <= 1.0, "safe_profile 应对齐 CPU 参考，mean |Δ| \(safeStats.meanAbsDiff)")
 
         let constantLUT = LUT3D(size: 2, data: [Float](repeating: 0.5, count: 2 * 2 * 2 * 3))
         let dead = try FastDevelop.process(

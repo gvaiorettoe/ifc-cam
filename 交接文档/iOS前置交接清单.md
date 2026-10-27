@@ -54,3 +54,26 @@ QC 回退顺序：完整 → 去光晕/颗粒 → 安全配方（仅 LUT）→ �
 - 胶卷架长按进入多选，继续拖动移动所选胶卷；点击增减选择，“前移/后移”是拖动的无障碍替代。Web 排序存本浏览器 `shelf.order`；iOS 须落本地数据库，不能把浏览器存储当跨设备同步。跨页排序可切换列表或使用前移/后移。
 - 格式兼容新增待办 `G1-FMT1`（LUT）和 `G1-FMT2`（照片），细分步骤与验收矩阵在计划 G；**2026-10-20 已完成**：矩阵见 `交接文档/格式支持矩阵.md`，`.3dl` 已入库、`.cube` 变体兼容、照片 EXIF 转正与导入整体回滚；iOS 侧 UTType 与 HEIC/RAW 验证列入 iOS 完整版。
 - 回忆功能的进一步演进（那年今日/手动回忆/持久化+seen 状态/Union-Find 聚类/收藏比例制/Ken Burns 幻灯片）经 2026-10-20 开源调研（Immich、phash-dedup、auto-curation 笔记）后**整体划入 iOS 完整版统一设计**，条目在《待办清单》阶段 2；Web 端现行 `app/api/memories.py` 为行为基线。
+
+## 2026-10-27：首发三卷真实 LUT
+
+上方 2026-10-20 的「恒等占位事实」保留为历史记录，不再描述当前文件。本次仅替换三款首发卷的 LUT；卷名、ISO、YAML 曲线、颗粒、光晕和 EV 参数均未改动。
+
+| 胶卷 | 来源素材 | 当前 LUT |
+| --- | --- | --- |
+| `nuanyang400` | `0.1.0 lut/林馆长lightwarm暖调709.cube` | 33³ |
+| `qingri100` | `0.1.0 lut/林馆长coolstyle清新-709.cube` | 33³ |
+| `moji400` | `LUT合集/苹果709专用/胶片质感/CV2-胶片质感-柯达_Tri-X_BW.cube` | 65³ 经现有转换函数三线性重采样为 64³；所有节点 R=G=B |
+
+转换复用 `scripts/convert_lab_luts.py` 的解析、重采样、数值截断与写出函数，无新增依赖。`data/luts/` 与 `ios program/IFC Cam/IFC Cam/Resources/Films/` 同名文件逐字节一致；真机 Debug 构建包内三份 LUT 的 SHA-256 也已逐一核对一致。
+
+已实际重跑 `scripts/build_ios_reference.py`、`scripts/build_ios_reference_nograin.py` 和 `scripts/dump_lut_baseline.py`，更新完整成片、无颗粒与 LUT 数值基准。验证结果：
+
+- Python：`tests` **153 passed**；`server/tests` **31 passed**。
+- iOS 模拟器：全套 `IFC CamTests` **313 项 / 59 套件通过**；LUT 定向 **17 项通过**；普通模式无滤镜与取消选择 **2 项 UI 测试通过**。
+- 30 张无颗粒基准图与 iOS 对照全部通过：nuanyang400 最差 mean |Δ| = 0.00004069（uint8），最大单像素差 1，最大分通道均值差 0.00012208；qingri100、moji400 均为 0。容差仍为 mean |Δ| ≤ 2、分通道均值差 < 0.5。
+- 安全回退测试已按真实契约修正为「恒等曲线 + 无 EV + 仅 LUT」，对照 CPU/GPU 同语义输出，不再假设原图直通；恒等路径改用合成 LUT。生产回退逻辑未修改。首轮 Live Photo 测试遇既有模拟器解码错误 -11821/-16977，完整套件重跑通过。
+
+真机构建与签名校验已成功；本次记录时手机处于 unavailable，尚未完成此版本的安装与主观色调复核。合成图和模拟器结果不替代真机实拍、肤色与观感验收。
+
+**安装更新（2026-10-27 14:40）：** 设备已恢复为 available (paired)，`BUILD SUCCEEDED`、签名校验、`devicectl install` 与启动均成功。真机当前显示普通模式「暖色 400」实时取景，未出现滤镜加载错误；截图见 `tmp_verify/device/current-ifccam.png`。未使用清库测试夹具。日光 100、黑白 400 的实际观感仍待切换样片复核。
