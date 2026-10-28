@@ -8,9 +8,8 @@
 //    itemIdentifier（PHAsset local id）字典序；再回退选择序号——三级全确定性。
 //  - 可读后封卷：全部选中图先经 CGImageSource 缩略验证可解码，任何一张失败
 //    指名报出，由界面层给重试/跳过/取消；全部可读才建卷。
-//  - 负片翻拍自动翻正（D4）：NegativeInversion.looksLikeNegative 命中 → invert
-//    （片基归一化）出正片作展示文件；原图字节永不动（铁律），展示文件落 rendered/。
-//    判定逐帧记录进 qcReasons（import:negative-inverted / import:as-is）。
+//  - 手动翻正（2026-10-28）：不自动识别负片；仅为用户选定的照片生成正片展示副本。
+//    原图字节永不动（铁律），展示文件落 rendered/，选择逐帧记录进 qcReasons。
 //  - 草稿暂存：Documents/imports/draft-<id>/ 下 draft.json 清单 + 已暂存文件，
 //    逐张落盘后更新清单；杀进程重启可续导（界面层提供继续/放弃）。
 //  - 失联占位（D5②）：itemIdentifier 作为溯源随帧/草稿持久化；续导时无暂存字节
@@ -40,9 +39,9 @@ struct ImportDraftItem: Codable, Sendable, Equatable, Identifiable {
     var exifDate: Date?
     /// 暂存原图文件名（草稿目录内）；nil = 未暂存（占位槽）。
     var originalFileName: String?
-    /// 暂存展示文件名（负片已翻正）；nil 同上。
+    /// 暂存展示文件名（原样或用户选择翻正）；nil 同上。
     var displayFileName: String?
-    /// 负片翻正判定记录。
+    /// 用户是否选择为此照片生成翻正展示副本。
     var negative: Bool
     var width: Int
     var height: Int
@@ -66,13 +65,62 @@ struct ImportDraftItem: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
+enum ImportFrameSize: String, Codable, CaseIterable, Identifiable, Sendable {
+    case full, twin, panoramic, square, nikon
+    var id: String { rawValue }
+}
+
+struct ImportArchiveMetadata: Codable, Sendable, Equatable {
+    var stockID: String
+    var frameSize: ImportFrameSize
+    var filmInfo: String
+    var camera: String
+    var lens: String
+    var meteringISO: Int?
+    var shootStartedAt: Date?
+    var shootEndedAt: Date?
+    var shootLocation: String
+    var devProcess: String
+    var devMachine: String
+    var devLab: String
+    var labCompletedAt: Date?
+    var notes: String
+
+    init(stockID: String = "kodak-portra-400") {
+        self.stockID = stockID
+        self.frameSize = .full
+        self.filmInfo = ""
+        self.camera = ""
+        self.lens = ""
+        self.meteringISO = nil
+        self.shootStartedAt = nil
+        self.shootEndedAt = nil
+        self.shootLocation = ""
+        self.devProcess = RealFilmCatalog.all.first { $0.id == stockID }?.process ?? "C-41"
+        self.devMachine = ""
+        self.devLab = ""
+        self.labCompletedAt = nil
+        self.notes = ""
+    }
+
+    var stock: RealFilmSpec? {
+        RealFilmCatalog.all.first { $0.id == stockID }
+    }
+
+    var hasValidDateRange: Bool {
+        guard let shootStartedAt, let shootEndedAt else { return true }
+        return shootEndedAt >= shootStartedAt
+    }
+}
+
 /// 导入草稿清单（draft.json）。全部槽位 staged 方可封卷。
 struct ImportDraft: Codable, Sendable, Equatable {
     var id: String
     var name: String
-    var format: String          // full | twin
+    var format: String          // 仅 full | twin 影响画格配对；其它尺寸存 metadata.frameSize
     var items: [ImportDraftItem]
     var createdAt: Date
+    var metadata: ImportArchiveMetadata
 
     init(id: UUID = UUID(), name: String, format: FilmFormat, items: [ImportDraftItem]) {
         self.id = id.uuidString
@@ -80,6 +128,22 @@ struct ImportDraft: Codable, Sendable, Equatable {
         self.format = format.rawValue
         self.items = items
         self.createdAt = .now
+        self.metadata = ImportArchiveMetadata()
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, format, items, createdAt, metadata
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        format = try container.decode(String.self, forKey: .format)
+        items = try container.decode([ImportDraftItem].self, forKey: .items)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        metadata = try container.decodeIfPresent(ImportArchiveMetadata.self, forKey: .metadata)
+            ?? ImportArchiveMetadata()
     }
 
     var stagedCount: Int { items.filter(\.isStaged).count }
@@ -101,6 +165,8 @@ enum ImportEngineError: Error, Equatable {
     case incompleteDraft(slots: [Int])
     /// 草稿目录残缺（清单在、文件不在）。
     case missingStagedFile(String)
+    /// 拍摄结束时间早于开始时间。
+    case invalidDateRange
 }
 
 // MARK: - ImportEngine
@@ -111,8 +177,7 @@ nonisolated final class ImportEngine: @unchecked Sendable {
     static let hardPhotoCap = 200
     /// 画幅预设：整格 36 格；半格 36 格（72 张）。
     static let presetCells = 36
-    /// 负片判定的降采样尺寸 / 翻正输入上限（控制内存；原图字节始终完整保留）。
-    static let detectionPixelSize = 256
+    /// 手动翻正输入上限（控制内存；原图字节始终完整保留）。
     static let inversionMaxPixelSize = 2048
 
     let directory: URL
@@ -173,17 +238,12 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         }
     }
 
-    /// 负片判定 + 必要时翻正出展示字节；原图字节不碰。
-    /// 返回展示字节与判定结果；展示字节与原图同格式（未命中）或 HEIF（已翻正）。
-    static func process(_ data: Data) throws -> (display: Data, negative: Bool) {
-        let thumb = try ImageCodec.decodeThumbnail(data, maxPixelSize: detectionPixelSize)
-        guard NegativeInversion.looksLikeNegative(thumb) else {
-            return (data, false)
-        }
-        // 翻正输入降采样至 2048（控制内存峰值）；EXIF 方向在解码时已转正。
+    /// 仅按用户选择生成展示字节；原图字节不碰，也不再自动识别负片。
+    static func process(_ data: Data, inverted: Bool = false) throws -> (display: Data, negative: Bool) {
+        guard inverted else { return (data, false) }
         let full = try ImageCodec.decodeThumbnail(data, maxPixelSize: inversionMaxPixelSize)
-        let inverted = NegativeInversion.invert(full)
-        return (try ImageCodec.encodeHEIF(inverted), true)
+        let invertedImage = NegativeInversion.invert(full)
+        return (try ImageCodec.encodeHEIF(invertedImage), true)
     }
 
     // MARK: - 草稿目录
@@ -212,8 +272,7 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         return draft
     }
 
-    /// 暂存一张：验证 → 负片处理 → 原图/展示文件落盘（tmp→fsync→rename）→ 更新清单。
-    /// 已暂存槽位重复调用为幂等重刷（界面「重试」同路径）。
+    /// 暂存一张：验证并保存原图及原样展示副本，默认不翻正。
     @discardableResult
     func stage(_ draft: ImportDraft, slot: Int, data: Data) throws -> ImportDraft {
         var draft = draft
@@ -231,7 +290,7 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         var item = draft.items[index]
         item.originalFileName = originalName
         item.displayFileName = displayName
-        item.negative = processed.negative
+        item.negative = false
         item.exifDate = Self.exifDate(data)
         if let source = CGImageSourceCreateWithData(data as CFData, nil),
            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
@@ -244,12 +303,47 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         return draft
     }
 
-    /// 更新草稿元数据（卷名/画幅）。
-    func update(_ draft: ImportDraft, name: String?, format: FilmFormat?) throws -> ImportDraft {
+    /// 更新草稿元数据；半格影响画格配对，其它尺寸只作档案记录。
+    func update(
+        _ draft: ImportDraft,
+        name: String?,
+        format: FilmFormat?,
+        metadata: ImportArchiveMetadata? = nil
+    ) throws -> ImportDraft {
         var draft = draft
         if let name { draft.name = name }
         if let format { draft.format = format.rawValue }
+        if let metadata {
+            draft.metadata = metadata
+            draft.format = metadata.frameSize == .twin ? FilmFormat.twin.rawValue : FilmFormat.full.rawValue
+        }
         try save(draft)
+        return draft
+    }
+
+    @discardableResult
+    func setInversion(_ draft: ImportDraft, slot: Int, inverted: Bool) throws -> ImportDraft {
+        var draft = draft
+        guard let index = draft.items.firstIndex(where: { $0.slot == slot }),
+              draft.items[index].isStaged,
+              draft.items[index].negative != inverted else { return draft }
+        let item = draft.items[index]
+        guard let originalName = item.originalFileName, let displayName = item.displayFileName else { return draft }
+        let dir = draftDirectory(id: draft.id)
+        let original = try Data(contentsOf: dir.appendingPathComponent(originalName))
+        let processed = try Self.process(original, inverted: inverted)
+        try Self.stageFile(processed.display, named: displayName, in: dir)
+        draft.items[index].negative = inverted
+        try save(draft)
+        return draft
+    }
+
+    @discardableResult
+    func setInversion(_ draft: ImportDraft, slots: [Int], inverted: Bool) throws -> ImportDraft {
+        var draft = draft
+        for slot in slots {
+            draft = try setInversion(draft, slot: slot, inverted: inverted)
+        }
         return draft
     }
 
@@ -339,8 +433,14 @@ nonisolated final class ImportEngine: @unchecked Sendable {
 
         let perCell = draft.format == "twin" ? 2 : 1
         let cells = (stagedBytes.count + perCell - 1) / perCell
-        let capacity = min(max(Self.presetCells, cells), Self.hardPhotoCap)
+        let presetCapacity = draft.metadata.stock?.exposures ?? Self.presetCells
+        let capacity = min(max(presetCapacity, cells), Self.hardPhotoCap)
         let earliest = stagedBytes.compactMap(\.item.exifDate).min()
+        let metadata = draft.metadata
+        let text: (String) -> String? = { value in
+            let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return cleaned.isEmpty ? nil : cleaned
+        }
 
         // 原图先入 PhotoStore（可靠保存纪律）；任一失败整体中止，卷/帧未建不留半成品。
         var prepared: [(item: ImportDraftItem, photoID: String, displayName: String)] = []
@@ -357,13 +457,27 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         // 卷 + 帧单事务（同事务崩溃边界：要么整卷入架，要么不入）。
         return try rollStore.dbPool.write { db in
             var roll = Roll(
-                name: draft.name, filmID: nil, capacity: capacity,
+                name: draft.name, filmID: metadata.stock?.id, capacity: capacity,
                 shotCount: stagedBytes.count, status: "developed",
                 kind: "imported", halfMode: draft.format,
                 startedAt: earliest   // 无 EXIF 留 nil = 未知日期（W6：不用当前日期冒充）
             )
-            roll.sealedAt = .now        // 导入即封卷：封卷时间 = 导入时刻
-            roll.developedAt = nil      // 导入不调色不冲洗，冲洗完成时间恒 nil（W6）
+            roll.sealedAt = .now
+            roll.developedAt = nil
+            roll.filmStock = metadata.stock?.stock.displayName
+            roll.filmInfo = text(metadata.filmInfo)
+            roll.format = metadata.frameSize.rawValue
+            roll.camera = text(metadata.camera)
+            roll.shootStartedAt = metadata.shootStartedAt
+            roll.shootEndedAt = metadata.shootEndedAt
+            roll.lens = text(metadata.lens)
+            roll.meteringISO = metadata.meteringISO
+            roll.shootLocation = text(metadata.shootLocation)
+            roll.devProcess = text(metadata.devProcess)
+            roll.devMachine = text(metadata.devMachine)
+            roll.devLab = text(metadata.devLab)
+            roll.labCompletedAt = metadata.labCompletedAt
+            roll.archiveNotes = text(metadata.notes)
             roll.pendingAdvance = 0
             roll.currentSeq = capacity + 1
             roll.currentSlot = "A"

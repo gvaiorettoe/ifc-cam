@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// G2 胶卷暗盒：约 1.9:1 的圆柱比例、薄顶盖与可本地化的独立纸标。
-/// 胶卷册和选卷页共用同一罐体，取出动画的出片口位置保持稳定。
+/// 统一暗盒尺寸与出片口锚点；拍摄卷使用 G2 原创纸标，真实导入卷使用对应产品外观。
 struct FilmCanView: View {
     static let aspect: CGFloat = 1.9
 
@@ -25,11 +24,17 @@ struct FilmCanView: View {
     }
 
     var body: some View {
-        G2FilmCanArtwork(
-            stock: stock,
-            name: nameOverride ?? String(localized: "film.can.name \(stock.paperName)", locale: locale),
-            width: width
-        )
+        Group {
+            if let spec = stock.realFilmSpec {
+                RealFilmCanArtwork(spec: spec, width: width)
+            } else {
+                G2FilmCanArtwork(
+                    stock: stock,
+                    name: nameOverride ?? String(localized: "film.can.name \(stock.paperName)", locale: locale),
+                    width: width
+                )
+            }
+        }
     }
 }
 

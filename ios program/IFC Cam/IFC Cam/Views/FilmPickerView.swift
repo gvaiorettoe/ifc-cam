@@ -13,6 +13,8 @@ import SwiftUI
 struct FilmPickerView: View {
     @Environment(RollLibrary.self) private var library
     @Environment(AppRouter.self) private var router
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @State private var selected: FilmStock = .nuanyang400
     @State private var format: FilmFormat = {
         #if DEBUG
@@ -68,7 +70,10 @@ struct FilmPickerView: View {
             HStack(spacing: 16) {
                 ForEach(FilmStock.allStocks) { stock in
                     Button {
-                        withAnimation(.spring(duration: 0.3)) {
+                        let animation: Animation? = settings.reduceMotion || accessibilityReduceMotion
+                            ? nil
+                            : .spring(duration: 0.3)
+                        withAnimation(animation) {
                             selected = stock
                         }
                     } label: {
@@ -168,24 +173,24 @@ struct FilmPickerView: View {
     }
 }
 
-private struct FilmCanChoice: View {
+struct FilmCanChoice: View {
     let stock: FilmStock
     let isSelected: Bool
 
     var body: some View {
         VStack(spacing: 8) {
             FilmCanView(stock: stock, width: 76)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 5)
-                        .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 3)
-                        .frame(width: 84, height: 76 * FilmCanView.aspect + 6)
-                }
-                .scaleEffect(isSelected ? 1.06 : 1)
+                .scaleEffect(isSelected ? 1.08 : 1)
+                .padding(6)
             Text(stock.displayName)
                 .font(.caption)
                 .foregroundStyle(isSelected ? .primary : .secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 104)
         }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("film.choice.\(stock.id)")
     }
 }
 

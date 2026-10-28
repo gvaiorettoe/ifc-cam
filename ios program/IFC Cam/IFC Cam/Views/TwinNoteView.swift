@@ -8,19 +8,23 @@
 //  第二张与第一张同格同款滤镜（halfframe_group_id 共享、filmSimID 跟随）。
 //  返回弹三选：保存为 135 画幅（清分组）/ 放弃这张照片（删除）/ 继续拍摄。
 //
-//  当前排版：横拍横向占位（左图右文）；竖拍纵向占位（上图下文）；
-//  照片:文字 = 1:1，照片原始比例不可破坏。
+//  排版看系统界面方向，不看手机握持方向或照片 EXIF：旋转锁定保持竖屏时始终上图下文；
+//  解除锁定且界面转为横屏时左图右文。照片:文字 = 1:1，照片原始比例不可破坏。
 //
 
 import SwiftUI
 
 /// 同格排版方向（纯函数可单测）。
 enum TwinLayout {
-    /// 按 EXIF 方向转正后的可视宽高判定横竖拍：方向 5–8 为旋转 90/270 系，宽高互换。
+    /// 仅供拼图导出：按 EXIF 方向转正后的可视宽高判定横竖拍。
     static func isLandscape(orientation: Int32, width: Int32, height: Int32) -> Bool {
         let rawLandscape = width > height
         let swapped = (5...8).contains(Int(orientation))
         return swapped ? !rawLandscape : rawLandscape
+    }
+
+    static func usesSideBySide(containerSize: CGSize) -> Bool {
+        containerSize.width > containerSize.height
     }
 }
 
@@ -96,31 +100,33 @@ struct TwinNoteView: View {
     @ViewBuilder
     private var filmstrip: some View {
         if let record {
-            let landscape = TwinLayout.isLandscape(
-                orientation: record.orientation, width: record.width, height: record.height)
-            Group {
-                if !landscape {
-                    HStack(spacing: 0) {
-                        SprocketBand(vertical: true)
+            GeometryReader { proxy in
+                let sideBySide = TwinLayout.usesSideBySide(containerSize: proxy.size)
+                Group {
+                    if sideBySide {
                         HStack(spacing: 0) {
-                            photoCell(record)
-                            if let partner { photoCell(partner) } else { halfCell(record) }
+                            SprocketBand(vertical: true)
+                            HStack(spacing: 0) {
+                                photoCell(record)
+                                if let partner { photoCell(partner) } else { halfCell(record) }
+                            }
+                            SprocketBand(vertical: true)
                         }
-                        SprocketBand(vertical: true)
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        SprocketBand(vertical: false)
+                    } else {
                         VStack(spacing: 0) {
-                            photoCell(record)
-                            if let partner { photoCell(partner) } else { halfCell(record) }
+                            SprocketBand(vertical: false)
+                            VStack(spacing: 0) {
+                                photoCell(record)
+                                if let partner { photoCell(partner) } else { halfCell(record) }
+                            }
+                            SprocketBand(vertical: false)
                         }
-                        SprocketBand(vertical: false)
                     }
                 }
+                .background(Color(ifcHex: "1D1915"))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .accessibilityIdentifier(sideBySide ? "twin.filmstrip.landscape" : "twin.filmstrip.portrait")
             }
-            .background(Color(ifcHex: "1D1915"))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
             .padding(8)
         } else {
             ProgressView()
@@ -296,7 +302,7 @@ struct TwinNoteView: View {
     }
 }
 
-/// 齿孔带（概念稿 05/07：米色孔 + 深色片基）：竖拍横带（上下边）/ 横拍竖带（左右边）。
+/// 齿孔带（概念稿 05/07：米色孔 + 深色片基）：竖屏横带（上下边）/ 横屏竖带（左右边）。
 private struct SprocketBand: View {
     let vertical: Bool
 

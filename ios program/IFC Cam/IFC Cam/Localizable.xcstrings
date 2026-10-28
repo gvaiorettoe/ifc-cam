@@ -6264,6 +6264,15 @@
         }
       }
     },
+    "import.notInverted" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not inverted" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未反転" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "반전 안 함" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未翻正" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未翻正" } }
+      }
+    },
     "import.inverted" : {
       "localizations" : {
         "en" : {
@@ -6806,6 +6815,330 @@
             "value" : "匯入真實膠卷"
           }
         }
+      }
+    },
+    "import.stockSection" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Film stock" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "フィルム銘柄" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "필름 종류" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "胶卷型号" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "膠卷型號" } }
+      }
+    },
+    "import.negativeFilm" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Color negative film" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カラーネガフィルム" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "컬러 네거티브 필름" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "彩色负片" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "彩色負片" } }
+      }
+    },
+    "import.positiveFilm" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Color slide film" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カラーポジフィルム" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "컬러 슬라이드 필름" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "彩色正片（反转片）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "彩色正片（反轉片）" } }
+      }
+    },
+    "import.stockSpecification %@ %lld" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · %2$lld exp. nominal" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · 標準 %2$lld 枚" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · 기본 %2$lld장" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · 标称 %2$lld 张" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · 標稱 %2$lld 張" } }
+      }
+    },
+    "import.rollSection" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Roll details" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ロール情報" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "롤 정보" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "卷信息" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "卷資訊" } }
+      }
+    },
+    "import.filmInfo" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Film notes" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "フィルム情報" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "필름 정보" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "胶片信息" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "膠片資訊" } }
+      }
+    },
+    "import.shootingSection" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shooting details" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "撮影情報" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "촬영 정보" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拍摄信息" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拍攝資訊" } }
+      }
+    },
+    "import.camera" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Camera" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カメラ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "\uCE74\uBA54\uB77C" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "相机型号" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "相機型號" } }
+      }
+    },
+    "import.lens" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Lens" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "レンズ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "렌즈" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "镜头型号" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "鏡頭型號" } }
+      }
+    },
+    "import.meteringISO" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shooting ISO" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "撮影 ISO" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "촬영 ISO" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "实拍 ISO" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "實拍 ISO" } }
+      }
+    },
+    "import.shootStart" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shooting started" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "撮影開始日" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "촬영 시작일" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开始拍摄时间" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "開始拍攝時間" } }
+      }
+    },
+    "import.shootEnd" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shooting ended" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "撮影終了日" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "촬영 종료일" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "结束拍摄时间" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結束拍攝時間" } }
+      }
+    },
+    "import.invalidDateRange" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The end date can’t be before the start date." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "終了日は開始日以降にしてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "종료일은 시작일보다 빠를 수 없습니다." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "结束时间不能早于开始时间" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結束時間不能早於開始時間" } }
+      }
+    },
+    "import.shootLocation" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shooting location" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "撮影場所" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "촬영 장소" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拍摄地点" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拍攝地點" } }
+      }
+    },
+    "import.notes" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Notes" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "메모" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "备注" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "備註" } }
+      }
+    },
+    "import.developmentSection" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Processing details" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "現像情報" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "현상 정보" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "冲洗信息" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沖洗資訊" } }
+      }
+    },
+    "import.devProcess" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Process" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "現像プロセス" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "현상 방식" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "冲洗工艺" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沖洗工藝" } }
+      }
+    },
+    "import.devMachine" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Scanner" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "スキャナー" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "스캐너" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "扫描机器" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "掃描機器" } }
+      }
+    },
+    "import.devLab" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Lab or location" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "現像所・場所" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "현상소/장소" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "冲洗店铺/地点" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沖洗店鋪/地點" } }
+      }
+    },
+    "import.labCompletedAt" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Processed on" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "現像完了日" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "현상 완료일" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "冲洗完成时间" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沖洗完成時間" } }
+      }
+    },
+    "import.invertAll" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invert all" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべて反転" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "모두 반전" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部翻正" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部翻正" } }
+      }
+    },
+    "import.invertNone" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep all original" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべて元のまま" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "모두 원본 유지" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部保持原片" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部保持原片" } }
+      }
+    },
+    "import.invertShort" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invert" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "反転" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "반전" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "翻正" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "翻正" } }
+      }
+    },
+    "import.photosSection" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Photos & inversion" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "写真と反転" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "사진 및 반전" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选片与翻正" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選片與翻正" } }
+      }
+    },
+    "import.inversionHint" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing is detected or inverted automatically. Inversion creates a positive display copy only for the photos you choose; originals never change." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自動判定・自動反転は行いません。選択した写真の表示用ポジ副本だけを作り、原本は変更しません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "자동으로 판별하거나 반전하지 않습니다. 선택한 사진의 보기용 포지티브 복사본만 만들며 원본은 바뀌지 않습니다." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认不自动识别或翻正；仅为指定照片生成正片展示副本，原图始终不变。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預設不自動識別或翻正；僅為指定照片產生正片展示副本，原圖始終不變。" } }
+      }
+    },
+    "import.inversionFailedTitle" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Inversion failed" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "反転に失敗しました" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "반전 실패" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "翻正失败" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "翻正失敗" } }
+      }
+    },
+    "import.frameSize.full" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Full frame" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "フルサイズ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "전체 프레임" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全幅" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全幅" } }
+      }
+    },
+    "import.frameSize.twin" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Half-frame" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ハーフ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "하프 프레임" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "半格" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "半格" } }
+      }
+    },
+    "import.frameSize.panoramic" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Panoramic" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "パノラマ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "파노라마" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "宽幅" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "寬幅" } }
+      }
+    },
+    "import.frameSize.square" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Square" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "スクエア" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "정사각형" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "方格" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "方格" } }
+      }
+    },
+    "import.frameSize.nikon" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nikon format" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ニコン形式" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "니콘 형식" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尼康格式" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "尼康格式" } }
+      }
+    },
+    "rollArchive.editTitle" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edit roll archive" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ロール情報を編集" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "롤 정보 편집" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑拍摄档案" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯拍攝檔案" } }
+      }
+    },
+    "rollArchive.editAction" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edit archive" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "編集" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "편집" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑档案" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯檔案" } }
+      }
+    },
+    "rollArchive.saveFailed" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn’t save archive" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "保存できませんでした" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "저장하지 못했습니다" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "档案保存失败" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "檔案儲存失敗" } }
+      }
+    },
+    "rollArchive.title" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Roll archive" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ロールアーカイブ" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "롤 아카이브" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拍摄档案" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拍攝檔案" } }
+      }
+    },
+    "rollArchive.notProvided" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not provided" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未入力" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "입력 안 함" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未填写" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未填寫" } }
       }
     },
     "library.unavailable" : {

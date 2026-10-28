@@ -73,6 +73,7 @@ struct NormalCameraView: View {
         }
         .task {
             camera.hapticsEnabled = settings.haptics
+            camera.setLivePhotoCaptureEnabled(settings.normalLiveOn)
             if locationCenter == nil {
                 locationCenter = LocationCenter(
                     provider: CoreLocationProvider(),
@@ -87,6 +88,9 @@ struct NormalCameraView: View {
         }
         .onChange(of: settings.haptics) { _, enabled in
             camera.hapticsEnabled = enabled
+        }
+        .onChange(of: settings.normalLiveOn) { _, enabled in
+            camera.setLivePhotoCaptureEnabled(enabled)
         }
         .onDisappear {
             camera.videoFrameHandler = nil
@@ -507,6 +511,7 @@ struct NormalCameraView: View {
         guard !isCapturing else { return }
         isCapturing = true
         captureError = nil
+        let startedAt = Date()
         let selectedFilmID = filmSim?.id
         let pendingTwin = router.pendingTwinPhotoID
         let halfMode = settings.normalHalfMode || pendingTwin != nil
@@ -515,6 +520,7 @@ struct NormalCameraView: View {
             captureError = String(localized: "camera.captureNotReady")
             return
         }
+        let capturedAt = Date()
         // 半格·随拍随记（§3.1）：第一张保存即生成同格分组 ID，进入同格选择页。
         let firstTwin = pendingTwin.flatMap { id in library.photos.first { $0.id == id } }
         if pendingTwin != nil && firstTwin == nil {
@@ -536,6 +542,13 @@ struct NormalCameraView: View {
             print("[NormalCameraView] save failed: \(error)")
             return
         }
+        #if DEBUG
+        let savedAt = Date()
+        print(String(format: "[NormalCameraView] capture %.3fs, save %.3fs, total %.3fs",
+                     capturedAt.timeIntervalSince(startedAt),
+                     savedAt.timeIntervalSince(capturedAt),
+                     savedAt.timeIntervalSince(startedAt)))
+        #endif
         // 预热缩略图缓存（360 图库格 + 720 同格页）：后台跑调色管线，
         // 进同格页/图库时直接命中缓存，不再等首屏整条管线渲染。
         Task(priority: .utility) {

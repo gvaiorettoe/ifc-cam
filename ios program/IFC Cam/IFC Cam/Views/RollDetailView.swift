@@ -22,6 +22,7 @@ struct RollDetailView: View {
     @State private var showPeek = false
     @State private var archiveTarget: NoteTarget?
     @State private var showExport = false
+    @State private var showArchive = false
 
     private var roll: Roll? {
         library.roll(rollID)
@@ -43,7 +44,15 @@ struct RollDetailView: View {
         .navigationTitle(roll?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // 导出面板（W7）：仅已成片卷可见（决策 #30）
+            if roll?.kind == "imported" {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showArchive = true } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .accessibilityLabel("rollArchive.title")
+                    .accessibilityIdentifier("rollDetail.archive")
+                }
+            }
             if roll?.status == "developed" {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showExport = true } label: {
@@ -55,7 +64,6 @@ struct RollDetailView: View {
             }
         }
         .task {
-            // 进入时同步一次（冲扫可能在本页外收尾）
             library.refresh()
             library.reloadFrames(rollID: rollID)
         }
@@ -70,6 +78,11 @@ struct RollDetailView: View {
         .sheet(isPresented: $showExport) {
             RollExportSheet(rollID: rollID)
                 .environment(library)
+        }
+        .sheet(isPresented: $showArchive) {
+            if let roll {
+                RollArchiveSheet(roll: roll, stock: library.stock(for: roll))
+            }
         }
     }
 

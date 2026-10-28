@@ -2,12 +2,9 @@
 //  NegativeInversion.swift
 //  IFC Cam
 //
-//  负片翻拍自动翻正（待办清单 D4：真实胶卷导入——负片翻拍自动翻正）。
-//  引擎级实现，导入流接真时直接调用：
+//  负片手动翻正的纯图像算法（2026-10-28 起不再提供自动识别入口）：
 //  ① estimateBaseColor——直方图高百分位估计橙色片基（未曝光区 = 负片最亮处）；
-//  ② invert——逐通道反相并以片基为黑场归一化（数学上等价 out = 1 − v/base），
-//     再经 gamma 提升暗部（负片反差补偿）；
-//  ③ looksLikeNegative——偏亮 + 橙色调启发式，导入时自动判定是否走翻正。
+//  ② invert——逐通道反相并以片基为黑场归一化，再经 gamma 提升暗部。
 //
 //  nonisolated 纯计算，与 Pipeline 同一纪律（Float32 [0,1]，可单测）。
 //
@@ -81,26 +78,5 @@ nonisolated enum NegativeInversion {
         let linear = min(max(1 - v / base, 0), 1)
         guard invGamma != 1 else { return linear }
         return pow(linear, invGamma)
-    }
-
-    // MARK: - ③ 负片自动判定
-
-    /// 疑似负片启发式：整体偏亮（未曝光片基占幅面）且明显橙色（R > G > B 拉开）。
-    /// 用于导入翻拍件时自动选择翻正路径；误判可由用户在导入界面改选。
-    static func looksLikeNegative(_ image: FloatImage) -> Bool {
-        var sums: [Float] = [0, 0, 0]
-        let pixelCount = image.pixels.count / 3
-        guard pixelCount > 0 else { return false }
-        for i in stride(from: 0, to: image.pixels.count, by: 3) {
-            sums[0] += image.pixels[i]
-            sums[1] += image.pixels[i + 1]
-            sums[2] += image.pixels[i + 2]
-        }
-        let r = sums[0] / Float(pixelCount)
-        let g = sums[1] / Float(pixelCount)
-        let b = sums[2] / Float(pixelCount)
-        let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        let orangeCast = r > g && g > b && r > b * 1.3
-        return luminance > 0.4 && orangeCast
     }
 }

@@ -6,7 +6,7 @@
 //  ① 排序：EXIF 拍摄时间升序 → itemIdentifier 字典序 → 选择序号，三级全确定性
 //  ② 可读后封卷：坏图指名拦截、占位未处理拦截，卷不建半成品
 //  ③ 草稿暂存：清单+暂存文件落盘，新实例（模拟杀进程）读回并续导封卷，完成清理
-//  ④ 负片翻拍自动翻正（D4）：命中帧存原图字节原样 + 翻正展示文件，判定记入 qcReasons
+//  ④ 手动翻正：默认不识别；用户选择后存原图字节原样 + 翻正展示文件，选择记入 qcReasons
 //  ⑤ 归档卷落库：kind=imported / status=developed / 画幅与容量放开（超预设伸展、硬上限 200）
 //  ⑥ 失联占位（D5②）：重关联换字节续导、移除该格压缩封卷
 //
@@ -74,12 +74,12 @@ struct ImportEngineTests {
         return out as Data
     }
 
-    /// 橙色偏亮的合成「负片翻拍件」（片基色，应命中 looksLikeNegative）。
+    /// 橙色偏亮的合成负片样张，用来证明默认不自动翻正、仅响应手动选择。
     private func makeNegativeHEIF() throws -> Data {
         try makeHEIF(r: 196, g: 128, b: 60)
     }
 
-    /// 正常照片（暗蓝底，不应命中负片判定）。
+    /// 正常照片样张。
     private func makeNormalHEIF() throws -> Data {
         try makeHEIF(r: 40, g: 60, b: 110)
     }
@@ -172,33 +172,122 @@ struct ImportEngineTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: rig.engine.directory.path).isEmpty)
     }
 
-    // MARK: - ④ 负片翻拍自动翻正（D4）
+    // MARK: - ④ 用户手动翻正
 
-    @Test("负片命中：原图字节逐字节原样入 PhotoStore，展示文件为翻正正片，qcReasons 记判定")
+    @Test("疑似负片也默认保持原片：不运行自动识别，展示字节与原图一致")
+    func negativeLookingImageStaysAsIsByDefault() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let negativeRaw = try makeNegativeHEIF()
+        var draft = try rig.engine.beginDraft(name: "不自动翻正", format: .full, identifiers: ["neg-1"])
+        draft = try rig.engine.stage(draft, slot: 0, data: negativeRaw)
+        #expect(draft.items[0].negative == false)
+
+        let rollID = try rig.engine.createRoll(from: draft, rollStore: rig.rollStore, photoStore: rig.photoStore)
+        let frame = try #require(try rig.rollStore.frames(rollID: rollID).first)
+        #expect(frame.qcReasons == "import:as-is")
+        let renderedName = try #require(frame.renderedPath)
+        #expect(try Data(contentsOf: rig.rollStore.renderedDirectory.appendingPathComponent(renderedName)) == negativeRaw)
+    }
+
+    @Test("用户选择翻正：原图字节逐字节原样入 PhotoStore，展示文件翻正并记录 QC")
     func negativeInversionPath() throws {
         let rig = try makeRig()
         defer { cleanup(rig) }
         let negativeRaw = try makeNegativeHEIF()
         var draft = try rig.engine.beginDraft(name: "翻拍卷", format: .full, identifiers: ["neg-1"])
         draft = try rig.engine.stage(draft, slot: 0, data: negativeRaw)
+        #expect(draft.items[0].negative == false)
+        draft = try rig.engine.setInversion(draft, slot: 0, inverted: true)
         #expect(draft.items[0].negative == true)
 
         let rollID = try rig.engine.createRoll(from: draft, rollStore: rig.rollStore, photoStore: rig.photoStore)
         let frame = try #require(try rig.rollStore.frames(rollID: rollID).first)
         #expect(frame.qcReasons == "import:negative-inverted")
 
-        // 原图字节不动（铁律）
         let photoID = try #require(frame.photoID)
         let photo = try #require(try rig.photoStore.photo(id: photoID))
         #expect(try rig.photoStore.loadData(photo) == negativeRaw)
 
-        // 展示文件存在且已翻正（字节 ≠ 原图；可解码；像素经片基归一化后片基区应近黑场）
         let renderedName = try #require(frame.renderedPath)
         let displayData = try Data(contentsOf: rig.rollStore.renderedDirectory.appendingPathComponent(renderedName))
         #expect(displayData != negativeRaw)
         let decoded = try ImageCodec.decodeThumbnail(displayData, maxPixelSize: 64)
         let mean = decoded.pixels.reduce(0, +) / Float(decoded.pixels.count)
-        #expect(mean < 0.25)  // 全片基负片翻正后近全黑
+        #expect(mean < 0.25)
+    }
+
+    @Test("批量及逐张翻正选择随草稿重启保留，可撤销后恢复原样展示字节")
+    func inversionChoicesResumeAndRevert() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let raw = try makeNegativeHEIF()
+        var draft = try rig.engine.beginDraft(name: "选择卷", format: .full, identifiers: ["a", "b"])
+        draft = try rig.engine.stage(draft, slot: 0, data: raw)
+        draft = try rig.engine.stage(draft, slot: 1, data: raw)
+        draft = try rig.engine.setInversion(draft, slots: [0, 1], inverted: true)
+        #expect(draft.items.map(\.negative) == [true, true])
+        draft = try rig.engine.setInversion(draft, slot: 1, inverted: false)
+
+        var metadata = ImportArchiveMetadata(stockID: "fuji-velvia-50")
+        metadata.frameSize = .panoramic
+        metadata.camera = "Nikon FM2"
+        metadata.lens = "AI-S 50mm f/1.4"
+        metadata.meteringISO = 50
+        metadata.shootStartedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        metadata.shootEndedAt = Date(timeIntervalSince1970: 1_700_100_000)
+        metadata.shootLocation = "乌鲁木齐"
+        metadata.devMachine = "Frontier SP3000"
+        metadata.devLab = "测试冲扫店"
+        metadata.labCompletedAt = Date(timeIntervalSince1970: 1_700_200_000)
+        metadata.filmInfo = "2024 年批次"
+        metadata.notes = "第一卷测试"
+        draft = try rig.engine.update(draft, name: "旅行正片", format: nil, metadata: metadata)
+
+        let engine2 = try ImportEngine(directory: rig.engine.directory)
+        let resumed = try #require(engine2.incompleteDraft())
+        #expect(resumed.items.map(\.negative) == [true, false])
+        #expect(resumed.name == "旅行正片")
+        #expect(resumed.metadata == metadata)
+        #expect(resumed.format == "full")
+        #expect(resumed.metadata.hasValidDateRange)
+
+        let rollID = try engine2.createRoll(from: resumed, rollStore: rig.rollStore, photoStore: rig.photoStore)
+        let roll = try #require(try rig.rollStore.roll(rollID))
+        #expect(roll.filmID == "fuji-velvia-50")
+        #expect(roll.filmStock == "Fujichrome Velvia 50")
+        #expect(roll.format == "panoramic")
+        #expect(roll.camera == "Nikon FM2")
+        #expect(roll.lens == "AI-S 50mm f/1.4")
+        #expect(roll.meteringISO == 50)
+        #expect(roll.shootLocation == "乌鲁木齐")
+        #expect(roll.devProcess == "E-6")
+        #expect(roll.devMachine == "Frontier SP3000")
+        #expect(roll.devLab == "测试冲扫店")
+        #expect(roll.labCompletedAt == metadata.labCompletedAt)
+        #expect(roll.archiveNotes == "第一卷测试")
+        #expect(try rig.rollStore.frames(rollID: rollID).map(\.qcReasons) == ["import:negative-inverted", "import:as-is"])
+
+        let reverted = try engine2.setInversion(resumed, slot: 0, inverted: false)
+        let item = try #require(reverted.items.first)
+        let displayName = try #require(item.displayFileName)
+        #expect(try Data(contentsOf: engine2.draftDirectory(id: reverted.id).appendingPathComponent(displayName)) == raw)
+    }
+
+    @Test("QuickSnap 标称容量 27；拍摄结束时间早于开始时间时校验失败")
+    func quickSnapCapacityAndDateValidation() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        var draft = try rig.engine.beginDraft(name: "一次性相机", format: .full, identifiers: [nil])
+        draft = try rig.engine.stage(draft, slot: 0, data: makeNormalHEIF())
+        var metadata = ImportArchiveMetadata(stockID: "fuji-quicksnap-400")
+        draft = try rig.engine.update(draft, name: nil, format: nil, metadata: metadata)
+        let rollID = try rig.engine.createRoll(from: draft, rollStore: rig.rollStore, photoStore: rig.photoStore)
+        #expect(try rig.rollStore.roll(rollID)?.capacity == 27)
+
+        metadata.shootStartedAt = Date(timeIntervalSince1970: 200)
+        metadata.shootEndedAt = Date(timeIntervalSince1970: 100)
+        #expect(metadata.hasValidDateRange == false)
     }
 
     @Test("非负片：展示字节与原图一致，qcReasons 记 import:as-is")
@@ -247,6 +336,78 @@ struct ImportEngineTests {
         let displayed = library.displayFrames(rollID: roll.requireID)
         #expect(displayed.count == 3)
         #expect(displayed.allSatisfy { $0.a?.renderStatus == "rendered" && $0.a?.renderedPath != nil })
+    }
+
+    @Test("已导入卷可编辑全部档案：重读保留，日期错误和非导入卷拒绝，帧与像素不变")
+    @MainActor
+    func editImportedArchivePersistsWithoutTouchingFrames() throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let library = RollLibrary(rollStore: rig.rollStore, photoStore: rig.photoStore,
+                                  developCenter: nil, importEngine: rig.engine)
+        let raw = try makeNegativeHEIF()
+        var draft = try rig.engine.beginDraft(name: "原档案", format: .full, identifiers: ["one"])
+        draft = try rig.engine.stage(draft, slot: 0, data: raw)
+        draft = try rig.engine.setInversion(draft, slot: 0, inverted: true)
+        let roll = try library.finalizeImport(draft)
+        let beforeFrames = try rig.rollStore.frames(rollID: roll.requireID)
+        let renderedName = try #require(beforeFrames.first?.renderedPath)
+        let beforePixels = try Data(contentsOf: rig.rollStore.renderedDirectory.appendingPathComponent(renderedName))
+
+        var metadata = ImportArchiveMetadata(stockID: "fuji-c200")
+        metadata.frameSize = .square
+        metadata.filmInfo = "2025 新批次"
+        metadata.camera = "Contax G2"
+        metadata.lens = "Planar 45mm f/2"
+        metadata.meteringISO = 200
+        metadata.shootStartedAt = Date(timeIntervalSince1970: 1_710_000_000)
+        metadata.shootEndedAt = Date(timeIntervalSince1970: 1_710_100_000)
+        metadata.shootLocation = "上海"
+        metadata.devMachine = "Noritsu HS1800"
+        metadata.devLab = "新冲扫店"
+        metadata.labCompletedAt = Date(timeIntervalSince1970: 1_710_200_000)
+        metadata.notes = "修改后的备注"
+        let updated = try library.updateImportedArchive(rollID: roll.requireID, name: "新卷名", metadata: metadata)
+
+        #expect(updated.name == "新卷名")
+        #expect(updated.filmID == "fuji-c200")
+        #expect(updated.filmStock == "Fujicolor C200")
+        #expect(updated.format == "square")
+        #expect(updated.camera == "Contax G2")
+        #expect(updated.lens == "Planar 45mm f/2")
+        #expect(updated.meteringISO == 200)
+        #expect(updated.shootLocation == "上海")
+        #expect(updated.devMachine == "Noritsu HS1800")
+        #expect(updated.devLab == "新冲扫店")
+        #expect(updated.labCompletedAt == metadata.labCompletedAt)
+        #expect(updated.archiveNotes == "修改后的备注")
+        #expect(updated.sealedAt == roll.sealedAt)
+        #expect(updated.developedAt == roll.developedAt)
+        #expect(updated.halfMode == roll.halfMode)
+        #expect(updated.capacity == roll.capacity)
+        let afterFrames = try rig.rollStore.frames(rollID: roll.requireID)
+        #expect(afterFrames.map(\.id) == beforeFrames.map(\.id))
+        #expect(afterFrames.map(\.seq) == beforeFrames.map(\.seq))
+        #expect(afterFrames.map(\.qcReasons) == beforeFrames.map(\.qcReasons))
+        #expect(afterFrames.map(\.renderedPath) == beforeFrames.map(\.renderedPath))
+        #expect(try Data(contentsOf: rig.rollStore.renderedDirectory.appendingPathComponent(renderedName)) == beforePixels)
+        #expect(library.stock(for: updated).realFilmSpec?.id == "fuji-c200")
+
+        let reopened = RollLibrary(rollStore: rig.rollStore, photoStore: rig.photoStore,
+                                   developCenter: nil, importEngine: rig.engine)
+        #expect(reopened.roll(roll.requireID)?.camera == "Contax G2")
+        #expect(reopened.roll(roll.requireID)?.name == "新卷名")
+
+        metadata.shootEndedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        #expect(throws: ImportEngineError.invalidDateRange) {
+            try library.updateImportedArchive(rollID: roll.requireID, name: "错误日期", metadata: metadata)
+        }
+        #expect(reopened.roll(roll.requireID)?.camera == "Contax G2")
+
+        let shotID = try rig.rollStore.insertRoll(Roll(name: "拍摄卷", filmID: "nuanyang400", capacity: 36))
+        #expect(throws: RollError.notImported) {
+            try library.updateImportedArchive(rollID: shotID, name: "不允许", metadata: metadata)
+        }
     }
 
     @Test("容量放开：整格导入 40 张容量伸到 40；201 张触发硬上限 overCapacity")

@@ -5,7 +5,7 @@
 //  半格·随拍随记（§3.1）与普通模式偏好的持久化/排版：
 //  ① PhotoStore v8：同格分组 ID、旁注写入与清空、同格查询、删除（记录+原图+实况视频+记忆级联）
 //  ② NormalPhotoLibrary 透传：保存归组、写旁注、清分组、删除后列表与成片缓存同步
-//  ③ TwinLayout：EXIF 方向转正后的横竖拍判定（排版铁律：横拍上图下文、竖拍左图右文）
+//  ③ TwinLayout：屏幕排版不读取照片 EXIF；锁定保持竖屏时恒上下，解锁横屏后左右
 //  ④ AppSettings：normal.filmSimID / liveOn / halfMode 持久化（对齐 Web localStorage）
 //
 
@@ -173,7 +173,7 @@ struct NormalTwinLibraryTests {
 @Suite("半格排版方向判定")
 struct TwinLayoutTests {
 
-    @Test("横竖拍按 EXIF 转正后的可视宽高判定")
+    @Test("拼图导出按 EXIF 转正后的可视宽高判定")
     func orientationMatrix() {
         // 直出横拍（无旋转标记，原始宽 > 高）
         #expect(TwinLayout.isLandscape(orientation: 1, width: 4032, height: 3024))
@@ -189,6 +189,14 @@ struct TwinLayoutTests {
         // 方向缺失按 1（正向）处理
         #expect(TwinLayout.isLandscape(orientation: 0, width: 4032, height: 3024))
         #expect(!TwinLayout.isLandscape(orientation: 0, width: 3024, height: 4032))
+    }
+
+    @Test("锁定时保持竖屏页面恒上下；解锁后界面横屏才左右")
+    func screenOrientationMatrix() {
+        // 系统旋转锁定时，横握手机仍为竖屏页面，不能改成左右。
+        #expect(!TwinLayout.usesSideBySide(containerSize: CGSize(width: 390, height: 844)))
+        #expect(TwinLayout.usesSideBySide(containerSize: CGSize(width: 844, height: 390)))
+        #expect(!TwinLayout.usesSideBySide(containerSize: CGSize(width: 500, height: 500)))
     }
 }
 

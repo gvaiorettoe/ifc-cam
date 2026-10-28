@@ -5,7 +5,7 @@
 //  胶卷册列表页（§3.4）：三标签（拍摄中/已成片/导入卷）+ 搜索 + 架子/列表切换，
 //  底部「＋导入真实胶卷」。
 //  胶卷架为整页大格子柜（5 列 × 3 行一整架，格子连通一体；卷按顺序入格、空格留空），
-//  罐体为圆柱纸标罐（长高比 1.71、卷名随柱面弯曲），点选先取出、片头向右甩出再导航。
+//  罐体使用统一圆柱比例；真实导入卷按所存型号显示对应暗盒，点选取出并甩出片头。
 //  每 15 卷一页，左右滑动翻页；原生拖拽可移到当前页任意格位并持久化，保留长按删除。
 //  减少动态效果跳过位移；底片可见性：拍摄中/冲扫中的卷只显示卷名/日期/计数/状态（决策 #30）。
 //  导入（D4/D5②/D9 + W5）：系统 PhotosPicker 免授权多选 → ImportRollSheet 表单，
@@ -457,7 +457,7 @@ private struct RollRow: View {
         HStack(spacing: 12) {
             FilmCanView(
                 stock: stock,
-                nameOverride: roll.kind == "imported"
+                nameOverride: roll.kind == "imported" && stock.realFilmSpec == nil
                     ? String(localized: "shelf.tab.imported", locale: locale)
                     : nil,
                 capacity: roll.capacity,

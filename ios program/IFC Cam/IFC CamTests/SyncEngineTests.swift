@@ -278,6 +278,12 @@ struct SyncEngineTests {
             status: "developed", startedAt: Date(timeIntervalSince1970: 1_700_000_000),
             sealedAt: Date(timeIntervalSince1970: 1_700_100_000),
             developedAt: Date(timeIntervalSince1970: 1_700_200_000),
+            filmStock: "Kodak Portra 400", filmInfo: "2024 批次", format: "panoramic",
+            camera: "Nikon FM2", shootStartedAt: Date(timeIntervalSince1970: 1_699_900_000),
+            shootEndedAt: Date(timeIntervalSince1970: 1_699_950_000), lens: "50mm f/1.4",
+            meteringISO: 400, shootLocation: "乌鲁木齐", devProcess: "C-41",
+            devMachine: "SP3000", devLab: "测试店",
+            labCompletedAt: Date(timeIntervalSince1970: 1_700_150_000), archiveNotes: "档案备注",
             halfMode: "full",
             frames: [RollSnapshot.FrameSnapshot(
                 seq: 1, halfSlot: "A", photoUUID: "photo-1", renderedUUID: "rendered-1",
@@ -297,6 +303,20 @@ struct SyncEngineTests {
         #expect(rolls[0].name == "旧机卷")
         #expect(rolls[0].status == "developed")
         #expect(rolls[0].sealedAt == Date(timeIntervalSince1970: 1_700_100_000))
+        #expect(rolls[0].filmStock == "Kodak Portra 400")
+        #expect(rolls[0].filmInfo == "2024 批次")
+        #expect(rolls[0].format == "panoramic")
+        #expect(rolls[0].camera == "Nikon FM2")
+        #expect(rolls[0].shootStartedAt == Date(timeIntervalSince1970: 1_699_900_000))
+        #expect(rolls[0].shootEndedAt == Date(timeIntervalSince1970: 1_699_950_000))
+        #expect(rolls[0].lens == "50mm f/1.4")
+        #expect(rolls[0].meteringISO == 400)
+        #expect(rolls[0].shootLocation == "乌鲁木齐")
+        #expect(rolls[0].devProcess == "C-41")
+        #expect(rolls[0].devMachine == "SP3000")
+        #expect(rolls[0].devLab == "测试店")
+        #expect(rolls[0].labCompletedAt == Date(timeIntervalSince1970: 1_700_150_000))
+        #expect(rolls[0].archiveNotes == "档案备注")
         let frames = try rig.rollStore.frames(rollID: try #require(rolls[0].id))
         #expect(frames.count == 1)
         #expect(frames[0].note == "旧机备注")

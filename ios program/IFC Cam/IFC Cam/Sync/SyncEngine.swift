@@ -88,6 +88,20 @@ struct RollSnapshot: Codable, Equatable, Sendable {
     let startedAt: Date?
     let sealedAt: Date?
     let developedAt: Date?
+    var filmStock: String? = nil
+    var filmInfo: String? = nil
+    var format: String? = nil
+    var camera: String? = nil
+    var shootStartedAt: Date? = nil
+    var shootEndedAt: Date? = nil
+    var lens: String? = nil
+    var meteringISO: Int? = nil
+    var shootLocation: String? = nil
+    var devProcess: String? = nil
+    var devMachine: String? = nil
+    var devLab: String? = nil
+    var labCompletedAt: Date? = nil
+    var archiveNotes: String? = nil
     let halfMode: String
     let frames: [FrameSnapshot]
 }
@@ -199,6 +213,12 @@ nonisolated final class SyncEngine: @unchecked Sendable {
             name: roll.name, kind: roll.kind, filmID: roll.filmID,
             capacity: roll.capacity, shotCount: roll.shotCount, status: roll.status,
             startedAt: roll.startedAt, sealedAt: roll.sealedAt, developedAt: roll.developedAt,
+            filmStock: roll.filmStock, filmInfo: roll.filmInfo, format: roll.format,
+            camera: roll.camera, shootStartedAt: roll.shootStartedAt,
+            shootEndedAt: roll.shootEndedAt, lens: roll.lens, meteringISO: roll.meteringISO,
+            shootLocation: roll.shootLocation, devProcess: roll.devProcess,
+            devMachine: roll.devMachine, devLab: roll.devLab,
+            labCompletedAt: roll.labCompletedAt, archiveNotes: roll.archiveNotes,
             halfMode: roll.halfMode, frames: snapshots
         )
         let bytes = try CloudCoders.encoder.encode(snapshot)
@@ -328,6 +348,20 @@ nonisolated final class SyncEngine: @unchecked Sendable {
                 if var restored = try rollStore.roll(rollID) {
                     restored.sealedAt = snapshot.sealedAt
                     restored.developedAt = snapshot.developedAt
+                    restored.filmStock = snapshot.filmStock
+                    restored.filmInfo = snapshot.filmInfo
+                    restored.format = snapshot.format
+                    restored.camera = snapshot.camera
+                    restored.shootStartedAt = snapshot.shootStartedAt
+                    restored.shootEndedAt = snapshot.shootEndedAt
+                    restored.lens = snapshot.lens
+                    restored.meteringISO = snapshot.meteringISO
+                    restored.shootLocation = snapshot.shootLocation
+                    restored.devProcess = snapshot.devProcess
+                    restored.devMachine = snapshot.devMachine
+                    restored.devLab = snapshot.devLab
+                    restored.labCompletedAt = snapshot.labCompletedAt
+                    restored.archiveNotes = snapshot.archiveNotes
                     try rollStore.updateRoll(restored)
                 }
                 for frame in snapshot.frames {

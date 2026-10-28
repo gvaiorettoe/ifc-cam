@@ -162,6 +162,8 @@ final class CameraController: NSObject, ObservableObject {
     /// 实况拍摄暂存（只在 sessionQueue 上读写）：照片数据与配对 mov 临时地址。
     nonisolated(unsafe) private var pendingPhoto: CapturedPhoto?
     nonisolated(unsafe) private var pendingLiveMovieURL: URL?
+    nonisolated(unsafe) private var livePhotoRequested = false
+    nonisolated(unsafe) private var captureStartedAt: Date?
     /// 当前相机输入设备与输入（仅 sessionQueue 访问），用于曝光补偿和前后摄切换。
     nonisolated(unsafe) private var videoDevice: AVCaptureDevice?
     nonisolated(unsafe) private var videoInput: AVCaptureDeviceInput?
@@ -200,6 +202,13 @@ final class CameraController: NSObject, ObservableObject {
 
     // MARK: - 配置（一次性）
 
+    func setLivePhotoCaptureEnabled(_ enabled: Bool) {
+        sessionQueue.async { [self] in
+            livePhotoRequested = enabled
+            photoOutput.isLivePhotoCaptureEnabled = enabled && photoOutput.isLivePhotoCaptureSupported
+        }
+    }
+
     func configureIfNeeded() async {
         guard !isConfigured else { return }
         guard await Self.requestAccess() else {
@@ -227,9 +236,9 @@ final class CameraController: NSObject, ObservableObject {
                     return
                 }
                 session.addOutput(photoOutput)
-                photoOutput.maxPhotoQualityPrioritization = .quality
-                // 实况（决策 #2）：设备支持即打开输出级开关；是否配对由每次拍摄的 settings 决定。
-                photoOutput.isLivePhotoCaptureEnabled = photoOutput.isLivePhotoCaptureSupported
+                photoOutput.maxPhotoQualityPrioritization = .balanced
+                // 仅在用户开启实况时配置 Live Photo 输出，静态拍摄不承受其管线开销。
+                photoOutput.isLivePhotoCaptureEnabled = livePhotoRequested && photoOutput.isLivePhotoCaptureSupported
 
                 // F2 Step 3：视频帧输出（滤镜预览帧率实测）。BGRA 原值，迟到帧直接丢弃。
                 videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
@@ -357,6 +366,9 @@ final class CameraController: NSObject, ObservableObject {
     // MARK: - 会话控制
 
     func start() {
+        // 配置失败（无硬件、权限拒绝或输入/输出装配失败）时不能启动空会话；
+        // 避免无效 startRunning 触发运行时错误，并干扰拍摄页退出后的导航转场。
+        guard isConfigured else { return }
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         startMotionUpdates()
         sessionQueue.async { [weak self] in
@@ -706,14 +718,15 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 pendingPhoto = nil
                 pendingLiveMovieURL = nil
+                captureStartedAt = Date()
                 let settings: AVCapturePhotoSettings
                 if photoOutput.availablePhotoCodecTypes.contains(.hevc) {
                     settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
                 } else {
                     settings = AVCapturePhotoSettings()
                 }
-                settings.photoQualityPrioritization = .quality
-                if livePhoto, photoOutput.isLivePhotoCaptureSupported {
+                settings.photoQualityPrioritization = .balanced
+                if livePhoto, livePhotoRequested, photoOutput.isLivePhotoCaptureSupported {
                     let movieURL = FileManager.default.temporaryDirectory
                         .appendingPathComponent("ifc-live-\(UUID().uuidString).mov")
                     settings.livePhotoMovieFileURL = movieURL
@@ -800,6 +813,14 @@ extension CameraController: AVCapturePhotoCaptureDelegate {
             }
             pendingPhoto = nil
             pendingLiveMovieURL = nil
+            #if DEBUG
+            if let captureStartedAt {
+                print(String(format: "[CameraController] AV capture finished in %.3fs, live=%@",
+                             Date().timeIntervalSince(captureStartedAt),
+                             livePhotoRequested ? "true" : "false"))
+            }
+            captureStartedAt = nil
+            #endif
             photoContinuation?.resume(returning: result)
             photoContinuation = nil
         }

@@ -121,6 +121,26 @@ final class MainPathUITests: XCTestCase {
         XCTAssertEqual(freeAdvance.value as? String, "0")
     }
 
+    @MainActor
+    func testSettingsAfterReturningFromNormalCamera() throws {
+        app.buttons["home.normalCard"].tap()
+        XCTAssertTrue(app.buttons["camera.shutter"].waitForExistence(timeout: 5))
+        app.navigationBars["Normal"].buttons["IFC Cam"].tap()
+        XCTAssertTrue(app.buttons["home.filmCard"].waitForExistence(timeout: 5))
+        app.buttons["home.entry.settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testSettingsAfterReturningFromGallery() throws {
+        app.buttons["home.entry.gallery"].tap()
+        XCTAssertTrue(app.navigationBars["Album"].waitForExistence(timeout: 5))
+        app.navigationBars["Album"].buttons["IFC Cam"].tap()
+        XCTAssertTrue(app.buttons["home.filmCard"].waitForExistence(timeout: 5))
+        app.buttons["home.entry.settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
     /// 设置入口冒烟：独立验证首页入口行可点通（隔离导航时序问题用）。
     @MainActor
     func testSettingsEntryReachable() throws {

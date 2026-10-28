@@ -4,10 +4,9 @@
 //
 //  导入真实胶卷表单（决策 D4/D5②/D9 + W5；胶卷架底部「＋导入真实胶卷」入口）。
 //  两相：
-//  ① 暂存相（新选图）：逐张 loadTransferable → 引擎验证+暂存+负片判定（草稿清单逐张落盘，
-//     杀进程可续导）；失败张指名列出，给重试/跳过。
-//  ② 确认相：卷名（默认建议）+ 画幅（整格 36 / 半格 72 预设，容量随张数放开至 200 上限）+
-//     已暂存缩略（负片带「已翻正」标）；续导草稿的占位槽给重关联/移除该格。
+//  ① 暂存相（新选图）：逐张 loadTransferable → 引擎验证并原样暂存，失败张给重试/跳过。
+//  ② 确认相：真实卷型号与暗盒 + 画幅/拍摄/冲洗档案 + 全卷或逐张手动翻正；
+//     所有选择和参数随草稿落盘，续导占位槽可重关联/移除。
 //  确认即「导入并封卷」（导入即封卷、不调色）；取消/放弃清理整个草稿目录。
 //  版式与既有 sheet（FrameNoteSheet）同族：系统 Form + 玻璃材质为 §306 既有规范。
 //
@@ -26,25 +25,40 @@ struct ImportRollSheet: View {
     let context: ImportSheetContext
 
     @Environment(RollLibrary.self) private var library
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: ImportDraft
     @State private var name: String
-    @State private var format: FilmFormat
+    @State private var metadata: ImportArchiveMetadata
     @State private var failures: [ImportItemFailure] = []
     @State private var stagingDone: Bool
     @State private var sealError: String?
+    @State private var inversionError: String?
+    @State private var processingSlots: Set<Int> = []
 
     init(context: ImportSheetContext) {
         self.context = context
         let draft = context.draft
+        var metadata = draft.metadata
+        if draft.format == FilmFormat.twin.rawValue {
+            metadata.frameSize = .twin
+        }
         _draft = State(initialValue: draft)
         _name = State(initialValue: draft.name)
-        _format = State(initialValue: FilmFormat(rawValue: draft.format) ?? .full)
+        _metadata = State(initialValue: metadata)
         _stagingDone = State(initialValue: context.picks == nil)
     }
 
     private var engine: ImportEngine? { library.importEngine }
+    private var selectedStock: RealFilmSpec {
+        metadata.stock ?? RealFilmCatalog.all[0]
+    }
+    private var canSeal: Bool {
+        draft.isComplete && failures.isEmpty && stagingDone
+            && metadata.hasValidDateRange && processingSlots.isEmpty
+    }
 
     var body: some View {
         NavigationStack {
@@ -55,22 +69,28 @@ struct ImportRollSheet: View {
                 if !failures.isEmpty {
                     failureSection
                 }
+                stockSection
                 reviewSection
+                shootingSection
+                developmentSection
                 itemsSection
             }
             .navigationTitle("import.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("import.cancelDraft") {
-                        // 取消 = 放弃草稿（暂存文件一并清理）
-                        if let engine { try? engine.deleteDraft(draft) }
+                    Button {
+                        if let engine { engine.deleteDraft(draft) }
                         dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
                     }
+                    .accessibilityLabel("common.back")
+                    .accessibilityIdentifier("import.back")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("import.seal") { seal() }
-                        .disabled(!draft.isComplete || !failures.isEmpty)
+                        .disabled(!canSeal)
                         .accessibilityIdentifier("import.seal")
                 }
             }
@@ -79,6 +99,13 @@ struct ImportRollSheet: View {
             } message: {
                 Text(sealError ?? "")
             }
+            .alert("import.inversionFailedTitle", isPresented: inversionErrorPresented) {
+                Button("common.done") {}
+            } message: {
+                Text(inversionError ?? "")
+            }
+            .onChange(of: metadata) { _, _ in persistForm() }
+            .onChange(of: name) { _, _ in persistForm() }
         }
         .task { await stagePicksIfNeeded() }
     }
@@ -116,48 +143,179 @@ struct ImportRollSheet: View {
         }
     }
 
-    private var reviewSection: some View {
-        Section {
-            TextField("import.nameLabel", text: $name)
-            Picker("import.formatLabel", selection: $format) {
-                Text("import.formatFull").tag(FilmFormat.full)
-                Text("import.formatTwin").tag(FilmFormat.twin)
+    private var stockSection: some View {
+        Section("import.stockSection") {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(RealFilmCatalog.all) { spec in
+                            Button {
+                                let animation: Animation? = settings.reduceMotion || accessibilityReduceMotion
+                                    ? nil
+                                    : .spring(duration: 0.3)
+                                withAnimation(animation) {
+                                    selectStock(spec)
+                                }
+                            } label: {
+                                FilmCanChoice(stock: spec.stock, isSelected: spec.id == selectedStock.id)
+                            }
+                            .buttonStyle(.plain)
+                            .id(spec.id)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 4)
+                }
+                .onAppear { proxy.scrollTo(selectedStock.id, anchor: .center) }
             }
-            .pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(selectedStock.stock.displayName)
+                        .font(.headline)
+                    Spacer()
+                    Text("film.iso \(selectedStock.stock.iso)")
+                        .foregroundStyle(.secondary)
+                }
+                Text(selectedStock.kind == .negative ? "import.negativeFilm" : "import.positiveFilm")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text("import.stockSpecification \(selectedStock.process) \(selectedStock.exposures)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+            .accessibilityIdentifier("import.stockDetail")
+        }
+    }
+
+    private var reviewSection: some View {
+        Section("import.rollSection") {
+            TextField("import.nameLabel", text: $name)
+                .accessibilityIdentifier("import.name")
+            TextField("import.filmInfo", text: $metadata.filmInfo, axis: .vertical)
+            Picker("import.formatLabel", selection: $metadata.frameSize) {
+                ForEach(ImportFrameSize.allCases) { size in
+                    Text(frameSizeTitle(size)).tag(size)
+                }
+            }
+            .accessibilityIdentifier("import.frameSize")
             Text("import.photosCount \(draft.stagedCount)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
+    private var shootingSection: some View {
+        Section("import.shootingSection") {
+            TextField("import.camera", text: $metadata.camera)
+                .accessibilityIdentifier("import.camera")
+            TextField("import.lens", text: $metadata.lens)
+                .accessibilityIdentifier("import.lens")
+            Picker("import.meteringISO", selection: meteringISOBinding) {
+                ForEach([25, 50, 64, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1600, 3200], id: \.self) { iso in
+                    Text("ISO \(iso)").tag(iso)
+                }
+            }
+            .accessibilityIdentifier("import.meteringISO")
+            OptionalArchiveDateRow(title: "import.shootStart", date: $metadata.shootStartedAt)
+                .accessibilityIdentifier("import.shootStart")
+            OptionalArchiveDateRow(title: "import.shootEnd", date: $metadata.shootEndedAt)
+                .accessibilityIdentifier("import.shootEnd")
+            if !metadata.hasValidDateRange {
+                Text("import.invalidDateRange")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("import.dateError")
+            }
+            TextField("import.shootLocation", text: $metadata.shootLocation)
+                .accessibilityIdentifier("import.shootLocation")
+            TextField("import.notes", text: $metadata.notes, axis: .vertical)
+                .lineLimit(2...5)
+                .accessibilityIdentifier("import.notes")
+        }
+    }
+
+    private var developmentSection: some View {
+        Section("import.developmentSection") {
+            Picker("import.devProcess", selection: $metadata.devProcess) {
+                Text("C-41").tag("C-41")
+                Text("E-6").tag("E-6")
+                Text("B&W").tag("B&W")
+            }
+            TextField("import.devMachine", text: $metadata.devMachine)
+                .accessibilityIdentifier("import.devMachine")
+            TextField("import.devLab", text: $metadata.devLab)
+                .accessibilityIdentifier("import.devLab")
+            OptionalArchiveDateRow(title: "import.labCompletedAt", date: $metadata.labCompletedAt)
+        }
+    }
+
     private var itemsSection: some View {
         Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(draft.items) { item in
-                        if item.isStaged, let displayName = item.displayFileName, let engine {
-                            VStack(spacing: 2) {
+            HStack(spacing: 12) {
+                Button("import.invertAll") {
+                    updateInversion(slots: draft.items.filter(\.isStaged).map(\.slot), inverted: true)
+                }
+                .accessibilityIdentifier("import.invertAll")
+                Button("import.invertNone") {
+                    updateInversion(slots: draft.items.filter(\.isStaged).map(\.slot), inverted: false)
+                }
+                .accessibilityIdentifier("import.invertNone")
+            }
+            .disabled(!stagingDone || !processingSlots.isEmpty)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 16)], spacing: 18) {
+                ForEach(draft.items) { item in
+                    if item.isStaged, let displayName = item.displayFileName, let engine {
+                        VStack(spacing: 6) {
+                            ZStack {
                                 DownsampledImageView(
                                     url: engine.draftDirectory(id: draft.id).appendingPathComponent(displayName),
-                                    maxPixelSize: 132
+                                    maxPixelSize: 320
                                 )
-                                .frame(width: 44, height: 66)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                                if item.negative {
-                                    Text("import.inverted")
-                                        .font(.caption2)
-                                        .foregroundStyle(.orange)
+                                .id("\(item.slot)-\(item.negative)")
+                                .frame(width: 92, height: 116)
+                                .background(Color(.tertiarySystemFill))
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                if processingSlots.contains(item.slot) {
+                                    ProgressView()
+                                        .padding(8)
+                                        .background(.regularMaterial, in: .circle)
                                 }
                             }
-                        } else {
-                            PlaceholderSlotRow(slot: item.slot) { data, identifier in
-                                reattach(slot: item.slot, data: data, identifier: identifier)
+                            Text("frame.position \(item.slot + 1)")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Button {
+                                updateInversion(slots: [item.slot], inverted: !item.negative)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: item.negative ? "checkmark.circle.fill" : "circle")
+                                    Text("import.invertShort")
+                                }
+                                .font(.caption)
+                                .foregroundStyle(item.negative ? Color.accentColor : Color.secondary)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .disabled(!stagingDone || !processingSlots.isEmpty)
+                            .accessibilityLabel("import.invertShort")
+                            .accessibilityValue(item.negative ? Text("import.inverted") : Text("import.notInverted"))
+                            .accessibilityAddTraits(item.negative ? .isSelected : [])
+                            .accessibilityIdentifier("import.invert.\(item.slot)")
+                        }
+                    } else {
+                        PlaceholderSlotRow(slot: item.slot) { data, identifier in
+                            reattach(slot: item.slot, data: data, identifier: identifier)
                         }
                     }
                 }
-                .padding(.vertical, 4)
             }
+            .padding(.vertical, 4)
+        } header: {
+            Text("import.photosSection")
+        } footer: {
+            Text("import.inversionHint")
         }
     }
 
@@ -165,10 +323,30 @@ struct ImportRollSheet: View {
         Binding(get: { sealError != nil }, set: { if !$0 { sealError = nil } })
     }
 
+    private var inversionErrorPresented: Binding<Bool> {
+        Binding(get: { inversionError != nil }, set: { if !$0 { inversionError = nil } })
+    }
+
+    private var meteringISOBinding: Binding<Int> {
+        Binding(
+            get: { metadata.meteringISO ?? selectedStock.stock.iso },
+            set: { metadata.meteringISO = $0 }
+        )
+    }
+
+    private func frameSizeTitle(_ size: ImportFrameSize) -> LocalizedStringKey {
+        switch size {
+        case .full: "import.frameSize.full"
+        case .twin: "import.frameSize.twin"
+        case .panoramic: "import.frameSize.panoramic"
+        case .square: "import.frameSize.square"
+        case .nikon: "import.frameSize.nikon"
+        }
+    }
+
     // MARK: - 动作
 
     /// 暂存相：逐张读取 picker 字节 → 引擎验证+暂存（每张落盘后清单更新，杀进程可续）。
-    /// picks 与槽位按下标一一对应（beginDraft 按选择顺序建槽）。
     private func stagePicksIfNeeded() async {
         guard let picks = context.picks, !stagingDone, let engine else { return }
         for (slot, pick) in picks.enumerated() {
@@ -176,7 +354,10 @@ struct ImportRollSheet: View {
                 guard let data = try await pick.loadTransferable(type: Data.self) else {
                     throw ImportItemFailure(slot: slot, itemIdentifier: pick.itemIdentifier, reason: "unreadable")
                 }
-                draft = try engine.stage(draft, slot: slot, data: data)
+                let current = draft
+                draft = try await Task.detached(priority: .userInitiated) {
+                    try engine.stage(current, slot: slot, data: data)
+                }.value
             } catch let failure as ImportItemFailure {
                 failures.append(failure)
             } catch {
@@ -193,7 +374,10 @@ struct ImportRollSheet: View {
                 guard let data = try await picks[slot].loadTransferable(type: Data.self) else {
                     throw ImportItemFailure(slot: slot, itemIdentifier: picks[slot].itemIdentifier, reason: "unreadable")
                 }
-                draft = try engine.stage(draft, slot: slot, data: data)
+                let current = draft
+                draft = try await Task.detached(priority: .userInitiated) {
+                    try engine.stage(current, slot: slot, data: data)
+                }.value
                 failures.removeAll { $0.slot == slot }
             } catch {
                 // 重试仍失败：保留原失败行，用户可再试或跳过
@@ -201,33 +385,97 @@ struct ImportRollSheet: View {
         }
     }
 
-    /// 跳过 = 该槽移除（序号封卷时才冻结，此处可压缩）。
     private func skip(_ slot: Int) {
         guard let engine, let updated = try? engine.dropSlot(draft, slot: slot) else { return }
         draft = updated
         failures.removeAll { $0.slot == slot }
     }
 
-    /// 失联占位的重关联（D5②）：重选一张补入该槽。
     private func reattach(slot: Int, data: Data, identifier: String?) {
         guard let engine, let updated = try? engine.reattach(draft, slot: slot, data: data, newIdentifier: identifier) else { return }
         draft = updated
     }
 
+    private func selectStock(_ spec: RealFilmSpec) {
+        metadata.stockID = spec.id
+        metadata.devProcess = spec.process
+        metadata.meteringISO = spec.stock.iso
+    }
+
+    private func persistForm() {
+        guard let engine,
+              let updated = try? engine.update(draft, name: name, format: nil, metadata: metadata)
+        else { return }
+        draft = updated
+    }
+
+    private func updateInversion(slots: [Int], inverted: Bool) {
+        guard let engine, !slots.isEmpty, processingSlots.isEmpty else { return }
+        processingSlots = Set(slots)
+        let current = draft
+        Task {
+            do {
+                var updated = try await Task.detached(priority: .userInitiated) {
+                    try engine.setInversion(current, slots: slots, inverted: inverted)
+                }.value
+                updated = try engine.update(updated, name: name, format: nil, metadata: metadata)
+                draft = updated
+            } catch {
+                inversionError = "\(error)"
+            }
+            processingSlots = []
+        }
+    }
+
     private func seal() {
-        guard let engine else { return }
+        guard let engine, canSeal else { return }
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        var finalMetadata = metadata
+        if finalMetadata.meteringISO == nil {
+            finalMetadata.meteringISO = selectedStock.stock.iso
+        }
         do {
             let updated = try engine.update(
                 draft,
                 name: clean.isEmpty ? draft.name : clean,
-                format: format
+                format: nil,
+                metadata: finalMetadata
             )
             let roll = try library.finalizeImport(updated)
             library.reloadFrames(rollID: roll.requireID)
             dismiss()
         } catch {
             sealError = "\(error)"
+        }
+    }
+}
+
+struct OptionalArchiveDateRow: View {
+    let title: LocalizedStringKey
+    @Binding var date: Date?
+    @State private var lastDate = Date.now
+
+    var body: some View {
+        Toggle(title, isOn: Binding(
+            get: { date != nil },
+            set: { enabled in
+                if enabled {
+                    date = lastDate
+                } else {
+                    if let date { lastDate = date }
+                    date = nil
+                }
+            }
+        ))
+        if date != nil {
+            DatePicker(title, selection: Binding(
+                get: { date ?? lastDate },
+                set: { newDate in
+                    lastDate = newDate
+                    date = newDate
+                }
+            ), displayedComponents: [.date])
+            .datePickerStyle(.compact)
         }
     }
 }

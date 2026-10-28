@@ -2,9 +2,8 @@
 //  FilmStock.swift
 //  IFC Cam
 //
-//  胶卷型号（纯数据）。三款免费精调卷，卷名为原创品牌名，五语言均保留原文不翻译
-//  （见「多语言键与文案映射.md」头部说明）。film_id 与 Web 配方保持一致，
-//  调色参数（LUT/曲线/颗粒/光晕）对应本工程 Engine/ 滤镜引擎（F2 已验证对齐 Web 基准）。
+//  胶卷型号（纯数据）。拍摄调色卷使用原创品牌名，film_id 与 Web 配方保持一致；
+//  真实导入卷独立列于 RealFilmCatalog，只记录产品/包装/归档规格，不进入调色管线。
 //
 
 import Foundation
@@ -194,6 +193,62 @@ struct FilmStock: Identifiable, Hashable, Sendable {
         .qingshan400, .yingyuan250, .wusi500, .nuanmu250,
     ]
 
-    /// 全部可选卷：首发三款 + 实验室卷。
+    /// 全部可选拍摄调色卷：首发三款 + 实验室卷。
     static let allStocks: [FilmStock] = freeStocks + labStocks
+
+    /// 真实胶卷归档目录；不参与拍摄调色，也不需要 LUT 或配方资源。
+    static let importStocks: [FilmStock] = RealFilmCatalog.all.map(\.stock)
+
+    var realFilmSpec: RealFilmSpec? {
+        RealFilmCatalog.all.first { $0.id == id }
+    }
+}
+
+enum RealFilmKind: String, Hashable, Sendable {
+    case negative
+    case positive
+}
+
+enum RealFilmArtworkStyle: Hashable, Sendable {
+    case kodakGold, kodakColorPlus, kodakUltraMax, kodakPortra, kodakEktar, kodakEktachrome
+    case fujiC200, fujiSuperia, fujiPro400H, fujiVelvia, fujiProvia, fujiQuickSnap
+}
+
+struct RealFilmSpec: Identifiable, Hashable, Sendable {
+    let stock: FilmStock
+    let kind: RealFilmKind
+    let process: String
+    let exposures: Int
+    let artwork: RealFilmArtworkStyle
+
+    var id: String { stock.id }
+}
+
+enum RealFilmCatalog {
+    static let all: [RealFilmSpec] = [
+        spec("kodak-gold-200", "Kodak Gold 200", 200, .negative, "C-41", 36, .kodakGold, 0.11),
+        spec("kodak-colorplus-200", "Kodak ColorPlus 200", 200, .negative, "C-41", 36, .kodakColorPlus, 0.10),
+        spec("kodak-ultramax-400", "Kodak UltraMax 400", 400, .negative, "C-41", 36, .kodakUltraMax, 0.59),
+        spec("kodak-portra-160", "Kodak Portra 160", 160, .negative, "C-41", 36, .kodakPortra, 0.05),
+        spec("kodak-portra-400", "Kodak Portra 400", 400, .negative, "C-41", 36, .kodakPortra, 0.04),
+        spec("kodak-portra-800", "Kodak Portra 800", 800, .negative, "C-41", 36, .kodakPortra, 0.02),
+        spec("kodak-ektar-100", "Kodak Ektar 100", 100, .negative, "C-41", 36, .kodakEktar, 0.98),
+        spec("kodak-ektachrome-e100", "Kodak Ektachrome E100", 100, .positive, "E-6", 36, .kodakEktachrome, 0.12),
+        spec("fuji-c200", "Fujicolor C200", 200, .negative, "C-41", 36, .fujiC200, 0.36),
+        spec("fuji-superia-xtra-400", "Fujicolor Superia X-TRA 400", 400, .negative, "C-41", 36, .fujiSuperia, 0.37),
+        spec("fuji-pro-400h", "Fujifilm Pro 400H", 400, .negative, "C-41", 36, .fujiPro400H, 0.43),
+        spec("fuji-velvia-50", "Fujichrome Velvia 50", 50, .positive, "E-6", 36, .fujiVelvia, 0.83),
+        spec("fuji-provia-100f", "Fujichrome Provia 100F", 100, .positive, "E-6", 36, .fujiProvia, 0.67),
+        spec("fuji-quicksnap-400", "Fujifilm QuickSnap Flash 400", 400, .negative, "C-41", 27, .fujiQuickSnap, 0.34),
+    ]
+
+    private static func spec(
+        _ id: String, _ name: String, _ iso: Int, _ kind: RealFilmKind,
+        _ process: String, _ exposures: Int, _ artwork: RealFilmArtworkStyle, _ hue: Double
+    ) -> RealFilmSpec {
+        RealFilmSpec(
+            stock: FilmStock(id: id, displayName: name, iso: iso, descriptionKey: "", hue: hue),
+            kind: kind, process: process, exposures: exposures, artwork: artwork
+        )
+    }
 }

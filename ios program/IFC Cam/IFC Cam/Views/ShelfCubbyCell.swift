@@ -218,7 +218,9 @@ struct ShelfCubbyCell: View {
 
                 FilmCanView(
                     stock: stock,
-                    nameOverride: isImported ? String(localized: "shelf.tab.imported", locale: locale) : nil,
+                    nameOverride: isImported && stock.realFilmSpec == nil
+                        ? String(localized: "shelf.tab.imported", locale: locale)
+                        : nil,
                     capacity: capacity,
                     width: canWidth
                 )

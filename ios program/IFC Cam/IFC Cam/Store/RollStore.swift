@@ -32,16 +32,22 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
     var startedAt: Date?
     /// 封卷时间（W6 四类时间戳独立：拍摄/导入/封卷/冲洗）。导入卷 = 导入即封卷时刻。
     var sealedAt: Date?
-    /// 冲洗完成时间（冲扫泵收尾时刻；导入卷不调色，恒 nil）。
+    /// App 冲扫完成时间；用户填写的真实冲洗时间独立存 labCompletedAt。
     var developedAt: Date?
     var filmStock: String?
     var filmInfo: String?
     var format: String?
     var camera: String?
     var shootStartedAt: Date?
+    var shootEndedAt: Date?
+    var lens: String?
+    var meteringISO: Int?
+    var shootLocation: String?
     var devProcess: String?
     var devMachine: String?
     var devLab: String?
+    var labCompletedAt: Date?
+    var archiveNotes: String?
     var halfMode: String          // full | twin | note（决策 #29）
     var pendingAdvance: Int
     var currentSeq: Int
@@ -58,7 +64,7 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, kind, capacity, status, format, camera
+        case id, name, kind, capacity, status, format, camera, lens
         case filmID = "film_id"
         case shotCount = "shot_count"
         case startedAt = "started_at"
@@ -67,9 +73,14 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
         case filmStock = "film_stock"
         case filmInfo = "film_info"
         case shootStartedAt = "shoot_started_at"
+        case shootEndedAt = "shoot_ended_at"
+        case meteringISO = "metering_iso"
+        case shootLocation = "shoot_location"
         case devProcess = "dev_process"
         case devMachine = "dev_machine"
         case devLab = "dev_lab"
+        case labCompletedAt = "lab_completed_at"
+        case archiveNotes = "archive_notes"
         case halfMode = "half_mode"
         case pendingAdvance = "pending_advance"
         case currentSeq = "current_seq"
@@ -97,9 +108,15 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
         self.format = nil
         self.camera = nil
         self.shootStartedAt = nil
+        self.shootEndedAt = nil
+        self.lens = nil
+        self.meteringISO = nil
+        self.shootLocation = nil
         self.devProcess = nil
         self.devMachine = nil
         self.devLab = nil
+        self.labCompletedAt = nil
+        self.archiveNotes = nil
         self.halfMode = halfMode
         self.pendingAdvance = 0
         self.currentSeq = 1
@@ -304,6 +321,16 @@ nonisolated final class RollStore: @unchecked Sendable {
             }
             // 与迁移前 RollLibrary 的 id 倒序一致：最新卷仍排在最前。
             try db.execute(sql: "UPDATE rolls SET shelf_order = -id")
+        }
+        migrator.registerMigration("v5_import_archive_metadata") { db in
+            try db.alter(table: "rolls") { t in
+                t.add(column: "shoot_ended_at", .datetime)
+                t.add(column: "lens", .text)
+                t.add(column: "metering_iso", .integer)
+                t.add(column: "shoot_location", .text)
+                t.add(column: "lab_completed_at", .datetime)
+                t.add(column: "archive_notes", .text)
+            }
         }
         try migrator.migrate(dbPool)
     }

@@ -139,10 +139,10 @@ final class RollLibrary {
         }
     }
 
-    /// 解析卷的胶卷型号（卷名原创品牌随记录持久化；未知 filmID 用中性回退）。
+    /// 拍摄调色卷与真实导入卷共用型号解析；未知 filmID 用中性回退。
     func stock(for roll: Roll) -> FilmStock {
         if let filmID = roll.filmID,
-           let stock = FilmStock.allStocks.first(where: { $0.id == filmID }) {
+           let stock = (FilmStock.allStocks + FilmStock.importStocks).first(where: { $0.id == filmID }) {
             return stock
         }
         return FilmStock(
@@ -420,6 +420,37 @@ final class RollLibrary {
         guard !clean.isEmpty else { return }
         try rollStore.appendArchiveNote(frameID: frameID, text: clean)
         reloadFrames(rollID: rollID)
+    }
+
+    @discardableResult
+    func updateImportedArchive(rollID: Int64, name: String, metadata: ImportArchiveMetadata) throws -> Roll {
+        guard var updated = roll(rollID), updated.kind == "imported" else { throw RollError.notImported }
+        guard metadata.hasValidDateRange else { throw ImportEngineError.invalidDateRange }
+        let cleanedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !cleanedName.isEmpty { updated.name = cleanedName }
+        let text: (String) -> String? = { value in
+            let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return cleaned.isEmpty ? nil : cleaned
+        }
+        updated.filmID = metadata.stock?.id
+        updated.filmStock = metadata.stock?.stock.displayName
+        updated.filmInfo = text(metadata.filmInfo)
+        updated.format = metadata.frameSize.rawValue
+        updated.camera = text(metadata.camera)
+        updated.shootStartedAt = metadata.shootStartedAt
+        updated.shootEndedAt = metadata.shootEndedAt
+        updated.lens = text(metadata.lens)
+        updated.meteringISO = metadata.meteringISO
+        updated.shootLocation = text(metadata.shootLocation)
+        updated.devProcess = text(metadata.devProcess)
+        updated.devMachine = text(metadata.devMachine)
+        updated.devLab = text(metadata.devLab)
+        updated.labCompletedAt = metadata.labCompletedAt
+        updated.archiveNotes = text(metadata.notes)
+        try rollStore.updateRoll(updated)
+        refresh()
+        guard let result = roll(rollID) else { throw RollError.notImported }
+        return result
     }
 
     // MARK: - 封卷 / 冲扫（决策 #14：不人为延时，封卷即入队开泵）
