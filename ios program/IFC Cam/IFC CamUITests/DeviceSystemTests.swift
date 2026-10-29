@@ -71,6 +71,7 @@ final class DeviceSystemTests: XCTestCase {
         let start = app.buttons["export.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5), "导出面板应打开")
         start.tap()
+        allowSystemPrompts()
 
         // 成功：分项计数出现且零失败（英文格式 "n added · n already there · 0 failed"）
         let result = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^\d+ added · \d+ already there · \d+ failed$"#)).firstMatch
@@ -84,10 +85,25 @@ final class DeviceSystemTests: XCTestCase {
         photos.launch()
         sleep(3)
         let albumNamed = photos.staticTexts["暖色 400"].firstMatch
-        // 相册 Tab 需点选（iOS 27 照片 App 默认可能在图库页）
+        // iOS 27 的「相簿」已归入「精选集」Tab；相簿分组可能需向下滚动。
         if !albumNamed.waitForExistence(timeout: 5) {
-            let albumsTab = photos.tabBars.buttons["相簿"].firstMatch
+            let albumsTab = photos.tabBars.buttons["CollectionsTab"].firstMatch
             if albumsTab.exists { albumsTab.tap() }
+        }
+        for _ in 0..<6 where !albumNamed.exists {
+            photos.swipeUp()
+        }
+        // 用户可自定义精选集并隐藏「相簿」分组；改用系统搜索验证相册，而不改用户的布局。
+        if !albumNamed.exists {
+            let searchTab = photos.buttons["SearchTab"].firstMatch
+            if searchTab.waitForExistence(timeout: 3) {
+                searchTab.tap()
+                // iOS 27 照片搜索框暴露为 TextView，而不是 SearchField/TextField。
+                let searchField = photos.textViews.firstMatch
+                XCTAssertTrue(searchField.waitForExistence(timeout: 5))
+                searchField.tap()
+                searchField.typeText("暖色 400")
+            }
         }
         XCTAssertTrue(albumNamed.waitForExistence(timeout: 8),
                       "系统照片 App 应出现与卷同步命名的相册「暖色 400」")
@@ -101,6 +117,7 @@ final class DeviceSystemTests: XCTestCase {
     func testPermissionGrant_cameraAndLocation_captureWorks() throws {
         XCTAssertTrue(app.buttons["home.normalCard"].waitForExistence(timeout: 10))
         app.buttons["home.normalCard"].tap()
+        allowSystemPrompts()
         let shutter = app.buttons["camera.shutter"]
         XCTAssertTrue(shutter.waitForExistence(timeout: 8))
         shutter.tap()
@@ -121,6 +138,8 @@ final class DeviceSystemTests: XCTestCase {
         app.terminate()
         app.launchArguments += ["-sync.baseURL", Self.localServerBaseURL]
         app.launch()
+        // 上次请求留下的 local network 弹层可能先于首页操作出现。
+        allowSystemPrompts()
 
         // 设置 → 账号与同步
         app.buttons["home.entry.settings"].tap()
@@ -137,6 +156,8 @@ final class DeviceSystemTests: XCTestCase {
         emailField.tap()
         emailField.typeText("acceptance+ui@ifccam.top")
         app.buttons["account.emailNext"].tap()
+        // 首次连接本机服务会触发 local network 隐私弹层，允许后才能继续 OTP 请求。
+        allowSystemPrompts()
 
         // 等验证码输入框出现；DEBUG 下服务端 DEV_MODE 验证码直接回显在页面上
         let codeField = app.textFields.element(boundBy: 1)
@@ -174,6 +195,7 @@ final class DeviceSystemTests: XCTestCase {
     private func enterFilmFlow() {
         let counter = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^Frame \d+[AB]? . \d+ shots$"#)).firstMatch
         for _ in 0..<4 {
+            allowSystemPrompts()
             if counter.waitForExistence(timeout: 8) { return }
             if app.buttons["picker.load"].waitForExistence(timeout: 1) {
                 app.buttons["picker.load"].tap()
@@ -198,6 +220,7 @@ final class DeviceSystemTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-normal.halfMode", "0"]
         app.launch()
         enterFilmFlow()
+        allowSystemPrompts()
         let counter = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^Frame \d+[AB]? . \d+ shots$"#)).firstMatch
         XCTAssertTrue(counter.waitForExistence(timeout: 8))
         for _ in 0..<n where app.buttons["film.shutter"].isEnabled {
@@ -222,6 +245,7 @@ final class DeviceSystemTests: XCTestCase {
     /// 保证有一卷在拍且至少 1 张已拍（供画格语音按钮）。
     private func ensureShootingRollWithOneShot() {
         enterFilmFlow()
+        allowSystemPrompts()
         let counter = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", #"^Frame \d+[AB]? . \d+ shots$"#)).firstMatch
         XCTAssertTrue(counter.waitForExistence(timeout: 8))
         if counter.label.hasSuffix("0 shots") {
@@ -236,9 +260,15 @@ final class DeviceSystemTests: XCTestCase {
             app.buttons["home.entry.shelf"].tap()
             XCTAssertTrue(app.navigationBars["Rolls"].waitForExistence(timeout: 5))
         }
+        allowSystemPrompts()
         let rollLink = app.buttons["shelf.rollLink"].firstMatch
         XCTAssertTrue(rollLink.waitForExistence(timeout: 5))
         rollLink.tap()
+        allowSystemPrompts()
+        if !app.buttons["rollDetail.export"].waitForExistence(timeout: 2) {
+            rollLink.tap()
+            allowSystemPrompts()
+        }
         XCTAssertTrue(app.buttons["rollDetail.export"].waitForExistence(timeout: 8))
     }
 
@@ -264,8 +294,35 @@ final class DeviceSystemTests: XCTestCase {
         }
     }
 
+    // MARK: - 系统权限弹层
+
+    /// iOS 27 的权限层由 SpringBoard 呈现，且可能延迟到首次点击时出现。
+    /// 显式允许并等到界面平静，避免系统层吞掉拍摄或导出点击。
+    private func allowSystemPrompts(timeout: TimeInterval = 20) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let deadline = Date().addingTimeInterval(timeout)
+        var quietSince = Date()
+        while Date() < deadline {
+            let alert = springboard.alerts.firstMatch.exists
+                ? springboard.alerts.firstMatch : app.alerts.firstMatch
+            guard alert.exists else {
+                if Date().timeIntervalSince(quietSince) > 3 { return }
+                usleep(300_000)
+                continue
+            }
+            quietSince = Date()
+            for title in ["允许完全访问", "允许访问所有照片", "使用 App 时允许", "使用App时允许",
+                          "允许一次", "允许", "OK", "Allow Full Access", "Allow While Using App",
+                          "Allow Once", "Allow"] {
+                let button = alert.buttons[title].firstMatch
+                if button.exists { button.tap(); sleep(1); break }
+            }
+            usleep(300_000)
+        }
+    }
+
     // MARK: - 本机服务端
 
     /// Mac 局域网地址（验收执行机的 en0）。如网络变化需同步更新。
-    static let localServerBaseURL = "http://10.111.22.109:8000"
+    static let localServerBaseURL = "http://172.20.10.8:8000"
 }

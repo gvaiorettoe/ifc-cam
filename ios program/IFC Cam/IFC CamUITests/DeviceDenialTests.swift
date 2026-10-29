@@ -76,6 +76,8 @@ final class DeviceDenialTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["home.normalCard"].waitForExistence(timeout: 10))
         app.buttons["home.normalCard"].tap()
+        // 重启后可能才出现定位弹层；先收完系统弹层，再检查页面与返回路径。
+        handlePrompts(denyCategories: ["camera", "location"])
         // 中文引导（CameraController.lastError 上屏）
         let hint = app.staticTexts.containing(NSPredicate(format: "label CONTAINS '相机权限'")).firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 15), "应出现相机权限被拒绝的中文引导")
@@ -128,7 +130,15 @@ final class DeviceDenialTests: XCTestCase {
         let note = app.buttons["frame.noteAction"]
         XCTAssertTrue(note.waitForExistence(timeout: 10), "半格卷拍 A 后应有旁注入口")
         note.tap()
+        // 首次拍摄页的相机/定位请求可能延迟到打开旁注后才覆盖界面；先允许它们，
+        // 再进入本用例真正要拒绝的麦克风与语音识别权限。
+        handlePrompts(denyCategories: [])
         let voice = app.buttons["frame.noteVoice"]
+        if !voice.waitForExistence(timeout: 2) {
+            // 弹层出现时的旁注点击可能被系统吞掉；权限已收束后重进一次。
+            note.tap()
+            handlePrompts(denyCategories: [])
+        }
         XCTAssertTrue(voice.waitForExistence(timeout: 5))
         voice.tap()
         handlePrompts(denyCategories: ["mic"])
@@ -151,23 +161,27 @@ final class DeviceDenialTests: XCTestCase {
                                       "-UITestFixture", "seeded"]
         fixtureApp.launch()
         app = fixtureApp
-        // 启动即弹的照片完全访问升级层由监视器点「保持"仅添加"」= readWrite 拒绝态（本用例核心）；
+        // 启动即弹的照片完全访问升级层选「保持仅添加」或「不允许」= readWrite 拒绝态；
         // 相机/定位弹层允许（铺路，夹具卷不进拍摄页，一般不出）。
-        handlePrompts(denyCategories: [])
+        handlePrompts(denyCategories: ["photos"])
 
         // 胶卷架 → 已成片卷（夹具 qingri100，列表视图行徽标 Developed）→ 导出面板
         app.buttons["home.entry.shelf"].tap()
         let layoutToggle = app.buttons["shelf.layoutToggle"]
         XCTAssertTrue(layoutToggle.waitForExistence(timeout: 8))
         layoutToggle.tap()
+        app.buttons["Developed"].tap()
         let developedRow = app.buttons.matching(identifier: "shelf.rollLink")
-            .containing(NSPredicate(format: "label CONTAINS 'Developed'")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS 'Developed'")).firstMatch
         XCTAssertTrue(developedRow.waitForExistence(timeout: 10), "夹具应有已成片卷")
         developedRow.tap()
         XCTAssertTrue(app.buttons["rollDetail.export"].waitForExistence(timeout: 8))
         app.buttons["rollDetail.export"].tap()
         XCTAssertTrue(app.buttons["export.start"].waitForExistence(timeout: 10))
         app.buttons["export.start"].tap()
+        // readWrite 权限到真正导出时才申请；系统升级层由 SpringBoard 呈现，
+        // 选「保持仅添加」即拒绝整卷导出所需的读写权限。
+        handlePrompts(denyCategories: ["photos"])
 
         // 失败弹层：中文引导（含「照片」或「相册」字样），无英文枚举名、无假成功
         let alert = app.alerts.firstMatch
@@ -223,7 +237,7 @@ final class DeviceDenialTests: XCTestCase {
                 .containing(NSPredicate(format: "label CONTAINS '麦克风' OR label CONTAINS '语音'")).firstMatch.exists
             let category: String
             if isPhotos {
-                let keep = alert.buttons["保持“仅添加”"]
+                let keep = alert.buttons["保持“仅添加”"].firstMatch
                 if keep.exists {
                     keep.tap()
                     sleep(1)
@@ -244,15 +258,17 @@ final class DeviceDenialTests: XCTestCase {
             } else {
                 category = "other"
             }
+            // iOS 27 会把同一系统按钮重复暴露为嵌套元素；按明确文案取首个可点按钮。
+            // 同类处理：https://www.simplified.guide/xcuitest/permission-dialog-handle
             if denyCategories.contains(category) {
                 for title in ["不允许", "Don’t Allow", "Don't Allow"] {
-                    let button = alert.buttons[title]
+                    let button = alert.buttons[title].firstMatch
                     if button.exists { button.tap(); sleep(1); break }
                 }
             } else {
                 for title in ["使用 App 时允许", "使用App时允许", "允许一次", "允许",
                               "OK", "Allow", "Allow While Using App", "Allow Once"] {
-                    let button = alert.buttons[title]
+                    let button = alert.buttons[title].firstMatch
                     if button.exists { button.tap(); sleep(1); break }
                 }
             }
