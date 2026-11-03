@@ -14,6 +14,12 @@
 
 import PhotosUI
 import SwiftUI
+import UIKit
+
+struct ShelfDeletionRequest: Equatable {
+    let rollID: Int64
+    let rollName: String
+}
 
 enum ShelfPaging {
     static func pageCount(for itemCount: Int, capacity: Int) -> Int {
@@ -43,8 +49,7 @@ struct ShelfView: View {
     @State private var importContext: ImportSheetContext?
     @State private var resumeDraft: ImportDraft?
     @State private var showResumePrompt = false
-    /// 待删除确认的卷（长按/左滑 → 确认弹层）。
-    @State private var pendingDelete: Roll?
+    @State private var deletingRollID: Int64?
     @State private var shelfPage = 0
     @State private var dropTarget: Int?
 
@@ -127,7 +132,8 @@ struct ShelfView: View {
                 .environment(library)
         }
         .onAppear { checkImportResume() }
-        .alert("import.resumeTitle", isPresented: $showResumePrompt) {
+        .confirmationDialog("import.resumeTitle", isPresented: $showResumePrompt,
+                            titleVisibility: .visible) {
             Button("import.resumeContinue") {
                 if let resumeDraft {
                     importContext = ImportSheetContext(draft: resumeDraft, picks: nil)
@@ -142,25 +148,6 @@ struct ShelfView: View {
             }
         } message: {
             Text("import.resumeBody")
-        }
-        // 删除确认（长按/左滑共用）：再次点「删除」才真正执行
-        .confirmationDialog(
-            "shelf.deleteRollTitle",
-            isPresented: Binding(
-                get: { pendingDelete != nil },
-                set: { if !$0 { pendingDelete = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { roll in
-            Button("shelf.deleteRoll", role: .destructive) {
-                try? library.deleteRoll(rollID: roll.requireID)
-                pendingDelete = nil
-            }
-            .accessibilityIdentifier("shelf.deleteConfirm")
-            Button("common.cancel", role: .cancel) {}
-        } message: { roll in
-            Text("shelf.deleteRollMessage \(roll.name)")
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -293,11 +280,16 @@ struct ShelfView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .id(roll.id)
+        .opacity(deletingRollID == roll.id ? 0 : 1)
+        .scaleEffect(deletingRollID == roll.id ? 0.88 : 1)
+        .offset(y: deletingRollID == roll.id ? 6 : 0)
+        .allowsHitTesting(deletingRollID == nil)
         // 长按 → 删除（原生 contextMenu；冲扫中的卷不可删）
         .contextMenu {
             if roll.status != "developing" {
                 Button(role: .destructive) {
-                    pendingDelete = roll
+                    requestDeletion(of: roll)
                 } label: {
                     Label("shelf.deleteRoll", systemImage: "trash")
                 }
@@ -381,7 +373,7 @@ struct ShelfView: View {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if roll.status != "developing" {
                     Button(role: .destructive) {
-                        pendingDelete = roll
+                        requestDeletion(of: roll)
                     } label: {
                         Label("shelf.deleteRoll", systemImage: "trash")
                     }
@@ -391,7 +383,7 @@ struct ShelfView: View {
             .contextMenu {
                 if roll.status != "developing" {
                     Button(role: .destructive) {
-                        pendingDelete = roll
+                        requestDeletion(of: roll)
                     } label: {
                         Label("shelf.deleteRoll", systemImage: "trash")
                     }
@@ -415,6 +407,67 @@ struct ShelfView: View {
 
     private func route(for roll: Roll) -> AppRoute {
         roll.status == "shooting" ? .filmCamera(roll.requireID) : .rollDetail(roll.requireID)
+    }
+
+    private func requestDeletion(of roll: Roll) {
+        guard deletingRollID == nil else { return }
+        let request = ShelfDeletionRequest(rollID: roll.requireID, rollName: roll.name)
+        // contextMenu 会让 SwiftUI confirmationDialog 继承锚点；改用 UIKit 原生底部操作面板。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            guard deletingRollID == nil, let presenter = deletionPresenter() else { return }
+            let title = String(format: String(localized: "shelf.deleteRollNamed %@"), request.rollName)
+            let dialog = UIAlertController(
+                title: title,
+                message: String(localized: "shelf.deleteRollMessageShort"),
+                preferredStyle: .actionSheet
+            )
+            let deleteAction = UIAlertAction(
+                title: String(localized: "shelf.deleteRoll"),
+                style: .destructive
+            ) { _ in
+                confirmDeletion(request)
+            }
+            deleteAction.accessibilityIdentifier = "shelf.deleteConfirm"
+            dialog.addAction(deleteAction)
+            dialog.addAction(UIAlertAction(title: String(localized: "common.cancel"), style: .cancel))
+            presenter.present(dialog, animated: true)
+        }
+    }
+
+    private func deletionPresenter() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow),
+              var presenter = window.rootViewController else { return nil }
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
+        return presenter
+    }
+
+    private func confirmDeletion(_ request: ShelfDeletionRequest) {
+        guard library.roll(request.rollID) != nil else { return }
+
+        // 列表保留系统删除反馈；减少动态效果时不做格子两阶段动画。
+        guard shelfLayout, !settings.reduceMotion, !accessibilityReduceMotion else {
+            try? library.deleteRoll(rollID: request.rollID)
+            return
+        }
+        withAnimation(.easeIn(duration: 0.16), completionCriteria: .logicallyComplete) {
+            deletingRollID = request.rollID
+        } completion: {
+            finishDeletion(request)
+        }
+    }
+
+    private func finishDeletion(_ request: ShelfDeletionRequest) {
+        guard library.roll(request.rollID) != nil else {
+            deletingRollID = nil
+            return
+        }
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+            try? library.deleteRoll(rollID: request.rollID)
+        }
+        deletingRollID = nil
     }
 
     private func open(_ roll: Roll) {

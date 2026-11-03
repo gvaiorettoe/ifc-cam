@@ -157,12 +157,17 @@ struct NormalTwinLibraryTests {
         try await library.assignHalfframeGroup(photoID: first.id, groupID: nil)
         #expect(library.photos.first { $0.id == first.id }?.halfframeGroupID == nil)
 
-        // 删除：列表移除 + 落盘成片一并清掉
+        // 普通删除先进入最近删除并保留文件；明确永久删除才清掉落盘成片。
         _ = try await library.finalImageData(for: second)
         let finalDir = directory.appendingPathComponent("rendered-final", isDirectory: true)
         #expect(try !FileManager.default.contentsOfDirectory(atPath: finalDir.path).isEmpty)
         try await library.delete(photoID: second.id)
         #expect(library.photos.allSatisfy { $0.id != second.id })
+        #expect(library.recentlyDeletedPhotos.map(\.id) == [second.id])
+        #expect(try library.store?.photo(id: second.id)?.deletedAt != nil)
+        #expect(try !FileManager.default.contentsOfDirectory(atPath: finalDir.path).isEmpty)
+
+        try await library.deletePermanently(photoID: second.id)
         #expect(try library.store?.photo(id: second.id) == nil)
         #expect(try FileManager.default.contentsOfDirectory(atPath: finalDir.path).isEmpty)
     }

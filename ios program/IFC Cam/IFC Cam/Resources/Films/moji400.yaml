@@ -5,7 +5,7 @@ kind: builtin
 lut_file: moji400.cube
 ev_bias: 0.0
 curve: [[0.0, 0.0], [0.5, 0.48], [1.0, 0.95]]
-grain_strength: 0.08
+grain_strength: 0.04
 grain_size: 4
 halation_enabled: false
 halation_strength: 0.0

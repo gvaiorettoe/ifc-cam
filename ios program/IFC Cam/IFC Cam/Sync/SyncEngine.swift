@@ -231,7 +231,7 @@ nonisolated final class SyncEngine: @unchecked Sendable {
     }
 
     private func pushNormalPhoto(_ photoID: String, server: SyncServing, accessToken: String, into results: inout [String: Bool]) async throws {
-        guard let record = try normalPhotoStore.photo(id: photoID) else {
+        guard let record = try normalPhotoStore.photo(id: photoID), record.deletedAt == nil else {
             throw SyncEngineError.photoMissing(photoID)
         }
         let data = try normalPhotoStore.loadData(record)

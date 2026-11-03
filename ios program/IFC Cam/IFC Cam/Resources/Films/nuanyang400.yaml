@@ -5,7 +5,7 @@ kind: builtin
 lut_file: nuanyang400.cube
 ev_bias: 0.0
 curve: [[0.0, 0.0], [0.25, 0.23], [0.5, 0.5], [0.75, 0.78], [1.0, 0.96]]
-grain_strength: 0.04
+grain_strength: 0.02
 grain_size: 3
 halation_enabled: false
 halation_strength: 0.0

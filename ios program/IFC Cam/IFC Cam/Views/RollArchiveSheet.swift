@@ -64,7 +64,8 @@ struct RollArchiveSheet: View {
                     }
                 }
             }
-            .alert("rollArchive.saveFailed", isPresented: saveErrorPresented) {
+            .confirmationDialog("rollArchive.saveFailed", isPresented: saveErrorPresented,
+                            titleVisibility: .visible) {
                 Button("common.done") {}
             } message: {
                 Text(saveError ?? "")

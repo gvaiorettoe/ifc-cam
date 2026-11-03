@@ -17,6 +17,21 @@ enum IFCHaptics {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
+    private static let windSoft = UIImpactFeedbackGenerator(style: .soft)
+    private static let windStop = UIImpactFeedbackGenerator(style: .rigid)
+
+    static func windStart(enabled: Bool) {
+        guard enabled else { return }
+        windSoft.impactOccurred(intensity: 0.45)
+        windStop.prepare()
+    }
+
+    static func windEnd(enabled: Bool) {
+        guard enabled else { return }
+        windStop.impactOccurred(intensity: 0.65)
+        windSoft.prepare()
+    }
+
     /// 瞬态点击与短持续震感；事件模型参考 Apple/Core Haptics 示例：
     /// https://github.com/dpearson2699/swift-ios-skills/blob/main/skills/swiftui-patterns/references/design-polish.md
     static func advancePattern() throws -> CHHapticPattern {

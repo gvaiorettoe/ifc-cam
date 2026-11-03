@@ -37,14 +37,14 @@ struct GalleryView: View {
     /// 长按触发后的短暂窗口内吞掉 Button 的抬手点按（Web 的 suppressClickUntil 同款）。
     @State private var suppressTapUntil = Date.distantPast
     @State private var showDeleteConfirm = false
+    @State private var showRecentlyDeleted = false
     @State private var shareURLs: [URL]?
     @State private var sharePreparing = false
     @State private var actionError: String?
     /// 普通态点按打开的详情页（选择态点按只切换勾选，不导航）。
     @State private var openedPhotoID: String?
     @State private var cellFrames: [String: CGRect] = [:]
-    @State private var dragStartID: String?
-    @State private var dragSelecting = true
+    @State private var dragSession: GalleryDragSelection?
     /// 网格长按计时：按压 0.45s 后触发多选（手写计时，见 cellPressGesture）。
     @State private var longPressTask: Task<Void, Never>?
     /// 本次按压是否已由长按触发多选（抬手时据此吞掉点按，无论按住多久）。
@@ -67,6 +67,20 @@ struct GalleryView: View {
         .navigationTitle("home.album")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if category == .photos {
+                    Menu {
+                        Button("gallery.recentlyDeleted", systemImage: "trash") {
+                            showRecentlyDeleted = true
+                        }
+                        .accessibilityIdentifier("gallery.recentlyDeletedOpen")
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("gallery.recentlyDeleted")
+                    .accessibilityIdentifier("gallery.recentlyDeletedMenu")
+                }
+            }
             // Web 相册页右上角「选择」；仅照片页且有内容时出现
             ToolbarItem(placement: .topBarTrailing) {
                 if category == .photos && !normalPhotos.photos.isEmpty {
@@ -91,16 +105,20 @@ struct GalleryView: View {
             TripCreateSheet()
                 .environment(tripCenter)
         }
+        .sheet(isPresented: $showRecentlyDeleted) {
+            RecentlyDeletedPhotosView()
+                .environment(normalPhotos)
+        }
         .sheet(isPresented: Binding(
             get: { shareURLs != nil },
             set: { if !$0 { shareURLs = nil } }
         )) {
             ActivityShareSheet(items: shareURLs ?? [])
         }
-        .alert("camera.filterChangeFailed", isPresented: Binding(
+        .confirmationDialog("camera.filterChangeFailed", isPresented: Binding(
             get: { actionError != nil },
             set: { if !$0 { actionError = nil } }
-        )) {
+        ), titleVisibility: .visible) {
             Button("common.done") { actionError = nil }
         } message: {
             Text(actionError ?? "")
@@ -110,6 +128,9 @@ struct GalleryView: View {
     private func exitSelection() {
         selecting = false
         selectedIDs = []
+        dragSession = nil
+        longPressTask?.cancel()
+        longPressTask = nil
     }
 
     @ViewBuilder
@@ -146,7 +167,7 @@ struct GalleryView: View {
                 .padding(2)
                 .coordinateSpace(name: "galleryGrid")
                 .onPreferenceChange(GalleryCellFrameKey.self) { cellFrames = $0 }
-                .gesture(selectionDrag, including: selecting ? .all : .none)
+                .highPriorityGesture(selectionDrag, including: selecting ? .all : .none)
             }
             .safeAreaInset(edge: .bottom) {
                 if selecting { selectionBar }
@@ -209,7 +230,8 @@ struct GalleryView: View {
                                        value: [photo.id: proxy.frame(in: .named("galleryGrid"))])
             }
         }
-        .simultaneousGesture(cellPressGesture(for: photo))
+        // 手势树在长按切入选择态时保持稳定，才能同一次按压继续拖动。
+        .simultaneousGesture(cellPressGesture(for: photo), including: .all)
         .accessibilityIdentifier("gallery.photoCell")
     }
 
@@ -217,9 +239,18 @@ struct GalleryView: View {
     /// 长按手势被吞（长按不触发、松手才补点按误开详情），改用 zero-distance 拖拽
     /// 手势在按下瞬间手动计时，拖动超过 12pt 或抬手即取消（滚动/点按不受影响）。
     private func cellPressGesture(for photo: PhotoRecord) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("galleryGrid"))
             .onChanged { value in
-                guard !selecting else { return }
+                if selecting {
+                    if dragSession == nil {
+                        dragSession = GalleryDragSelection(
+                            startID: photo.id,
+                            orderedIDs: normalPhotos.photos.map(\.id),
+                            selectedIDs: selectedIDs)
+                    }
+                    updateDragSelection(at: value.location)
+                    return
+                }
                 if longPressTask == nil {
                     longPressFired = false
                     let id = photo.id
@@ -230,6 +261,10 @@ struct GalleryView: View {
                             guard !selecting else { return }
                             IFCHaptics.selection(enabled: settings.haptics)
                             selecting = true
+                            dragSession = GalleryDragSelection(
+                                startID: id,
+                                orderedIDs: normalPhotos.photos.map(\.id),
+                                selectedIDs: selectedIDs)
                             selectedIDs.insert(id)
                             longPressFired = true
                         }
@@ -248,30 +283,34 @@ struct GalleryView: View {
                     suppressTapUntil = Date().addingTimeInterval(0.3)
                     longPressFired = false
                 }
+                dragSession = nil
             }
     }
 
-    /// 选择态从一个缩略图拖到另一个时，连续选中或取消经过的照片。
+    /// 选择态从按下格到当前格形成连续范围；回拖时恢复手势前的选择。
     private var selectionDrag: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .named("galleryGrid"))
             .onChanged { value in
                 guard selecting else { return }
-                let ordered = normalPhotos.photos.map(\.id)
-                if dragStartID == nil {
+                if dragSession == nil {
                     guard let start = photoID(at: value.startLocation) else { return }
-                    dragStartID = start
-                    dragSelecting = !selectedIDs.contains(start)
+                    dragSession = GalleryDragSelection(
+                        startID: start,
+                        orderedIDs: normalPhotos.photos.map(\.id),
+                        selectedIDs: selectedIDs)
                 }
-                guard let start = dragStartID,
-                      let current = photoID(at: value.location),
-                      let first = ordered.firstIndex(of: start),
-                      let last = ordered.firstIndex(of: current) else { return }
-                for index in min(first, last)...max(first, last) {
-                    if dragSelecting { selectedIDs.insert(ordered[index]) }
-                    else { selectedIDs.remove(ordered[index]) }
-                }
+                updateDragSelection(at: value.location)
             }
-            .onEnded { _ in dragStartID = nil }
+            .onEnded { _ in
+                dragSession = nil
+                suppressTapUntil = Date().addingTimeInterval(0.3)
+            }
+    }
+
+    private func updateDragSelection(at point: CGPoint) {
+        guard let id = photoID(at: point),
+              let selection = dragSession?.selection(through: id) else { return }
+        selectedIDs = selection
     }
 
     private func photoID(at point: CGPoint) -> String? {
@@ -282,6 +321,7 @@ struct GalleryView: View {
     private var selectionBar: some View {
         HStack(spacing: 26) {
             Text("gallery.selectedCount \(selectedIDs.count)")
+                .accessibilityIdentifier("gallery.selectedCount")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 52, alignment: .leading)
@@ -301,24 +341,25 @@ struct GalleryView: View {
             }
             .disabled(!canPair)
             .accessibilityIdentifier("gallery.pair")
-            Button(role: .destructive) { showDeleteConfirm = true } label: {
+            Button { showDeleteConfirm = true } label: {
                 Image(systemName: "trash")
+                    .frame(width: 44, height: 44)
+                    .background(.regularMaterial, in: Circle())
             }
             .disabled(selectedIDs.isEmpty)
             .accessibilityIdentifier("gallery.delete")
-            .popover(isPresented: $showDeleteConfirm, attachmentAnchor: .point(.top), arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("gallery.deleteTitle \(selectedIDs.count)").font(.headline)
-                    Text("gallery.deleteHint").font(.subheadline).foregroundStyle(.secondary)
-                    Button("gallery.delete", role: .destructive) {
-                        showDeleteConfirm = false
-                        deleteSelected()
-                    }
-                    Button("common.cancel") { showDeleteConfirm = false }
+            .confirmationDialog("gallery.deleteTitle \(selectedIDs.count)",
+                                isPresented: $showDeleteConfirm,
+                                titleVisibility: .hidden) {
+                if selectedIDs.count == 1 {
+                    Button("gallery.deletePhoto", role: .destructive, action: deleteSelected)
+                        .accessibilityIdentifier("gallery.deleteConfirm")
+                } else {
+                    Button("gallery.deletePhotos \(selectedIDs.count)", role: .destructive, action: deleteSelected)
+                        .accessibilityIdentifier("gallery.deleteConfirm")
                 }
-                .padding(18)
-                .frame(width: 280)
-                .presentationCompactAdaptation(.popover)
+            } message: {
+                Text(selectedIDs.count == 1 ? "gallery.deleteSingleHint" : "gallery.deleteHint")
             }
         }
         .font(.title3)
@@ -485,6 +526,146 @@ struct GalleryView: View {
 
     private var mapPage: some View {
         FootprintMapPage(photoStore: normalPhotos.store)
+    }
+}
+
+/// 30 天本地最近删除：网格只负责浏览，恢复与永久删除归入照片详情（对齐系统相册）。
+private struct RecentlyDeletedPhotosView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(NormalPhotoLibrary.self) private var library
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if library.recentlyDeletedPhotos.isEmpty {
+                    ContentUnavailableView("gallery.recentlyDeletedEmpty", systemImage: "trash")
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                            ForEach(library.recentlyDeletedPhotos, id: \.id) { photo in
+                                NavigationLink {
+                                    RecentlyDeletedPhotoDetailView(photoID: photo.id)
+                                } label: {
+                                    VStack(spacing: 6) {
+                                        NormalPhotoImage(record: photo, maxPixelSize: 300, contentMode: .fill)
+                                            .aspectRatio(1, contentMode: .fill)
+                                            .clipped()
+                                        if let deletedAt = photo.deletedAt {
+                                            Text("gallery.daysRemaining \(daysRemaining(since: deletedAt))")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("recentlyDeleted.photoCell")
+                            }
+                        }
+                        .padding()
+                    }
+                }
+            }
+            .navigationTitle("gallery.recentlyDeleted")
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                do { try await library.purgeExpiredDeleted() }
+                catch { errorMessage = error.localizedDescription }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.backward")
+                    }
+                    .accessibilityLabel("common.back")
+                    .accessibilityIdentifier("gallery.recentlyDeletedBack")
+                }
+            }
+            .alert("gallery.error", isPresented: Binding(
+                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
+            )) { Button("common.done") { errorMessage = nil } } message: { Text(errorMessage ?? "") }
+        }
+    }
+
+    private func daysRemaining(since deletedAt: Date) -> Int {
+        max(0, Int(ceil(deletedAt.addingTimeInterval(30 * 24 * 60 * 60)
+            .timeIntervalSinceNow / (24 * 60 * 60))))
+    }
+}
+
+/// 最近删除详情：保留原图预览，底部仅提供恢复和永久删除。
+private struct RecentlyDeletedPhotoDetailView: View {
+    let photoID: String
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(NormalPhotoLibrary.self) private var library
+    @State private var showPermanentDelete = false
+    @State private var errorMessage: String?
+
+    private var photo: PhotoRecord? {
+        library.recentlyDeletedPhotos.first { $0.id == photoID }
+    }
+
+    var body: some View {
+        Group {
+            if let photo {
+                NormalPhotoImage(record: photo, maxPixelSize: 1600, contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("recentlyDeleted.detailImage")
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        HStack {
+                            Button("gallery.restore") { restore() }
+                                .accessibilityIdentifier("recentlyDeleted.restore")
+                            Spacer()
+                            Button("gallery.delete", role: .destructive) {
+                                showPermanentDelete = true
+                            }
+                            .accessibilityIdentifier("recentlyDeleted.delete")
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                        .background(.bar)
+                    }
+            } else {
+                // 恢复/永久删除完成后由操作函数统一 pop 一次，避免重复 dismiss 整个弹层。
+                Color.clear
+            }
+        }
+        .background(Color(.systemBackground))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("gallery.permanentDeleteTitle", isPresented: $showPermanentDelete) {
+            Button("gallery.permanentDelete", role: .destructive) { permanentlyDelete() }
+                .accessibilityIdentifier("recentlyDeleted.deleteConfirm")
+        } message: {
+            Text("gallery.permanentDeleteHint")
+        }
+        .alert("gallery.error", isPresented: Binding(
+            get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
+        )) { Button("common.done") { errorMessage = nil } } message: { Text(errorMessage ?? "") }
+    }
+
+    private func restore() {
+        Task {
+            do {
+                try await library.restore(photoID: photoID)
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func permanentlyDelete() {
+        Task {
+            do {
+                try await library.deletePermanently(photoID: photoID)
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 }
 

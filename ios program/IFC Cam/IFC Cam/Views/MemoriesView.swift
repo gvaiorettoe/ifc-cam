@@ -267,10 +267,10 @@ private struct GeneratedMemoryDetailView: View {
             customSticker = ""
             selectedStickers = []
         }
-        .alert("memorySaveFailed", isPresented: Binding(
+        .confirmationDialog("memorySaveFailed", isPresented: Binding(
             get: { saveError != nil },
             set: { if !$0 { saveError = nil } }
-        )) {
+        ), titleVisibility: .visible) {
             Button("common.done") { saveError = nil }
         } message: {
             Text(saveError ?? "")
@@ -567,7 +567,8 @@ private struct ManualMemoryDetailView: View {
             }
             Button("common.cancel", role: .cancel) {}
         }
-        .alert("memory.deleteConfirm", isPresented: $showDeleteConfirm) {
+        .confirmationDialog("memory.deleteConfirm", isPresented: $showDeleteConfirm,
+                            titleVisibility: .visible) {
             Button("memory.delete", role: .destructive) {
                 center.deleteManual(id: recordID)
                 dismiss()

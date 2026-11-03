@@ -8,8 +8,12 @@ import UniformTypeIdentifiers
 @Observable
 final class NormalPhotoLibrary {
     private let photoStore: PhotoStore?
+    func liveVideoURL(for record: PhotoRecord) -> URL? {
+        photoStore?.liveVideoURL(for: record)
+    }
     @ObservationIgnored private var renderedCache: [String: Data] = [:]
     private(set) var photos: [PhotoRecord] = []
+    private(set) var recentlyDeletedPhotos: [PhotoRecord] = []
     private(set) var memoryEntriesByPhotoID: [String: [MemoryEntry]] = [:]
     private(set) var errorMessage: String?
 
@@ -19,7 +23,18 @@ final class NormalPhotoLibrary {
         do {
             let store = try PhotoStore(directory: root)
             _ = try store.recover()
+            let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
+            let expiredIDs = Set(try store.recentlyDeletedPhotos()
+                .filter { ($0.deletedAt ?? .distantFuture) <= cutoff }.map(\.id))
+            _ = try store.purgeExpiredDeleted()
+            let finalDir = root.appendingPathComponent("rendered-final", isDirectory: true)
+            if let names = try? FileManager.default.contentsOfDirectory(atPath: finalDir.path) {
+                for name in names where expiredIDs.contains(where: { name.hasPrefix("\($0)__") }) {
+                    try? FileManager.default.removeItem(at: finalDir.appendingPathComponent(name))
+                }
+            }
             photos = try store.allPhotos().reversed()
+            recentlyDeletedPhotos = try store.recentlyDeletedPhotos()
             memoryEntriesByPhotoID = Dictionary(grouping: try store.allMemoryEntries(), by: \.photoID)
             photoStore = store
         } catch {
@@ -118,8 +133,40 @@ final class NormalPhotoLibrary {
         }
     }
 
-    /// 删除照片（半格「放弃这张照片」）：记录、原图、实况配对视频与落盘成片一并移除。
+    /// 图库删除：移至最近删除 30 天，原图及实况配对视频保留以供恢复。
     func delete(photoID: String) async throws {
+        guard let photoStore else { throw LibraryError.unavailable }
+        try await Task.detached(priority: .userInitiated) {
+            try photoStore.moveToRecentlyDeleted(id: photoID)
+        }.value
+        renderedCache = renderedCache.filter { !$0.key.hasPrefix("\(photoID)|") }
+        photos.removeAll { $0.id == photoID }
+        recentlyDeletedPhotos = try photoStore.recentlyDeletedPhotos()
+    }
+
+    func restore(photoID: String) async throws {
+        guard let photoStore else { throw LibraryError.unavailable }
+        try await Task.detached(priority: .userInitiated) {
+            try photoStore.restoreRecentlyDeleted(id: photoID)
+        }.value
+        photos = try photoStore.allPhotos().reversed()
+        recentlyDeletedPhotos = try photoStore.recentlyDeletedPhotos()
+    }
+
+    func purgeExpiredDeleted() async throws {
+        guard let photoStore else { throw LibraryError.unavailable }
+        let expiredIDs = Set(recentlyDeletedPhotos.filter {
+            ($0.deletedAt ?? .distantFuture) <= Date().addingTimeInterval(-30 * 24 * 60 * 60)
+        }.map(\.id))
+        _ = try await Task.detached(priority: .utility) {
+            try photoStore.purgeExpiredDeleted()
+        }.value
+        for id in expiredIDs { removeFinalFiles(photoID: id) }
+        recentlyDeletedPhotos = try photoStore.recentlyDeletedPhotos()
+    }
+
+    /// 最近删除内的明确永久删除；半格拍摄时「放弃」也用此路径。
+    func deletePermanently(photoID: String) async throws {
         guard let photoStore else { throw LibraryError.unavailable }
         try await Task.detached(priority: .userInitiated) {
             try photoStore.deletePhoto(id: photoID)
@@ -127,6 +174,7 @@ final class NormalPhotoLibrary {
         removeFinalFiles(photoID: photoID)
         renderedCache = renderedCache.filter { !$0.key.hasPrefix("\(photoID)|") }
         photos.removeAll { $0.id == photoID }
+        recentlyDeletedPhotos.removeAll { $0.id == photoID }
         memoryEntriesByPhotoID.removeValue(forKey: photoID)
     }
 

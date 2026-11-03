@@ -45,7 +45,8 @@ struct AccountSyncView: View {
             RedeemSheet()
                 .environment(account)
         }
-        .alert("account.deleteConfirmTitle", isPresented: $showDeleteConfirm) {
+        .confirmationDialog("account.deleteConfirmTitle", isPresented: $showDeleteConfirm,
+                            titleVisibility: .visible) {
             Button("account.deleteConfirm", role: .destructive) {
                 Task { try? await account.scheduleDeletion() }
             }
@@ -53,10 +54,10 @@ struct AccountSyncView: View {
         } message: {
             Text("account.deleteGraceNote")
         }
-        .alert("account.actionFailed", isPresented: Binding(
+        .confirmationDialog("account.actionFailed", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
-        )) {
+        ), titleVisibility: .visible) {
             Button("common.done") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
@@ -248,7 +249,8 @@ private struct EmailSignInSheet: View {
                     .accessibilityIdentifier("account.emailNext")
                 }
             }
-            .alert("account.actionFailed", isPresented: $failed) {
+            .confirmationDialog("account.actionFailed", isPresented: $failed,
+                                titleVisibility: .visible) {
                 Button("common.done") {}
             }
         }

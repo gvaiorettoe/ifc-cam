@@ -21,7 +21,7 @@ import GRDB
 // MARK: - 记录类型
 
 /// rolls 表（计划 B schema，列名 snake_case）。
-struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
+struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable, Equatable {
     var id: Int64?
     var name: String
     var kind: String              // shot | imported
@@ -127,7 +127,7 @@ struct Roll: Codable, FetchableRecord, PersistableRecord, Sendable {
 }
 
 /// frames 表（计划 B schema + iOS 落地列 render_status / rendered_path / qc_reasons）。
-struct Frame: Codable, FetchableRecord, PersistableRecord, Sendable {
+struct Frame: Codable, FetchableRecord, PersistableRecord, Sendable, Equatable {
     var id: Int64?
     var rollID: Int64
     var seq: Int
@@ -184,7 +184,7 @@ struct Frame: Codable, FetchableRecord, PersistableRecord, Sendable {
 }
 
 /// develop_tasks 表（计划 B schema 原样）。
-struct DevelopTask: Codable, FetchableRecord, PersistableRecord, Sendable {
+struct DevelopTask: Codable, FetchableRecord, PersistableRecord, Sendable, Equatable {
     var id: Int64?
     var rollID: Int64
     var status: String            // queued | running | done | failed
@@ -498,6 +498,50 @@ nonisolated final class RollStore: @unchecked Sendable {
     }
 
     // MARK: - 冲扫事务原语（DevelopRunner 专用）
+
+    /// 拍后预渲染只提交画格，不创建或推进任务。封卷后到达的旧结果一律拒绝，
+    /// 防止封卷／漏光判定与在途预渲染竞争时写回过期成片。
+    @discardableResult
+    func commitPreRenderedFrame(frameID: Int64, renderStatus: String,
+                                renderedPath: String, qcReasons: [String]) throws -> Bool {
+        try dbPool.write { db in
+            guard var frame = try Frame.fetchOne(db, key: frameID),
+                  frame.renderStatus == "pending",
+                  let roll = try Roll.fetchOne(db, key: frame.rollID),
+                  roll.status == "shooting" else { return false }
+            frame.renderStatus = renderStatus
+            frame.renderedPath = renderedPath
+            frame.qcReasons = qcReasons.isEmpty ? nil : qcReasons.joined(separator: "; ")
+            try frame.update(db)
+            return true
+        }
+    }
+
+    /// 整卷任务开始时以画格真实状态重建计数，覆盖预渲染与封卷并发提交的边界。
+    func rebaseFullTaskProgress(taskID: Int64, frames: [Frame]) throws {
+        try dbPool.write { db in
+            guard var task = try DevelopTask.fetchOne(db, key: taskID),
+                  task.total == frames.count else { return }
+            task.doneCount = frames.filter { ["rendered", "degraded"].contains($0.renderStatus) }.count
+            task.failedCount = 0
+            task.updatedAt = .now
+            try task.update(db)
+        }
+    }
+
+    /// 漏光等封卷效果需要重新渲染时，使旧画格失效；调用方在事务成功后删除旧文件。
+    @discardableResult
+    func invalidateRenderedFrame(frameID: Int64) throws -> String? {
+        try dbPool.write { db in
+            guard var frame = try Frame.fetchOne(db, key: frameID) else { return nil }
+            let oldPath = frame.renderedPath
+            frame.renderStatus = "pending"
+            frame.renderedPath = nil
+            frame.qcReasons = nil
+            try frame.update(db)
+            return oldPath
+        }
+    }
 
     /// 帧结果 + 任务进度单事务提交——崩溃边界：要么都落库，要么都不落。
     func commitFrameResult(frameID: Int64, renderStatus: String, renderedPath: String?,

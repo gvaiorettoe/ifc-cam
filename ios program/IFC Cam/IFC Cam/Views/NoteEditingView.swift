@@ -209,7 +209,8 @@ struct NoteEditSheet: View {
         .onAppear {
             text = library.photos.first { $0.id == photoID }?.note ?? ""
         }
-        .alert("camera.saveFailed", isPresented: $saveFailed) {
+        .confirmationDialog("camera.saveFailed", isPresented: $saveFailed,
+                            titleVisibility: .visible) {
             Button("common.done") {}
         }
     }

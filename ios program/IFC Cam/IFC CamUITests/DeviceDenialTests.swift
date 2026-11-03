@@ -184,7 +184,7 @@ final class DeviceDenialTests: XCTestCase {
         handlePrompts(denyCategories: ["photos"])
 
         // 失败弹层：中文引导（含「照片」或「相册」字样），无英文枚举名、无假成功
-        let alert = app.alerts.firstMatch
+        let alert = app.sheets.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 15), "权限拒绝应弹出失败提示")
         let body = alert.staticTexts.element(boundBy: 1).label
         XCTAssertTrue(body.contains("照片") || body.contains("相册") || body.contains("设置"),

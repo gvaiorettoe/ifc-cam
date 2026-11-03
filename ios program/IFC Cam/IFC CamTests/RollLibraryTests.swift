@@ -16,6 +16,7 @@
 //
 
 import Foundation
+import Observation
 import Testing
 @testable import IFC_Cam
 
@@ -52,6 +53,16 @@ struct RollLibraryTests {
 
     private func shot(_ index: Int) throws -> CapturedPhoto {
         try #require(SyntheticCapture.photo(index: index))
+    }
+
+    @Test("冲洗揭示时长随画格增加而增长，限制在五秒并尊重减少动态效果")
+    func revealTiming() {
+        #expect(RollRevealTiming.duration(shotCount: 1, reduceMotion: false) == 1)
+        #expect(RollRevealTiming.duration(shotCount: 36, reduceMotion: false) == 4.5)
+        #expect(RollRevealTiming.duration(shotCount: 36, reduceMotion: false) <= 5)
+        #expect(RollRevealTiming.duration(shotCount: 24, reduceMotion: false) >=
+                RollRevealTiming.duration(shotCount: 12, reduceMotion: false))
+        #expect(RollRevealTiming.duration(shotCount: 36, reduceMotion: true) == 0.2)
     }
 
     @Test("空卷回卷保留同一卷、画幅与一次性漏光决定；重装后可继续拍")
@@ -515,5 +526,104 @@ struct RollLibraryTests {
         #expect(reopened.rolls(matching: "", in: .shooting).map(\.requireID)
             == [newest, third, second, first].map(\.requireID))
         #expect(try reopened.moveRoll(rollID: Int64.max, to: 0, in: .shooting) == false)
+    }
+
+    // MARK: - 冲扫进度刷新（真机卡死回归）
+
+    private actor DevelopGate {
+        private var continuation: CheckedContinuation<Void, Never>?
+
+        func wait() async {
+            await withCheckedContinuation { continuation = $0 }
+        }
+
+        func resume() {
+            continuation?.resume()
+            continuation = nil
+        }
+    }
+
+    /// 观察 SwiftUI 实际会收到的变更通知，而非只比较数组的值。
+    @MainActor
+    private final class DevelopRefreshProbe {
+        private let library: RollLibrary
+        private let rollID: Int64
+        private var active = true
+        private(set) var rollChanges = 0
+        private(set) var frameChanges = 0
+
+        init(library: RollLibrary, rollID: Int64) {
+            self.library = library
+            self.rollID = rollID
+            trackRolls()
+            trackFrames()
+        }
+
+        func stop() { active = false }
+
+        private func trackRolls() {
+            withObservationTracking {
+                _ = library.rolls
+            } onChange: { [weak self] in
+                Task { @MainActor in
+                    guard let self = self, self.active else { return }
+                    self.rollChanges += 1
+                    self.trackRolls()
+                }
+            }
+        }
+
+        private func trackFrames() {
+            withObservationTracking {
+                _ = library.frames(rollID: rollID)
+            } onChange: { [weak self] in
+                Task { @MainActor in
+                    guard let self = self, self.active else { return }
+                    self.frameChanges += 1
+                    self.trackFrames()
+                }
+            }
+        }
+    }
+
+    @Test("冲扫等待新帧时：未变化的卷与画格不重复触发界面刷新")
+    func unchangedDevelopDataDoesNotInvalidateInterface() async throws {
+        let rig = try makeRig()
+        defer { cleanup(rig) }
+        let gate = DevelopGate()
+        let center = DevelopCenter(
+            rollStore: rig.rollStore,
+            photoStore: rig.photoStore,
+            submitter: FakeSubmitter(),
+            notifier: FakeNotifier(),
+            supportsContinued: false,
+            snapshotWriter: { _ in },
+            processor: { _, frame, _ in
+                await gate.wait()
+                return RenderOutput(
+                    data: try SyntheticCapture.makeHEIF(index: frame.seq * 17),
+                    degraded: false,
+                    qcReasons: []
+                )
+            }
+        )
+        let library = library(rig, center: center)
+        let roll = try library.loadFilm(.nuanyang400, format: .full, capacity: 1)
+        try library.recordShot(rollID: roll.requireID, photo: try shot(1))
+        library.seal(rollID: roll.requireID)
+
+        let pumping = Task { @MainActor in
+            await library.startDevelop(rollID: roll.requireID)
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        let probe = DevelopRefreshProbe(library: library, rollID: roll.requireID)
+        // 覆盖原实现两个 500ms 轮询周期；渲染仍被 gate 阻塞，数据不可能变化。
+        try await Task.sleep(for: .milliseconds(1_150))
+        probe.stop()
+        await gate.resume()
+        await pumping.value
+
+        #expect(probe.rollChanges == 0, "未变化的卷列表不应每 500ms 重绘")
+        #expect(probe.frameChanges == 0, "画格缓存不应在冲扫中周期性失效")
     }
 }

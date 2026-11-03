@@ -13,6 +13,92 @@
 import AVFoundation
 import SwiftUI
 
+/// 已接受的快门先同步给触觉/视觉反馈，再等待真实采集与可靠保存。
+@MainActor
+enum FilmShutterSequence {
+    static func perform(feedback: () -> Void, capture: () async -> Void) async {
+        feedback()
+        await capture()
+    }
+}
+
+/// Original compact winding control, based on the folding crank silhouette of
+/// medium-format cameras rather than a copied product image.
+/// Reference: https://www.hasselblad.com/about/history/500-series
+private struct FilmAdvanceCrank: View {
+    let isWinding: Bool
+    let isReady: Bool
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(.black.gradient)
+                .overlay { Circle().strokeBorder(.gray.opacity(0.8), lineWidth: 2) }
+                .frame(width: 32, height: 32)
+            Circle()
+                .strokeBorder(.white.opacity(0.35), lineWidth: 1)
+                .frame(width: 23, height: 23)
+            Circle()
+                .fill(isReady ? Color.orange : Color.gray)
+                .frame(width: 6, height: 6)
+            Capsule()
+                .fill(LinearGradient(colors: [.white, .gray, .black], startPoint: .top, endPoint: .bottom))
+                .frame(width: 7, height: 26)
+                .offset(y: -22)
+                .overlay(alignment: .top) {
+                    Circle().fill(.black).overlay { Circle().strokeBorder(.gray, lineWidth: 2) }
+                        .frame(width: 13, height: 13)
+                        .offset(y: -32)
+                }
+                .rotationEffect(.degrees(isWinding ? 155 : -35), anchor: .bottom)
+        }
+        .frame(width: 48, height: 44)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Visual focusing-screen etching inspired by a split-image/microprism screen.
+/// It does not move the optical image or change camera focus.
+/// https://cdn.hasselblad.com/de1723ad-7672-46d0-9751-d66c028078cc_nasa_astronauts_photography_manual_by_hasselblad.pdf
+private struct FocusScreenOverlay: View {
+    var body: some View {
+        GeometryReader { geometry in
+            let side = min(geometry.size.width, geometry.size.height)
+            let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
+            let radius = min(46.0, side * 0.13)
+            ZStack {
+                Circle()
+                    .strokeBorder(.white.opacity(0.24), lineWidth: 9)
+                    .frame(width: radius * 2 + 19, height: radius * 2 + 19)
+                    .overlay {
+                        Circle().strokeBorder(.black.opacity(0.30), lineWidth: 1)
+                    }
+                Circle()
+                    .strokeBorder(.white.opacity(0.72), lineWidth: 1)
+                    .frame(width: radius * 2, height: radius * 2)
+                // Keep both halves on the same center line; the optical split is
+                // conveyed by the ring, not by misaligned etched marks.
+                Path { path in
+                    path.move(to: CGPoint(x: center.x - radius, y: center.y))
+                    path.addLine(to: CGPoint(x: center.x + radius, y: center.y))
+                    path.move(to: CGPoint(x: center.x, y: center.y - radius - 23))
+                    path.addLine(to: CGPoint(x: center.x, y: center.y - radius - 8))
+                    path.move(to: CGPoint(x: center.x, y: center.y + radius + 8))
+                    path.addLine(to: CGPoint(x: center.x, y: center.y + radius + 23))
+                    path.move(to: CGPoint(x: center.x - radius - 23, y: center.y))
+                    path.addLine(to: CGPoint(x: center.x - radius - 8, y: center.y))
+                    path.move(to: CGPoint(x: center.x + radius + 8, y: center.y))
+                    path.addLine(to: CGPoint(x: center.x + radius + 23, y: center.y))
+                }
+                .stroke(.white.opacity(0.78), lineWidth: 1)
+                .shadow(color: .black.opacity(0.6), radius: 1, y: 1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .opacity(0.92)
+    }
+}
+
 struct FilmCameraView: View {
     private enum FlashMode: String {
         case auto, on, off
@@ -29,6 +115,11 @@ struct FilmCameraView: View {
     @State private var showDevelopConfirm = false
     @State private var showRewindConfirm = false
     @State private var showNeedAdvanceHint = false
+    @State private var showShutterBlackout = false
+    @State private var pinchStartZoom: Double?
+    @State private var pinchCurrentZoom: Double = 1
+    @State private var isAdvancing = false
+    @State private var isCapturing = false
     @State private var noteTarget: NoteTarget?
     @State private var locationCenter: LocationCenter?
 
@@ -206,6 +297,34 @@ struct FilmCameraView: View {
                     Color.clear
                 }
             }
+            if !settings.reduceMotion && (showShutterBlackout || isCapturing || roll.isPendingAdvance) {
+                // Ground-glass impression: keep color and shape from the live
+                // preview, but remove enough detail to prevent normal framing.
+                // https://www.cameramanuals.org/hasselblad/hasselblad_guide.pdf
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(.regularMaterial)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(LinearGradient(colors: [Color.black.opacity(0.12),
+                                                          Color.blue.opacity(0.16),
+                                                          Color.black.opacity(0.30)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12)
+                            .strokeBorder(.white.opacity(0.18), lineWidth: 1)
+                            .padding(3)
+                    }
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            if !settings.reduceMotion && (showShutterBlackout || isCapturing || roll.isPendingAdvance) {
+                FocusScreenOverlay()
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             if let capability = camera.zoomCapability, !camera.isSystemControlPresented {
                 HStack(spacing: 8) {
                     if capability.allAnchors.count > 1 {
@@ -218,12 +337,30 @@ struct FilmCameraView: View {
                         }
                     }
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 18)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
         .padding(.horizontal)
         .padding(.vertical, 4)
+        .animation(.easeInOut(duration: 0.34), value: !settings.reduceMotion && (showShutterBlackout || isCapturing || roll.isPendingAdvance))
+        .gesture(
+            MagnifyGesture()
+                .onChanged { value in
+                    if pinchStartZoom == nil { pinchStartZoom = camera.zoomFactor }
+                    let target = (pinchStartZoom ?? 1) * value.magnification
+                    pinchCurrentZoom = camera.zoomCapability?.clamp(target) ?? target
+                    Task { await camera.setZoom(target) }
+                }
+                .onEnded { _ in
+                    pinchStartZoom = nil
+                    if let capability = camera.zoomCapability,
+                       let snapped = capability.snappedAnchor(for: pinchCurrentZoom) {
+                        IFCHaptics.light(enabled: settings.haptics)
+                        Task { await camera.setZoom(snapped) }
+                    }
+                }
+        )
     }
 
     /// 画幅紧凑选择（135 / 半格互斥）。仅完整画格之间可切换（§5.3）。
@@ -300,40 +437,33 @@ struct FilmCameraView: View {
 
             Spacer()
 
-            // 可见机械扳手：轴心、把手和待过片角度；点按执行可靠的过片事务。
+            // Reduce Motion skips the crank and automatically clears the frame lock.
+            if !settings.reduceMotion {
             Button { advance(roll) } label: {
                 VStack(spacing: 4) {
-                    ZStack {
-                        Capsule()
-                            .fill(roll.isPendingAdvance ? Color.primary : Color.secondary)
-                            .frame(width: 8, height: 35)
-                            .offset(y: -9)
-                            .rotationEffect(.degrees(roll.isPendingAdvance ? 52 : 18), anchor: .bottom)
-                        Circle()
-                            .fill(Color(.systemGray2))
-                            .frame(width: 16, height: 16)
-                            .offset(y: 13)
-                    }
-                    .frame(height: 30)
+                    FilmAdvanceCrank(isWinding: isAdvancing, isReady: roll.isPendingAdvance)
+                        .frame(width: 48, height: 44)
                     Text("film.advance")
                         .font(.caption2)
                 }
                 .frame(width: 64)
                 .foregroundStyle(roll.isPendingAdvance ? Color.primary : Color.secondary)
             }
-            .disabled(!roll.isPendingAdvance)
+            .disabled(!roll.isPendingAdvance || isAdvancing || isCapturing)
             .accessibilityIdentifier("film.advance")
+            }
         }
         .padding(.horizontal)
         .padding(.vertical, 12)
     }
 
     private func shutterFill(_ roll: Roll) -> Color {
-        .white.opacity(roll.isPendingAdvance && !settings.freeAdvance ? 0.58 : 1)
+        .white.opacity(roll.isPendingAdvance && !settings.reduceMotion && !settings.freeAdvance ? 0.58 : 1)
     }
 
     private func tapShutter(_ roll: Roll) {
-        if roll.isPendingAdvance && !settings.freeAdvance {
+        guard !isCapturing else { return }
+        if roll.isPendingAdvance && !settings.freeAdvance && !settings.reduceMotion {
             // 未过片：拒绝（轻晃 + 双短震待接入 Haptics，§5.2 第 5 步）
             withAnimation(.easeInOut(duration: 0.2)) {
                 showNeedAdvanceHint = true
@@ -345,21 +475,39 @@ struct FilmCameraView: View {
         }
         showNeedAdvanceHint = false
         // 免过片模式：先自动过片再拍（默认关，保留扳手仪式）
-        if settings.freeAdvance, roll.isPendingAdvance, !roll.isFull {
-            if (try? library.advance(rollID: roll.requireID)) != nil {
-                IFCHaptics.advance(enabled: settings.haptics)
-            }
+        if (settings.freeAdvance || settings.reduceMotion), roll.isPendingAdvance, !roll.isFull {
+            _ = try? library.advance(rollID: roll.requireID)
         }
-        // 真实采集 → 可靠保存落库；待真机：取景器黑屏 ~0.2s（反光板）与快门声；快门震动已接入；不预览照片（决策 #30）
+        isCapturing = true
+        library.developCenter?.noteShutterStarted()
+        // 接受快门即黑屏 + 震动；真实采集与可靠保存异步继续，不预览照片（决策 #30）。
         Task {
-            guard let photo = await capturePhoto(roll: roll) else { return }
-            do {
-                _ = try library.recordShot(rollID: roll.requireID, photo: photo,
-                                           location: locationCenter?.lastFix)
+            await FilmShutterSequence.perform(feedback: {
+                showShutterBlackout = !settings.reduceMotion
                 IFCHaptics.light(enabled: settings.haptics)
-            } catch {
-                print("[FilmCameraView] record shot failed: \(error)")
-            }
+                FilmMechanicalSounds.shared.playShutter(enabled: settings.sounds)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(200))
+                    showShutterBlackout = false
+                }
+            }, capture: {
+                guard let photo = await capturePhoto(roll: roll) else {
+                    isCapturing = false
+                    return
+                }
+                do {
+                    _ = try library.recordShot(
+                        rollID: roll.requireID,
+                        photo: photo,
+                        location: locationCenter?.lastFix
+                    )
+                    // Full-resolution rendering belongs to develop, after leaving
+                    // the camera. Competing GPU work made advancing feel sticky.
+                } catch {
+                    print("[FilmCameraView] record shot failed: \(error)")
+                }
+                isCapturing = false
+            })
         }
     }
 
@@ -377,10 +525,19 @@ struct FilmCameraView: View {
     }
 
     private func advance(_ roll: Roll) {
-        if (try? library.advance(rollID: roll.requireID)) != nil {
-            IFCHaptics.advance(enabled: settings.haptics)
+        guard !isAdvancing, !isCapturing else { return }
+        IFCHaptics.windStart(enabled: settings.haptics)
+        FilmMechanicalSounds.shared.playWind(enabled: settings.sounds)
+        // A measured wind, then a shorter spring return. The state write happens
+        // after the outward stroke, so the frosted finder clears on completion.
+        withAnimation(.easeInOut(duration: 0.34)) { isAdvancing = true }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(340))
+            if (try? library.advance(rollID: roll.requireID)) != nil {
+                IFCHaptics.windEnd(enabled: settings.haptics)
+            }
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) { isAdvancing = false }
         }
-        // 待真机：拖到位弹回 + 底部齿孔带走格动画 + 计数更新动效（§5.2 第 4 步）
     }
 
     // MARK: - 半格旁注入口（A/B 共用一条，存于 A；写字界面不显示原片，决策 #30）
@@ -418,7 +575,10 @@ struct FilmCameraView: View {
         // 封卷同步落库（落地胶卷架即「冲扫中」，决策 #14），随后前台泵后台接着跑
         library.seal(rollID: roll.requireID)
         router.reset(to: .shelf)
-        Task {
+        // Metal handles foreground throughput; utility QoS also keeps the CPU
+        // fallback considerate when the user switches to another app.
+        // https://github.com/swiftlang/swift/blob/main/stdlib/public/Concurrency/Task.swift
+        Task(priority: .utility) {
             await library.startDevelop(rollID: roll.requireID)
         }
     }

@@ -10,6 +10,7 @@ enum G2PreviewMode: String {
     case importReview
     case importedShelf
     case twinNote
+    case twinChoice
 
     static var current: G2PreviewMode? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -31,7 +32,7 @@ struct G2PreviewRoot: View {
                     FilmPickerView()
                 } else if G2PreviewMode.current == .importReview {
                     ImportReviewPreviewHost()
-                } else if G2PreviewMode.current == .twinNote {
+                } else if G2PreviewMode.current == .twinNote || G2PreviewMode.current == .twinChoice {
                     NormalTwinPreviewHost()
                 } else {
                     ShelfView()
@@ -120,12 +121,12 @@ enum G2PreviewFixture {
         importEngine: ImportEngine?,
         for mode: G2PreviewMode
     ) {
-        if mode == .twinNote {
+        if mode == .twinNote || mode == .twinChoice {
             let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("normal-captures", isDirectory: true)
             try? FileManager.default.removeItem(at: directory)
             if let store = try? PhotoStore(directory: directory) {
-                for index in 0..<2 {
+                for index in 0..<(mode == .twinChoice ? 1 : 2) {
                     _ = try? store.savePhoto(
                         data: try! SyntheticCapture.makeHEIF(index: 70 + index),
                         orientation: 1,
@@ -181,7 +182,7 @@ enum G2PreviewFixture {
             stocks = FilmStock.allStocks.dropFirst(6).prefix(6)
         case .shelfTail:
             stocks = FilmStock.allStocks.dropFirst(12)
-        case .picker, .empty, .importReview, .importedShelf, .twinNote:
+        case .picker, .empty, .importReview, .importedShelf, .twinNote, .twinChoice:
             return
         }
         try? RollLibrarySeed.seedDevelopedShelf(
@@ -216,7 +217,7 @@ enum G2PreviewFixture {
             stocks = FilmStock.allStocks.dropFirst(6).prefix(6)
         case .shelfTail:
             stocks = FilmStock.allStocks.dropFirst(12)
-        case .picker, .empty, .importReview, .importedShelf, .twinNote:
+        case .picker, .empty, .importReview, .importedShelf, .twinNote, .twinChoice:
             return store
         }
 

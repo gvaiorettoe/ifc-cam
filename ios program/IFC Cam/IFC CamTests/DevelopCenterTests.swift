@@ -333,4 +333,40 @@ struct DevelopCenterTests {
         #expect(last.shootingCapacity == 36)
         #expect(last.shootingRemaining == 31)
     }
+
+    @MainActor
+    @Test("拍后延迟预渲染落盘但不建任务，卷仍保持拍摄中", .timeLimit(.minutes(1)))
+    func schedulePreRender() async throws {
+        let rig = try makeRig(supportsContinued: false)
+        defer { cleanup(rig) }
+        let rollID = try makeRoll(rig, capacity: 1)
+        let frameID = try #require(try rig.rollStore.frames(rollID: rollID).first?.id)
+
+        rig.center.schedulePreRender(frameID: frameID)
+        var rendered = false
+        for _ in 0..<30 {
+            try await Task.sleep(for: .milliseconds(100))
+            if try rig.rollStore.frame(frameID)?.renderStatus == "rendered" {
+                rendered = true
+                break
+            }
+        }
+        #expect(rendered)
+        #expect(rig.counter.renderedSeqs == [1])
+        #expect(try rig.rollStore.roll(rollID)?.status == "shooting")
+        #expect(try rig.rollStore.unfinishedDevelopTasks().isEmpty)
+        #expect(rig.notifier.completions.isEmpty)
+    }
+
+    @MainActor
+    @Test("新快门取消尚未开始的延迟预渲染", .timeLimit(.minutes(1)))
+    func shutterCancelsDelayedPreRender() async throws {
+        let rig = try makeRig(supportsContinued: false)
+        defer { cleanup(rig) }
+
+        rig.center.schedulePreRender(frameID: 999)
+        rig.center.noteShutterStarted()
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(rig.counter.renderedSeqs.isEmpty)
+    }
 }

@@ -59,6 +59,7 @@ final class MainPathUITests: XCTestCase {
             .containing(NSPredicate(format: "label CONTAINS %@", "2/36 shots taken."))
             .firstMatch
         XCTAssertTrue(statsText.exists)
+        XCTAssertFalse(app.popovers.buttons["Confirm develop"].exists)
         developAlert.buttons["Confirm develop"].tap()
 
         // 落到胶卷架（无在拍卷 → 自动切到「已成片」），切列表视图等冲扫完成。

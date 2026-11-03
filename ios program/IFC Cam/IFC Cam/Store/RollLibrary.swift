@@ -73,6 +73,7 @@ final class RollLibrary {
     private(set) var framesCache: [Int64: [Frame]] = [:]
 
     private var watchTask: Task<Void, Never>?
+    private var refreshVersion = 0
 
     init(rollStore: RollStore, photoStore: PhotoStore, developCenter: DevelopCenter?,
          importEngine: ImportEngine? = nil) {
@@ -195,15 +196,22 @@ final class RollLibrary {
     }
 
     /// 全量重读卷与任务（冲扫泵状态变化、页面出现时调用；画格缓存不动）。
+    /// 相同记录不重复写入 Observable 状态，避免 500ms 轮询触发整页无效重绘。
     func refresh() {
-        rolls = (try? rollStore.listRollsForShelf()) ?? []
+        refreshVersion += 1
+        let latestRolls = (try? rollStore.listRollsForShelf()) ?? []
         var tasks: [Int64: DevelopTask] = [:]
-        for roll in rolls {
+        for roll in latestRolls {
             guard let id = roll.id,
                   let task = try? rollStore.latestDevelopTask(rollID: id) else { continue }
             tasks[id] = task
         }
-        latestTasks = tasks
+        applyDevelopSnapshot(rolls: latestRolls, tasks: tasks)
+    }
+
+    private func applyDevelopSnapshot(rolls latestRolls: [Roll], tasks: [Int64: DevelopTask]) {
+        if rolls != latestRolls { rolls = latestRolls }
+        if latestTasks != tasks { latestTasks = tasks }
     }
 
     /// 重读单卷画格（封卷/冲扫收尾等外部变更后调用）。
@@ -314,6 +322,11 @@ final class RollLibrary {
         return try rollStore.frame(frameID)!
     }
 
+    /// 原图可靠落库后再安排拍后预渲染，不影响拍摄中的卷状态。
+    func schedulePreRender(frameID: Int64) {
+        developCenter?.schedulePreRender(frameID: frameID)
+    }
+
     /// 拍摄落库核心（nonisolated：夹具种子与本库动作共用，规则与 MockRoll.shoot 逐条一致）。
     @discardableResult
     nonisolated static func insertShot(
@@ -381,7 +394,13 @@ final class RollLibrary {
         }
         updated.pendingAdvance = 0
         try rollStore.updateRoll(updated)
-        refresh()
+        // The write is complete; update only this roll. A full shelf/task reload on
+        // the main actor made the lever wait for unrelated SQLite reads.
+        // GRDB's persisted record remains the source of truth for later refreshes.
+        // https://github.com/groue/GRDB.swift
+        if let index = rolls.firstIndex(where: { $0.id == rollID }) {
+            rolls[index] = updated
+        }
         return travel
     }
 
@@ -527,8 +546,23 @@ final class RollLibrary {
                 guard let self else { return }
                 let pumping = self.developCenter?.isPumping ?? false
                 if pumping || wasPumping {
-                    self.refresh()
-                    self.framesCache.removeAll()
+                    let store = self.rollStore
+                    let version = self.refreshVersion
+                    // Apple: SwiftUI Task 继承 MainActor；同步磁盘读取须显式离开它。
+                    // https://developer.apple.com/documentation/xcode/improving-app-responsiveness
+                    let snapshot = await Task.detached(priority: .utility) {
+                        let rolls = (try? store.listRollsForShelf()) ?? []
+                        var tasks: [Int64: DevelopTask] = [:]
+                        for roll in rolls {
+                            guard let id = roll.id,
+                                  let task = try? store.latestDevelopTask(rollID: id) else { continue }
+                            tasks[id] = task
+                        }
+                        return (rolls, tasks)
+                    }.value
+                    if !Task.isCancelled && version == self.refreshVersion {
+                        self.applyDevelopSnapshot(rolls: snapshot.0, tasks: snapshot.1)
+                    }
                 }
                 wasPumping = pumping
                 try? await Task.sleep(for: .milliseconds(500))

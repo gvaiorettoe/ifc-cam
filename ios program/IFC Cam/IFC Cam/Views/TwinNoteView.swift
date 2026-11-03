@@ -44,6 +44,7 @@ struct TwinNoteView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var record: PhotoRecord?
     @State private var phase: TwinPhase = .choice
@@ -63,7 +64,7 @@ struct TwinNoteView: View {
             filmstrip
             actionsBar
         }
-        .background(Color(.systemBackground))
+        .background { pageBackground.ignoresSafeArea() }
         .navigationTitle("twin.title")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
@@ -79,15 +80,17 @@ struct TwinNoteView: View {
                 .accessibilityIdentifier("twin.back")
             }
         }
-        // 退出这一格？（Web leaveTwin 三选）
-        .confirmationDialog("twin.exitTitle", isPresented: $showExitDialog, titleVisibility: .visible) {
+        // 系统 alert 居中且没有 popover 箭头；保留退出三选的原动作。
+        // https://developer.apple.com/documentation/swiftui/view/alert(_:isPresented:actions:message:)
+        .alert("twin.exitTitle", isPresented: $showExitDialog) {
             Button("twin.saveAs135") { Task { await saveAs135() } }
             Button("twin.discardPhoto", role: .destructive) { Task { await discardPhoto() } }
             Button("twin.continueShooting", role: .cancel) {}
         } message: {
             Text("twin.exitWarning")
         }
-        .alert("camera.saveFailed", isPresented: $saveFailed) {
+        .confirmationDialog("camera.saveFailed", isPresented: $saveFailed,
+                            titleVisibility: .visible) {
             Button("common.done") {}
         }
         .task {
@@ -108,7 +111,7 @@ struct TwinNoteView: View {
                             SprocketBand(vertical: true)
                             HStack(spacing: 0) {
                                 photoCell(record)
-                                if let partner { photoCell(partner) } else { halfCell(record) }
+                                if let partner { photoCell(partner) } else { halfCell }
                             }
                             SprocketBand(vertical: true)
                         }
@@ -117,64 +120,79 @@ struct TwinNoteView: View {
                             SprocketBand(vertical: false)
                             VStack(spacing: 0) {
                                 photoCell(record)
-                                if let partner { photoCell(partner) } else { halfCell(record) }
+                                if let partner { photoCell(partner) } else { halfCell }
                             }
                             SprocketBand(vertical: false)
                         }
                     }
                 }
-                .background(Color(ifcHex: "1D1915"))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .background(.thinMaterial)
                 .accessibilityIdentifier(sideBySide ? "twin.filmstrip.landscape" : "twin.filmstrip.portrait")
             }
-            .padding(8)
+            .padding(.vertical, 8)
+            .ignoresSafeArea(.container, edges: .horizontal)
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    /// 刚拍的第一张：黑底、完整比例（fit 不裁切）。720px 足够约半屏的展示尺寸，
+    /// 刚拍的第一张：柔化留白、完整比例（fit 不裁切）。720px 足够约半屏的展示尺寸，
     /// 且与拍摄后的预热缓存同尺寸——进本页直接命中缓存，不再跑整条调色管线。
     private func photoCell(_ record: PhotoRecord) -> some View {
-        NormalPhotoImage(record: record, maxPixelSize: 720, contentMode: .fit)
+        NormalPhotoImage(record: record, maxPixelSize: 720, contentMode: .fit, frostedMargins: true)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.black)
             .clipped()
     }
 
     /// 另一半：选择 / 信纸编辑器；拍第二张时返回普通相机。
     @ViewBuilder
-    private func halfCell(_ record: PhotoRecord) -> some View {
+    private var halfCell: some View {
+        halfCellContent
+            .environment(\.colorScheme, .dark)
+            .background(Color(ifcHex: "242427"))
+    }
+
+    @ViewBuilder
+    private var halfCellContent: some View {
         switch phase {
         case .choice:
             VStack(spacing: 12) {
                 Text("twin.choiceHint")
                     .font(.caption)
                     .tracking(1.5)
-                    .foregroundStyle(Color(ifcHex: "716554"))
+                    .foregroundStyle(.secondary)
                 Button { phase = .note } label: {
                     Text("twin.recordNote")
                         .frame(maxWidth: 190)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color(ifcHex: "F7F4EF"))
+                .foregroundStyle(Color(ifcHex: "242427"))
                 Button { startSecondShoot() } label: {
                     Text("twin.shootAgain")
                         .frame(maxWidth: 190)
                 }
                 .buttonStyle(.bordered)
-                .tint(Color(ifcHex: "CBBB9D"))
+                .tint(.primary)
             }
             .padding(18)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(ifcHex: "F3EAD6"))
+            .accessibilityIdentifier("twin.choicePanel")
         case .note:
             NoteEditingView(text: $noteDraft)
                 .padding(10)
-                .foregroundStyle(Color(ifcHex: "3A3126"))
+                .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(ifcHex: "F3EAD6"))
-        }
+            }
+    }
+
+    private var pageBackground: some View {
+        let colors = colorScheme == .dark
+            ? ["302E2D", "242427", "1A191B"]
+            : ["F7F4EF", "E9E7E5", "E3DDD5"]
+        return LinearGradient(colors: colors.map { Color(ifcHex: $0) },
+                              startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
     // MARK: - 底部动作条（选择态无动作，按钮在另一半内——同 Web；
@@ -293,7 +311,7 @@ struct TwinNoteView: View {
     /// 退出三选 ②：放弃这张照片（记录 + 原图 + 实况配对视频一并删除）。
     private func discardPhoto() async {
         do {
-            try await library.delete(photoID: photoID)
+            try await library.deletePermanently(photoID: photoID)
             dismiss()
         } catch {
             saveFailed = true
@@ -302,7 +320,7 @@ struct TwinNoteView: View {
     }
 }
 
-/// 齿孔带（概念稿 05/07：米色孔 + 深色片基）：竖屏横带（上下边）/ 横屏竖带（左右边）。
+/// 齿孔带（概念稿 05/07：黑色片基、白色齿孔）：竖屏横带（上下边）/ 横屏竖带（左右边）。
 private struct SprocketBand: View {
     let vertical: Bool
 
@@ -316,7 +334,7 @@ private struct SprocketBand: View {
                     let rect = CGRect(x: (size.width - hole) / 2, y: y, width: hole, height: hole)
                     context.fill(
                         Path(roundedRect: rect, cornerRadius: 1.5),
-                        with: .color(Color(ifcHex: "F8F4E9").opacity(0.88))
+                        with: .color(.white)
                     )
                     y += period
                 }
@@ -326,7 +344,7 @@ private struct SprocketBand: View {
                     let rect = CGRect(x: x, y: (size.height - hole) / 2, width: hole, height: hole)
                     context.fill(
                         Path(roundedRect: rect, cornerRadius: 1.5),
-                        with: .color(Color(ifcHex: "F8F4E9").opacity(0.88))
+                        with: .color(.white)
                     )
                     x += period
                 }
@@ -337,7 +355,7 @@ private struct SprocketBand: View {
             height: vertical ? nil : 14
         )
         .frame(maxWidth: vertical ? 14 : .infinity, maxHeight: vertical ? .infinity : 14)
-        .background(Color(ifcHex: "15120E"))
+        .background(Color.black)
         .accessibilityHidden(true)
     }
 }

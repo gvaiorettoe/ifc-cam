@@ -8,6 +8,39 @@ import UniformTypeIdentifiers
 @Suite("普通模式真实快门持久化")
 @MainActor
 struct NormalPhotoLibraryTests {
+    @Test("最近删除跨重启可恢复，30 天到期才移除原图")
+    func recentlyDeletedRetention() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ifccam-recent-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let captured = CapturedPhoto(
+            data: try TestImageFactory.makeHEIF(index: 2),
+            orientation: 1,
+            width: Int32(TestImageFactory.width),
+            height: Int32(TestImageFactory.height))
+        let library = NormalPhotoLibrary(directory: directory)
+        let saved = try await library.save(captured, filmSimID: nil)
+        let store = try PhotoStore(directory: directory)
+        try await library.delete(photoID: saved.id)
+        #expect(library.photos.isEmpty)
+        #expect(library.recentlyDeletedPhotos.map(\.id) == [saved.id])
+        #expect(try store.loadData(saved) == captured.data)
+
+        let reopened = NormalPhotoLibrary(directory: directory)
+        #expect(reopened.photos.isEmpty)
+        #expect(reopened.recentlyDeletedPhotos.map(\.id) == [saved.id])
+        try await reopened.restore(photoID: saved.id)
+        #expect(reopened.photos.map(\.id) == [saved.id])
+        #expect(reopened.recentlyDeletedPhotos.isEmpty)
+
+        try await reopened.delete(photoID: saved.id)
+        #expect(try store.purgeExpiredDeleted(asOf: Date().addingTimeInterval(29 * 24 * 60 * 60)) == 0)
+        #expect(try store.purgeExpiredDeleted(asOf: Date().addingTimeInterval(31 * 24 * 60 * 60)) == 1)
+        #expect(try store.photo(id: saved.id) == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.fileURL(for: saved).path))
+    }
+
     @Test("保存成功后展示，重启后保留原图与胶片选择")
     func saveAndReopen() async throws {
         let directory = FileManager.default.temporaryDirectory

@@ -129,10 +129,10 @@ struct NormalPhotoDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .alert("camera.filterChangeFailed", isPresented: Binding(
+        .confirmationDialog("camera.filterChangeFailed", isPresented: Binding(
             get: { changeError != nil },
             set: { if !$0 { changeError = nil } }
-        )) {
+        ), titleVisibility: .visible) {
             Button("common.done") { changeError = nil }
         } message: {
             Text(changeError ?? "")
@@ -211,30 +211,22 @@ struct NormalPhotoDetailView: View {
 
                 Spacer(minLength: 8)
 
-                Button(role: .destructive) { showDeleteConfirm = true } label: {
+                Button { showDeleteConfirm = true } label: {
                     Image(systemName: "trash")
                 }
                 .accessibilityLabel("gallery.delete")
                 .accessibilityIdentifier("detail.delete")
                 .frame(width: 46, height: 46)
                 .background(.regularMaterial, in: Circle())
-                .popover(isPresented: $showDeleteConfirm, attachmentAnchor: .point(.top), arrowEdge: .bottom) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("gallery.deleteHint")
-                            .font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button("gallery.delete", role: .destructive) {
-                            showDeleteConfirm = false
-                            deleteCurrent(record)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .buttonStyle(.borderedProminent)
-                        .tint(.red)
-                        .accessibilityIdentifier("detail.deleteConfirm")
+                .confirmationDialog("gallery.deleteSingleTitle",
+                                    isPresented: $showDeleteConfirm,
+                                    titleVisibility: .hidden) {
+                    Button("gallery.deletePhoto", role: .destructive) {
+                        deleteCurrent(record)
                     }
-                    .padding(14)
-                    .frame(width: 238)
-                    .presentationCompactAdaptation(.popover)
+                    .accessibilityIdentifier("detail.deleteConfirm")
+                } message: {
+                    Text("gallery.deleteSingleHint")
                 }
             }
             .padding(.horizontal, 18)

@@ -13,27 +13,48 @@
 
 import SwiftUI
 import ImageIO
+import Photos
+
+enum RollRevealTiming {
+    static func duration(shotCount: Int, reduceMotion: Bool) -> Double {
+        if reduceMotion { return 0.2 }
+        return min(5, max(1, Double(max(shotCount, 1)) / 8))
+    }
+}
 
 struct RollDetailView: View {
     let rollID: Int64
 
     @Environment(RollLibrary.self) private var library
+    @Environment(NormalPhotoLibrary.self) private var normalLibrary
     @ScaledMetric(relativeTo: .caption2) private var filmTrackHeight: CGFloat = 270
     @State private var showPeek = false
     @State private var archiveTarget: NoteTarget?
     @State private var showExport = false
     @State private var showArchive = false
+    @State private var openedPhoto: OpenedPhoto?
+    @State private var photoZoomed = false
+    @State private var saveError: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct OpenedPhoto: Identifiable {
+        let url: URL
+        let aspect: CGFloat
+        var id: String { url.path }
+    }
 
     private var roll: Roll? {
         library.roll(rollID)
     }
 
     var body: some View {
+        ZStack {
         Group {
             if let roll {
                 switch roll.status {
                 case "developed":
                     filmStrip(roll)
+                        .transition(.opacity.combined(with: .offset(y: 12)))
                 default:
                     darkbagNotice(roll)
                 }
@@ -41,10 +62,101 @@ struct RollDetailView: View {
                 ContentUnavailableView("film.rollMissing", systemImage: "film")
             }
         }
+        .animation(.easeInOut(duration: RollRevealTiming.duration(
+            shotCount: roll?.shotCount ?? 0, reduceMotion: reduceMotion)),
+                   value: roll?.status)
+        if let openedPhoto {
+            VStack(spacing: 0) {
+                HStack {
+                    Button { closePhoto() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.headline)
+                            .frame(width: 44, height: 44)
+                            .background(.white.opacity(0.12), in: Circle())
+                    }
+                    Spacer()
+                    VStack(spacing: 2) {
+                        Text(roll?.name ?? String(localized: "gallery.photos"))
+                            .font(.headline)
+                        if let date = roll?.startedAt {
+                            Text(date.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption).foregroundStyle(.gray)
+                        }
+                    }
+                    Spacer()
+                    Color.clear.frame(width: 44, height: 44)
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                GeometryReader { geometry in
+                    RollPhotoZoomView(url: openedPhoto.url,
+                                      aspect: openedPhoto.aspect,
+                                      viewport: geometry.size,
+                                      zoomed: $photoZoomed)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { value in
+                        guard !photoZoomed else { return }
+                        guard abs(value.translation.width) > abs(value.translation.height),
+                              abs(value.translation.width) > 70 else { return }
+                        pagePhoto(forward: value.translation.width < 0)
+                    })
+                    .contextMenu {
+                        Button("rollDetail.saveSystem", systemImage: "square.and.arrow.down") {
+                            Task { await saveToSystem(openedPhoto.url) }
+                        }
+                        Button("rollDetail.saveApp", systemImage: "photo.on.rectangle") {
+                            Task { await saveToApp(openedPhoto.url) }
+                        }
+                    }
+                }
+                .id(openedPhoto.id)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(renderedPhotoURLs, id: \.path) { url in
+                            Button {
+                                showPhoto(url)
+                            } label: {
+                                DownsampledImageView(url: url, maxPixelSize: 120)
+                                    .frame(width: 36, height: 44)
+                                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                                    .overlay { if url == openedPhoto.url {
+                                        RoundedRectangle(cornerRadius: 3).strokeBorder(.white, lineWidth: 2)
+                                    } }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                }
+                .frame(height: 44)
+                HStack {
+                    Button { Task { await saveToSystem(openedPhoto.url) } } label: {
+                        Image(systemName: "square.and.arrow.down")
+                            .frame(width: 48, height: 48)
+                    }
+                    Spacer()
+                    Text("\((renderedPhotoURLs.firstIndex(of: openedPhoto.url) ?? 0) + 1) / \(renderedPhotoURLs.count)")
+                        .font(.caption.monospacedDigit())
+                    Spacer()
+                    Button { Task { await saveToApp(openedPhoto.url) } } label: {
+                        Image(systemName: "photo.on.rectangle")
+                            .frame(width: 48, height: 48)
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 10)
+                .padding(.bottom, 18)
+            }
+            .foregroundStyle(.white)
+            .background(Color.black.ignoresSafeArea())
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            .zIndex(1)
+        }
+        }
         .navigationTitle(roll?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(openedPhoto == nil ? .visible : .hidden, for: .navigationBar)
         .toolbar {
-            if roll?.kind == "imported" {
+            if openedPhoto == nil, roll?.kind == "imported" {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showArchive = true } label: {
                         Image(systemName: "info.circle")
@@ -53,7 +165,7 @@ struct RollDetailView: View {
                     .accessibilityIdentifier("rollDetail.archive")
                 }
             }
-            if roll?.status == "developed" {
+            if openedPhoto == nil, roll?.status == "developed" {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showExport = true } label: {
                         Image(systemName: "square.and.arrow.up")
@@ -84,6 +196,54 @@ struct RollDetailView: View {
                 RollArchiveSheet(roll: roll, stock: library.stock(for: roll))
             }
         }
+        .alert("rollDetail.saveFailed", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("common.done") { saveError = nil }
+        } message: { Text(saveError ?? "") }
+    }
+
+    private var renderedPhotoURLs: [URL] {
+        library.displayFrames(rollID: rollID).flatMap { [$0.a, $0.b] }.compactMap { frame in
+            guard let frame, ["rendered", "degraded"].contains(frame.renderStatus),
+                  let name = frame.renderedPath else { return nil }
+            return library.rollStore.renderedDirectory.appendingPathComponent(name)
+        }
+    }
+
+    private func pagePhoto(forward: Bool) {
+        guard let openedPhoto, let index = renderedPhotoURLs.firstIndex(of: openedPhoto.url) else { return }
+        let next = index + (forward ? 1 : -1)
+        guard renderedPhotoURLs.indices.contains(next) else { return }
+        showPhoto(renderedPhotoURLs[next])
+    }
+
+    private var photoAnimation: Animation {
+        reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.9)
+    }
+
+    private func showPhoto(_ url: URL) {
+        photoZoomed = false
+        withAnimation(photoAnimation) {
+            openedPhoto = OpenedPhoto(url: url, aspect: imageAspect(url))
+        }
+    }
+
+    private func closePhoto() {
+        photoZoomed = false
+        withAnimation(photoAnimation) { openedPhoto = nil }
+    }
+
+    private func imageAspect(_ url: URL) -> CGFloat {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+              let height = properties[kCGImagePropertyPixelHeight] as? NSNumber,
+              width.doubleValue > 0,
+              height.doubleValue > 0 else { return 2.0 / 3.0 }
+        let orientation = (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
+        let rotated = (5...8).contains(orientation)
+        let displayWidth = rotated ? height.doubleValue : width.doubleValue
+        let displayHeight = rotated ? width.doubleValue : height.doubleValue
+        return CGFloat(displayWidth / displayHeight)
     }
 
     // MARK: - 横向拉卷
@@ -102,7 +262,10 @@ struct RollDetailView: View {
                                     frame: frame,
                                     halfFormat: roll.halfMode == "twin",
                                     renderedDirectory: library.rollStore.renderedDirectory,
-                                    onArchiveNote: { archiveTarget = NoteTarget(seq: frame.seq) }
+                                    onArchiveNote: { archiveTarget = NoteTarget(seq: frame.seq) },
+                                    onOpen: showPhoto,
+                                    onSaveSystem: { url in Task { await saveToSystem(url) } },
+                                    onSaveApp: { url in Task { await saveToApp(url) } }
                                 )
                                 .id(frame.id)
                             }
@@ -151,6 +314,33 @@ struct RollDetailView: View {
             }
         }
         .background(Color(.systemBackground))
+    }
+
+    private func saveToSystem(_ url: URL) async {
+        let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        let granted: Bool
+        if status == .notDetermined {
+            granted = await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized
+        } else {
+            granted = status == .authorized
+        }
+        guard granted else { saveError = String(localized: "rollDetail.photoPermission"); return }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: url)
+            }
+        } catch { saveError = error.localizedDescription }
+    }
+
+    private func saveToApp(_ url: URL) async {
+        do {
+            let data = try Data(contentsOf: url)
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return }
+            let width = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.int32Value ?? 0
+            let height = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.int32Value ?? 0
+            _ = try await normalLibrary.save(CapturedPhoto(data: data, orientation: 1, width: width, height: height), filmSimID: nil)
+        } catch { saveError = error.localizedDescription }
     }
 
     /// W6 时间戳说明行：拍摄 / 封卷 / 冲洗各自独立；导入卷拍摄时间无 EXIF 显示未知日期。
@@ -217,12 +407,88 @@ private struct SprocketStrip: View {
     }
 }
 
+/// Film render uses the same fit-to-screen, pinch and bounded pan rules as
+/// NormalPhotoZoomView. Its final geometry is independent of the lazy film strip:
+/// a matched source there could leave the viewer offset and clipped after paging.
+private struct RollPhotoZoomView: View {
+    let url: URL
+    let aspect: CGFloat
+    let viewport: CGSize
+    @Binding var zoomed: Bool
+
+    @State private var scale: CGFloat = 1
+    @State private var anchor: UnitPoint = .center
+    @State private var offset: CGSize = .zero
+    @GestureState private var liveMagnification: CGFloat = 1
+    @GestureState private var liveDrag: CGSize = .zero
+
+    private var fittedSize: CGSize {
+        let width = min(viewport.width, viewport.height * aspect)
+        return CGSize(width: width, height: width / aspect)
+    }
+
+    private var displayOffset: CGSize {
+        guard scale > 1.01 else { return .zero }
+        return CGSize(width: offset.width + liveDrag.width,
+                      height: offset.height + liveDrag.height)
+    }
+
+    var body: some View {
+        ZStack {
+            DownsampledImageView(url: url, maxPixelSize: 2400)
+                .frame(width: fittedSize.width, height: fittedSize.height)
+                .scaleEffect(scale * liveMagnification, anchor: anchor)
+                .offset(displayOffset)
+        }
+        .frame(width: viewport.width, height: viewport.height)
+        .contentShape(Rectangle())
+        .simultaneousGesture(pinch)
+        .highPriorityGesture(drag, including: scale > 1.01 ? .all : .none)
+        .clipped()
+        .onChange(of: scale) { _, value in zoomed = value > 1.01 }
+        .onDisappear { zoomed = false }
+    }
+
+    private var pinch: some Gesture {
+        MagnifyGesture()
+            .updating($liveMagnification) { value, state, _ in
+                state = value.magnification
+            }
+            .onChanged { value in anchor = value.startAnchor }
+            .onEnded { value in
+                withAnimation(.snappy(duration: 0.2)) {
+                    scale = min(max(scale * value.magnification, 1), 5)
+                    if scale <= 1.01 {
+                        scale = 1
+                        offset = .zero
+                    }
+                }
+            }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .updating($liveDrag) { value, state, _ in state = value.translation }
+            .onEnded { value in
+                let limitX = viewport.width * (scale - 1) / 2
+                let limitY = viewport.height * (scale - 1) / 2
+                withAnimation(.snappy(duration: 0.2)) {
+                    offset.width = min(max(offset.width + value.translation.width, -limitX), limitX)
+                    offset.height = min(max(offset.height + value.translation.height, -limitY), limitY)
+                }
+            }
+    }
+}
+
 /// 单个画格：整格一张照片；半格 A/B 并排（提前封卷 B 留白为空白占位，§5.3）。
 private struct FrameCell: View {
     let frame: RollDisplayFrame
     let halfFormat: Bool
     let renderedDirectory: URL
     let onArchiveNote: () -> Void
+    let onOpen: (URL) -> Void
+    let onSaveSystem: (URL) -> Void
+    let onSaveApp: (URL) -> Void
 
     /// 长文旁注展开态（W7 ③：卡片内适配，超长给展开/收起而不是裁掉）。
     @State private var noteExpanded = false
@@ -230,9 +496,11 @@ private struct FrameCell: View {
     var body: some View {
         VStack(spacing: 6) {
             HStack(spacing: 4) {
-                PhotoSlot(frame: frame.a, label: halfFormat ? "A" : nil, renderedDirectory: renderedDirectory)
+                PhotoSlot(frame: frame.a, label: halfFormat ? "A" : nil, renderedDirectory: renderedDirectory,
+                          onOpen: onOpen, onSaveSystem: onSaveSystem, onSaveApp: onSaveApp)
                 if halfFormat {
-                    PhotoSlot(frame: frame.b, label: "B", renderedDirectory: renderedDirectory)
+                    PhotoSlot(frame: frame.b, label: "B", renderedDirectory: renderedDirectory,
+                              onOpen: onOpen, onSaveSystem: onSaveSystem, onSaveApp: onSaveApp)
                 }
             }
             .frame(height: 180)
@@ -293,6 +561,9 @@ private struct PhotoSlot: View {
     let frame: Frame?
     let label: String?
     let renderedDirectory: URL
+    let onOpen: (URL) -> Void
+    let onSaveSystem: (URL) -> Void
+    let onSaveApp: (URL) -> Void
     @State private var photoAspect: CGFloat = 2.0 / 3.0
 
     private var renderedURL: URL? {
@@ -318,6 +589,13 @@ private struct PhotoSlot: View {
         }
         .aspectRatio(photoAspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 4))
+        .onTapGesture { if let renderedURL { onOpen(renderedURL) } }
+        .contextMenu {
+            if let renderedURL {
+                Button("rollDetail.saveSystem", systemImage: "square.and.arrow.down") { onSaveSystem(renderedURL) }
+                Button("rollDetail.saveApp", systemImage: "photo.on.rectangle") { onSaveApp(renderedURL) }
+            }
+        }
         .overlay(alignment: .topLeading) {
             if let label {
                 Text(label)

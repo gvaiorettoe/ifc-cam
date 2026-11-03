@@ -78,11 +78,11 @@ struct FastGradeTests {
 
     // MARK: 确定性
 
-    @Test("同种子逐位相同，不同种子不同输出")
+    @Test("同种子输出逐位相同，不同种子改变颗粒")
     func determinism() throws {
         let renderer = try requireRenderer()
         let (w, h, rgb) = try loadPNGRGB8(inputURL(0))
-        let profile = try loadBundledProfile("moji400")         // 颗粒最重（0.08/4）
+        let profile = try loadBundledProfile("moji400")         // 颗粒最重（0.04/4）
         let lut = try loadBundledLUT(profile.lutFile!)
         let data = try Data(contentsOf: inputURL(0))
         let a = try FastDevelop.process(width: w, height: h, rgb8: rgb, originalData: data,
@@ -98,7 +98,7 @@ struct FastGradeTests {
                                         configuration: .init(profile: profile, lut: lut, ev: 0,
                                                              seed: baselineSeed &+ 1),
                                         renderer: renderer)
-        #expect(a.rgba8 != c.rgba8, "不同种子应产生不同颗粒")
+        #expect(a.rgba8 != c.rgba8, "不同种子应改变颗粒输出")
     }
 
     // MARK: EV 语义（快路径 shader 与 CPU applyEV 同公式）
@@ -158,7 +158,7 @@ struct FastGradeTests {
             renderer: renderer)
         #expect(dead.status == .unprocessed)
         #expect(Self.stripRGBA(dead.rgba8) == rgb, "unprocessed 必须逐字节直通原图")
-        #expect(dead.qcReasons.count >= 3, "三级失败原因都应保留：\(dead.qcReasons)")
+        #expect(dead.qcReasons.count >= 2, "完整配方与安全配方两轮失败原因都应保留：\(dead.qcReasons)")
     }
 
     // MARK: 无 LUT / 无颗粒直通
@@ -175,5 +175,97 @@ struct FastGradeTests {
                                       ev: 0, curve: profile.curve, lut: nil,
                                       grainStrength: 0, grainSize: 1, seed: 0)
         #expect(Self.stripRGBA(out) == rgb, "恒等配置应逐字节直通")
+    }
+
+    @Test("生产 RGBA 解码与 RGB 解码逐像素一致")
+    func rgbaDecodeMatchesRGB() throws {
+        let data = try Data(contentsOf: inputURL(0))
+        let rgb = try ImageCodec.decodeRGB8(data)
+        let rgba = try ImageCodec.decodeRGBA8(data)
+        #expect(rgba.width == rgb.width && rgba.height == rgb.height)
+        #expect(rgba.rgba.count == rgba.width * rgba.height * 4)
+        for p in 0..<(rgb.width * rgb.height) {
+            #expect(rgba.rgba[p * 4] == rgb.rgb[p * 3])
+            #expect(rgba.rgba[p * 4 + 1] == rgb.rgb[p * 3 + 1])
+            #expect(rgba.rgba[p * 4 + 2] == rgb.rgb[p * 3 + 2])
+            #expect(rgba.rgba[p * 4 + 3] == 255)
+        }
+    }
+
+    @Test("RGBA 恒等配置输出与输入逐字节一致")
+    func rgbaIdentityPassthrough() throws {
+        let renderer = try requireRenderer()
+        let decoded = try ImageCodec.decodeRGBA8(Data(contentsOf: inputURL(0)))
+        let out = try renderer.renderRGBA8(
+            width: decoded.width, height: decoded.height, rgba8: decoded.rgba,
+            ev: 0, curve: [SIMD2(0, 0), SIMD2(1, 1)], lut: nil,
+            grainStrength: 0, grainSize: 1, seed: 0)
+        #expect(out == decoded.rgba)
+    }
+
+    @Test("三款胶卷颗粒减半，颗粒尺寸与 LUT 资源不变")
+    func productionGrainStrengths() throws {
+        let expected = [
+            "nuanyang400": (strength: Float(0.02), size: 3, lut: "nuanyang400.cube"),
+            "qingri100": (strength: Float(0.01), size: 2, lut: "qingri100.cube"),
+            "moji400": (strength: Float(0.04), size: 4, lut: "moji400.cube")
+        ]
+        for (film, target) in expected {
+            let profile = try loadBundledProfile(film)
+            #expect(profile.grainStrength == target.strength, "\(film) 颗粒强度")
+            #expect(profile.grainSize == target.size, "\(film) 颗粒尺寸不变")
+            #expect(profile.lutFile == target.lut, "\(film) LUT 不变")
+        }
+    }
+
+    private final class RenderSpy: FastGradeRendering, @unchecked Sendable {
+        private(set) var fullSizeCalls = 0
+
+        func render(width: Int, height: Int, rgb8: [UInt8], ev: Float,
+                    curve: [SIMD2<Float>], lut: LUT3D?, grainStrength: Float,
+                    grainSize: Int, seed: UInt64) throws -> [UInt8] {
+            var rgba = [UInt8](repeating: 255, count: width * height * 4)
+            for p in 0..<(width * height) {
+                rgba[p * 4] = rgb8[p * 3]
+                rgba[p * 4 + 1] = rgb8[p * 3 + 1]
+                rgba[p * 4 + 2] = rgb8[p * 3 + 2]
+            }
+            return rgba
+        }
+
+        func renderRGBA8(width: Int, height: Int, rgba8: [UInt8], ev: Float,
+                         curve: [SIMD2<Float>], lut: LUT3D?, grainStrength: Float,
+                         grainSize: Int, seed: UInt64) throws -> [UInt8] {
+            if width * height > FastDevelop.qcThumbMaxPixel * FastDevelop.qcThumbMaxPixel {
+                fullSizeCalls += 1
+            }
+            return rgba8
+        }
+    }
+
+    @Test("正常带颗粒路径只做一次全分辨率渲染")
+    func normalPathRendersFullResolutionOnce() throws {
+        let (sourceW, sourceH, sourceRGB) = try loadPNGRGB8(inputURL(0))
+        let w = sourceW * 8, h = sourceH * 8
+        var rgb = [UInt8](repeating: 0, count: w * h * 3)
+        for y in 0..<h {
+            for x in 0..<w {
+                let source = ((y % sourceH) * sourceW + (x % sourceW)) * 3
+                let target = (y * w + x) * 3
+                rgb[target] = sourceRGB[source]
+                rgb[target + 1] = sourceRGB[source + 1]
+                rgb[target + 2] = sourceRGB[source + 2]
+            }
+        }
+        let profile = try loadBundledProfile("nuanyang400")
+        let lut = try loadBundledLUT(profile.lutFile!)
+        let spy = RenderSpy()
+        let result = try FastDevelop.process(
+            width: w, height: h, rgb8: rgb,
+            originalData: Data(contentsOf: inputURL(0)),
+            configuration: .init(profile: profile, lut: lut, ev: 0, seed: baselineSeed),
+            renderer: spy)
+        #expect(result.status == .full)
+        #expect(spy.fullSizeCalls == 1)
     }
 }

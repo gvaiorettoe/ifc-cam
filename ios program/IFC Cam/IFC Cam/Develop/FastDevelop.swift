@@ -16,6 +16,17 @@
 
 import Foundation
 
+protocol FastGradeRendering {
+    func render(width: Int, height: Int, rgb8: [UInt8], ev: Float,
+                curve: [SIMD2<Float>], lut: LUT3D?, grainStrength: Float,
+                grainSize: Int, seed: UInt64) throws -> [UInt8]
+    func renderRGBA8(width: Int, height: Int, rgba8: [UInt8], ev: Float,
+                     curve: [SIMD2<Float>], lut: LUT3D?, grainStrength: Float,
+                     grainSize: Int, seed: UInt64) throws -> [UInt8]
+}
+
+extension MetalGradeRenderer: FastGradeRendering {}
+
 nonisolated enum FastDevelop {
 
     struct Result: Sendable {
@@ -30,69 +41,74 @@ nonisolated enum FastDevelop {
     /// QC 缩略图上限（分布统计不受影响；实测 512 已稳定复现全部 QC 判定）。
     static let qcThumbMaxPixel = 512
 
-    /// 快路径分级回退。输入为 EXIF 转正后的 uint8 RGB（ImageCodec.decodeRGB8）。
-    /// 光晕开启的配方不应走到这里（调用方负责回落 CPU 参考路径）。
+    /// CPU／GPU 基准测试兼容入口；生产路径直接调用 processRGBA8，避免这次格式转换。
     static func process(width: Int, height: Int, rgb8: [UInt8],
                         originalData: Data,
                         configuration: Pipeline.Configuration,
-                        renderer: MetalGradeRenderer) throws -> Result {
-        let profile = configuration.profile
-        let evTotal = configuration.ev + profile.evBias
-        var reasons: [String] = []
-
-        // 原图缩略图：直接由原始数据经 ImageIO 缩解码（EXIF 转正），不再碰全尺寸缓冲
-        let thumbOriginal = try ImageCodec.downscaledFloatImage(
-            from: ImageCodec.decodeThumbnailCGImage(originalData, maxPixelSize: qcThumbMaxPixel),
-            maxPixelSize: qcThumbMaxPixel)
-
-        // 第一级：完整调色（QC 在颗粒前执行，先出无颗粒底片做质检）
-        let graded = try renderer.render(width: width, height: height, rgb8: rgb8,
-                                         ev: evTotal, curve: profile.curve, lut: configuration.lut,
-                                         grainStrength: 0, grainSize: profile.grainSize,
-                                         seed: configuration.seed)
-        let q1 = try qc(original: thumbOriginal, renderedRGBA8: graded, width: width, height: height)
-        if q1.passed {
-            var out = graded
-            if profile.grainStrength > 0 {
-                out = try renderer.render(width: width, height: height, rgb8: rgb8,
-                                          ev: evTotal, curve: profile.curve, lut: configuration.lut,
-                                          grainStrength: profile.grainStrength,
-                                          grainSize: profile.grainSize, seed: configuration.seed)
-            }
-            return Result(rgba8: out, width: width, height: height,
-                          status: .full, qcReasons: q1.warnings)
-        }
-        reasons.append(contentsOf: q1.reasons)
-
-        // 第二级：去质感层——光晕不在此路径，无颗粒底片即第二级输出（与 CPU 版同图同质检）
-        let q2 = try qc(original: thumbOriginal, renderedRGBA8: graded, width: width, height: height)
-        if q2.passed {
-            return Result(rgba8: graded, width: width, height: height,
-                          status: .noTexture, qcReasons: reasons)
-        }
-        reasons.append(contentsOf: q2.reasons)
-
-        // 第三级：安全配方——恒等曲线、无 EV 偏移、仅 LUT
-        let safe = try renderer.render(width: width, height: height, rgb8: rgb8,
-                                       ev: 0, curve: [SIMD2(0, 0), SIMD2(1, 1)],
-                                       lut: configuration.lut,
-                                       grainStrength: 0, grainSize: profile.grainSize,
-                                       seed: configuration.seed)
-        let q3 = try qc(original: thumbOriginal, renderedRGBA8: safe, width: width, height: height)
-        if q3.passed {
-            return Result(rgba8: safe, width: width, height: height,
-                          status: .safeProfile, qcReasons: reasons)
-        }
-        reasons.append(contentsOf: q3.reasons)
-
-        // 最终：原图字节直通打包（不经浮点往返），明确标记未处理
+                        renderer: any FastGradeRendering) throws -> Result {
+        precondition(rgb8.count == width * height * 3)
         var rgba = [UInt8](repeating: 255, count: width * height * 4)
         for p in 0..<(width * height) {
             rgba[p * 4] = rgb8[p * 3]
             rgba[p * 4 + 1] = rgb8[p * 3 + 1]
             rgba[p * 4 + 2] = rgb8[p * 3 + 2]
         }
-        return Result(rgba8: rgba, width: width, height: height,
+        return try processRGBA8(width: width, height: height, rgba8: rgba,
+                                originalData: originalData,
+                                configuration: configuration, renderer: renderer)
+    }
+
+    /// 快路径分级回退。输入为 EXIF 转正后的 uint8 RGBA（ImageCodec.decodeRGBA8）。
+    /// 光晕开启的配方不应走到这里（调用方负责回落 CPU 参考路径）。
+    static func processRGBA8(width: Int, height: Int, rgba8: [UInt8],
+                             originalData: Data,
+                             configuration: Pipeline.Configuration,
+                             renderer: any FastGradeRendering) throws -> Result {
+        precondition(rgba8.count == width * height * 4)
+        let profile = configuration.profile
+        let evTotal = configuration.ev + profile.evBias
+        var reasons: [String] = []
+
+        // 原图与完整配方 QC 都只在 ≤512px 小图上执行；正常路径不再先出全尺寸质检底片。
+        let thumbCG = try ImageCodec.decodeThumbnailCGImage(originalData, maxPixelSize: qcThumbMaxPixel)
+        let thumbOriginal = try ImageCodec.downscaledFloatImage(from: thumbCG, maxPixelSize: qcThumbMaxPixel)
+        let thumbRGB = try ImageCodec.rgb8(from: thumbCG)
+        let gradedThumb = try renderer.render(
+            width: thumbRGB.width, height: thumbRGB.height, rgb8: thumbRGB.rgb,
+            ev: evTotal, curve: profile.curve, lut: configuration.lut,
+            grainStrength: 0, grainSize: profile.grainSize, seed: configuration.seed)
+        let q1 = try qc(original: thumbOriginal, renderedRGBA8: gradedThumb,
+                        width: thumbRGB.width, height: thumbRGB.height)
+        if q1.passed {
+            let out = try renderer.renderRGBA8(
+                width: width, height: height, rgba8: rgba8,
+                ev: evTotal, curve: profile.curve, lut: configuration.lut,
+                grainStrength: profile.grainStrength, grainSize: profile.grainSize,
+                seed: configuration.seed)
+            return Result(rgba8: out, width: width, height: height,
+                          status: .full, qcReasons: q1.warnings)
+        }
+        reasons.append(contentsOf: q1.reasons)
+
+        // 安全配方同样先在小图验证，通过后才做一次全分辨率输出。
+        let safeThumb = try renderer.render(
+            width: thumbRGB.width, height: thumbRGB.height, rgb8: thumbRGB.rgb,
+            ev: 0, curve: [SIMD2(0, 0), SIMD2(1, 1)], lut: configuration.lut,
+            grainStrength: 0, grainSize: profile.grainSize, seed: configuration.seed)
+        let q3 = try qc(original: thumbOriginal, renderedRGBA8: safeThumb,
+                        width: thumbRGB.width, height: thumbRGB.height)
+        if q3.passed {
+            let safe = try renderer.renderRGBA8(
+                width: width, height: height, rgba8: rgba8,
+                ev: 0, curve: [SIMD2(0, 0), SIMD2(1, 1)], lut: configuration.lut,
+                grainStrength: 0, grainSize: profile.grainSize, seed: configuration.seed)
+            return Result(rgba8: safe, width: width, height: height,
+                          status: .safeProfile, qcReasons: reasons)
+        }
+        reasons.append(contentsOf: q3.reasons)
+
+        // 最终：原始 RGBA 字节直通，明确标记未处理，不再进行 RGB 重打包。
+        return Result(rgba8: rgba8, width: width, height: height,
                       status: .unprocessed, qcReasons: reasons)
     }
 

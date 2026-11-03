@@ -28,9 +28,9 @@ nonisolated enum ImageCodec {
         return FloatImage(width: decoded.width, height: decoded.height, rgb8: decoded.rgb)
     }
 
-    /// HEIF/PNG/JPEG Data → uint8 RGB（EXIF 方向已转正）——GPU 融合成片管线的输入格式，
-    /// 不再产生全尺寸 Float32 中间缓冲。量化前的一切语义与 decode(_:) 相同。
-    static func decodeRGB8(_ data: Data) throws -> (width: Int, height: Int, rgb: [UInt8]) {
+    /// HEIF/PNG/JPEG Data → uint8 RGBA（EXIF 方向已转正）——GPU 生产路径只分配这一份
+    /// 全尺寸像素数组，不再同时保留 RGB 与 RGBA 两份输入。
+    static func decodeRGBA8(_ data: Data) throws -> (width: Int, height: Int, rgba: [UInt8]) {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { throw ImageCodecError.decodeFailed }
@@ -38,8 +38,14 @@ nonisolated enum ImageCodec {
               let orientationRaw = (properties[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value,
               let orientation = CGImagePropertyOrientation(rawValue: orientationRaw),
               orientation != .up
-        else { return try rgb8(image) }
-        return try rgb8(image, applying: orientation)
+        else { return try rgba8(from: image) }
+        return try rgba8(image, applying: orientation)
+    }
+
+    /// CPU 参考与测试兼容入口；生产 GPU 路径使用 decodeRGBA8，避免这份额外 RGB 拷贝。
+    static func decodeRGB8(_ data: Data) throws -> (width: Int, height: Int, rgb: [UInt8]) {
+        let decoded = try decodeRGBA8(data)
+        return (decoded.width, decoded.height, rgb8(fromRGBA8: decoded.rgba))
     }
 
     /// 仅供相册显示的可重建缩略图；ImageIO 在解码时应用原始 EXIF 方向。
@@ -59,17 +65,22 @@ nonisolated enum ImageCodec {
     }
 
     private static func decode(image: CGImage) throws -> FloatImage {
-        let decoded = try rgb8(image)
+        let decoded = try rgb8(from: image)
         return FloatImage(width: decoded.width, height: decoded.height, rgb8: decoded.rgb)
     }
 
     /// CGImage → FloatImage（试片缩略图等内存位图入口；与 decode 同一逐字节语义）。
     static func floatImage(from image: CGImage) throws -> FloatImage {
-        let decoded = try rgb8(image)
+        let decoded = try rgb8(from: image)
         return FloatImage(width: decoded.width, height: decoded.height, rgb8: decoded.rgb)
     }
 
-    private static func rgb8(_ image: CGImage) throws -> (width: Int, height: Int, rgb: [UInt8]) {
+    static func rgb8(from image: CGImage) throws -> (width: Int, height: Int, rgb: [UInt8]) {
+        let decoded = try rgba8(from: image)
+        return (decoded.width, decoded.height, rgb8(fromRGBA8: decoded.rgba))
+    }
+
+    private static func rgba8(from image: CGImage) throws -> (width: Int, height: Int, rgba: [UInt8]) {
         let width = image.width
         let height = image.height
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
@@ -81,20 +92,24 @@ nonisolated enum ImageCodec {
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { throw ImageCodecError.contextCreationFailed }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        var rgb = [UInt8](repeating: 0, count: width * height * 3)
-        for p in 0..<(width * height) {
+        return (width, height, rgba)
+    }
+
+    private static func rgb8(fromRGBA8 rgba: [UInt8]) -> [UInt8] {
+        var rgb = [UInt8](repeating: 0, count: rgba.count / 4 * 3)
+        for p in 0..<(rgba.count / 4) {
             rgb[p * 3] = rgba[p * 4]
             rgb[p * 3 + 1] = rgba[p * 4 + 1]
             rgb[p * 3 + 2] = rgba[p * 4 + 2]
         }
-        return (width, height, rgb)
+        return rgb
     }
 
     /// 带 EXIF 方向的全分辨率解码：按方向把源图变换绘制进转正后的位图。
     /// 注意：裸位图 CGContext 的绘制/逐字节读回语义下，「UIKit 经典方向表」的左右旋会互换——
     /// 下表已按本上下文语义逐方向用 ImageIO 官方转正（decodeThumbnail）全 8 方向对照验证
     /// （见 FormatMatrixMediaTests）。注释给出输出位图坐标 (x,y) 取自源图的哪个像素。
-    private static func rgb8(_ image: CGImage, applying orientation: CGImagePropertyOrientation) throws -> (width: Int, height: Int, rgb: [UInt8]) {
+    private static func rgba8(_ image: CGImage, applying orientation: CGImagePropertyOrientation) throws -> (width: Int, height: Int, rgba: [UInt8]) {
         let width = image.width
         let height = image.height
         let swapWH: Bool = orientation == .left || orientation == .leftMirrored
@@ -135,13 +150,7 @@ nonisolated enum ImageCodec {
         }
         context.concatenate(transform)
         context.draw(image, in: CGRect(origin: .zero, size: size))
-        var rgb = [UInt8](repeating: 0, count: outWidth * outHeight * 3)
-        for p in 0..<(outWidth * outHeight) {
-            rgb[p * 3] = rgba[p * 4]
-            rgb[p * 3 + 1] = rgba[p * 4 + 1]
-            rgb[p * 3 + 2] = rgba[p * 4 + 2]
-        }
-        return (outWidth, outHeight, rgb)
+        return (outWidth, outHeight, rgba)
     }
 
     /// FloatImage → HEIF Data（clip → ×255 截断量化，与 Web 成片落盘语义一致）。

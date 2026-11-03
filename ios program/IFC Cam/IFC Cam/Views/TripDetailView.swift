@@ -84,10 +84,10 @@ struct TripDetailView: View {
         }
         .navigationTitle(trip?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("trip.bookletFailed", isPresented: Binding(
+        .confirmationDialog("trip.bookletFailed", isPresented: Binding(
             get: { bookletError != nil },
             set: { if !$0 { bookletError = nil } }
-        )) {
+        ), titleVisibility: .visible) {
             Button("common.done") { bookletError = nil }
         } message: {
             Text(bookletError ?? "")

@@ -205,7 +205,13 @@ final class CameraController: NSObject, ObservableObject {
     func setLivePhotoCaptureEnabled(_ enabled: Bool) {
         sessionQueue.async { [self] in
             livePhotoRequested = enabled
-            photoOutput.isLivePhotoCaptureEnabled = enabled && photoOutput.isLivePhotoCaptureSupported
+            // Before the output is attached, support is not yet known. Configure it
+            // after all outputs have been added; only reconfigure an active session.
+            guard session.outputs.contains(photoOutput) else { return }
+            let shouldEnable = enabled && photoOutput.isLivePhotoCaptureSupported
+            if photoOutput.isLivePhotoCaptureEnabled != shouldEnable {
+                photoOutput.isLivePhotoCaptureEnabled = shouldEnable
+            }
         }
     }
 
@@ -237,9 +243,6 @@ final class CameraController: NSObject, ObservableObject {
                 }
                 session.addOutput(photoOutput)
                 photoOutput.maxPhotoQualityPrioritization = .balanced
-                // 仅在用户开启实况时配置 Live Photo 输出，静态拍摄不承受其管线开销。
-                photoOutput.isLivePhotoCaptureEnabled = livePhotoRequested && photoOutput.isLivePhotoCaptureSupported
-
                 // F2 Step 3：视频帧输出（滤镜预览帧率实测）。BGRA 原值，迟到帧直接丢弃。
                 videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
                 videoOutput.alwaysDiscardsLateVideoFrames = true
@@ -249,6 +252,9 @@ final class CameraController: NSObject, ObservableObject {
                     return
                 }
                 session.addOutput(videoOutput)
+                // Inspect support only after the final session topology is in place.
+                // https://developer.apple.com/documentation/avfoundation/avcapturephotooutput
+                photoOutput.isLivePhotoCaptureEnabled = livePhotoRequested && photoOutput.isLivePhotoCaptureSupported
                 // 预览测量目标钉在 30fps（设备格式支持时）
                 if device.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.maxFrameRate >= 30 }) {
                     do {
@@ -726,7 +732,13 @@ final class CameraController: NSObject, ObservableObject {
                     settings = AVCapturePhotoSettings()
                 }
                 settings.photoQualityPrioritization = .balanced
-                if livePhoto, livePhotoRequested, photoOutput.isLivePhotoCaptureSupported {
+                // AVFoundation raises an Objective-C exception if a Live movie URL
+                // is supplied while the output is disabled or suspended.
+                // https://developer.apple.com/documentation/avfoundation/avcapturephotosettings/livephotomoviefileurl
+                if livePhoto, livePhotoRequested,
+                   photoOutput.isLivePhotoCaptureSupported,
+                   photoOutput.isLivePhotoCaptureEnabled,
+                   !photoOutput.isLivePhotoCaptureSuspended {
                     let movieURL = FileManager.default.temporaryDirectory
                         .appendingPathComponent("ifc-live-\(UUID().uuidString).mov")
                     settings.livePhotoMovieFileURL = movieURL
@@ -771,6 +783,22 @@ extension CameraController: AVCaptureSessionControlsDelegate {
 // MARK: - AVCapturePhotoCaptureDelegate
 
 extension CameraController: AVCapturePhotoCaptureDelegate {
+    /// AVFoundation requires this selector whenever livePhotoMovieFileURL is set;
+    /// otherwise capturePhoto(with:delegate:) raises an Objective-C exception.
+    /// https://developer.apple.com/documentation/avfoundation/avcapturephotocapturedelegate
+    nonisolated func photoOutput(
+        _ output: AVCapturePhotoOutput,
+        didFinishProcessingLivePhotoToMovieFileAt outputFileURL: URL,
+        duration: CMTime,
+        photoDisplayTime: CMTime,
+        resolvedSettings: AVCaptureResolvedPhotoSettings,
+        error: Error?
+    ) {
+        if let error {
+            print("[CameraController] Live Photo movie failed: \(error)")
+        }
+    }
+
     nonisolated func photoOutput(
         _ output: AVCapturePhotoOutput,
         didFinishProcessingPhoto photo: AVCapturePhoto,

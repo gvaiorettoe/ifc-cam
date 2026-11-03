@@ -36,9 +36,9 @@ struct PipelineParityTests {
     @Test("工程内配方/LUT 资源与基准 manifest 哈希一致（原样拷贝）")
     func resourceHashesMatchManifest() throws {
         let expected: [String: String] = [
-            "nuanyang400.yaml": "cba9fe5ca6dddfdedce948704edbf716eeed506836ef54cbb8f27d0224eec7d7",
-            "qingri100.yaml": "b2a8ae39d625cd708aa2ea715757fc0a06ca800da95d4e6dce4d19408f6d3900",
-            "moji400.yaml": "e01da9bb0faaf69515dbde7659abeff938175a91c356f221e9b88b04a62a9ccb",
+            "nuanyang400.yaml": "a4515cd767312edc36c6257910b70182728cc3b0bb680a55104c8d2bc64abfa4",
+            "qingri100.yaml": "b7d2b6a4ccf7bd88d5fc23cdd83ae6a7ed8406a3cb2cae0e79d25891d82e2762",
+            "moji400.yaml": "608560499a8f57f7375cf81370e7a27a431266c1912e7bb4a783375b22530930",
             "nuanyang400.cube": "b04667e739e2c2170673088be3c9519b7fb48099b0632f94c3aba0e0b6da08e6",
             "qingri100.cube": "8d2ca3af7b292895b8c54717574dae5d2d6833afe10b828ad05c926adeb16cef",
             "moji400.cube": "abc7c0a34b318c1c18f990518bbaa4a086bd68e2bd33321ed478d1eaa2291e00",

@@ -5,7 +5,7 @@ kind: builtin
 lut_file: qingri100.cube
 ev_bias: 0.0
 curve: [[0.0, 0.0], [0.5, 0.52], [1.0, 0.97]]
-grain_strength: 0.02
+grain_strength: 0.01
 grain_size: 2
 halation_enabled: false
 halation_strength: 0.0

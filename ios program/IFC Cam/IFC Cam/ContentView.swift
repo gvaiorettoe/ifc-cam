@@ -48,6 +48,7 @@ final class AppRouter {
 
 struct ContentView: View {
     @State private var router = AppRouter()
+    @Environment(RollLibrary.self) private var library
 
     var body: some View {
         @Bindable var router = router
@@ -84,7 +85,51 @@ struct ContentView: View {
                     }
                 }
         }
+        .disabled(library.developCenter?.isPumping == true)
+        .overlay {
+            if let center = library.developCenter, center.isPumping {
+                BlockingDevelopProgress(progress: center.progress)
+            }
+        }
         .environment(router)
+    }
+}
+
+/// Keeps the saved task's real progress visible while full-resolution developing
+/// occupies the device. The underlying navigation and controls are disabled.
+private struct BlockingDevelopProgress: View {
+    let progress: (done: Int, total: Int, rollName: String)?
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.30).ignoresSafeArea()
+            VStack(spacing: 18) {
+                Image(systemName: "film.stack")
+                    .font(.system(size: 30, weight: .light))
+                Text("develop.bg.title")
+                    .font(.headline)
+                if let progress, progress.total > 0 {
+                    ProgressView(value: Double(progress.done), total: Double(progress.total))
+                        .tint(.white)
+                    Text("\(progress.done) / \(progress.total)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                } else {
+                    ProgressView()
+                        .tint(.white)
+                }
+            }
+            .frame(width: 228)
+            .padding(28)
+            .background(.ultraThickMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(.white.opacity(0.24), lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.26), radius: 28, y: 12)
+        }
+        .accessibilityIdentifier("develop.blocking")
+        .transition(.opacity)
     }
 }
 

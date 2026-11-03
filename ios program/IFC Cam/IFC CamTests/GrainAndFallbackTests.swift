@@ -7,7 +7,8 @@
 //  颗粒与 Web 的随机序列不同源（numpy PCG64 + PIL 定点 resize 无法跨平台逐像素复现，
 //  基准 manifest 已声明），故对齐在关颗粒中间层做，颗粒统计量级与 Python 实测值对照：
 //  （2026-10-20 用 app/film_engine 实测，输入 00_gradient.png，种子 20261019）
-//    nuanyang400（0.04/3）mean|Δ| = 0.003399；moji400（0.08/4）= 0.007119；qingri100（0.02/2）= 0.001558
+//    原强度：nuanyang400（0.04/3）mean|Δ| = 0.003399；moji400（0.08/4）= 0.007119；qingri100（0.02/2）= 0.001558
+//    2026-10-30 三款强度减半为 0.02／0.04／0.01，统计参考同步减半，LUT 与颗粒尺寸不变。
 //
 //  均值偏移说明：Python 的 min-max 归一化对极值统计敏感——Swift 侧 SplitMix64(20261019)
 //  在第 360 对抽出一个 −4.8σ 合法样本，把 min 拉到 −4.80（max 仅 +3.28），归一化后噪声
@@ -54,9 +55,9 @@ struct GrainAndFallbackTests {
 
     /// Python 实测统计量级（见文件头注释），Swift 允许 ±50%～2× 的结构带宽。
     static let grainStatsReference: [(film: String, pythonMeanAbs: Double)] = [
-        ("nuanyang400", 0.003399),
-        ("moji400", 0.007119),
-        ("qingri100", 0.001558),
+        ("nuanyang400", 0.003399 / 2),
+        ("moji400", 0.007119 / 2),
+        ("qingri100", 0.001558 / 2),
     ]
 
     @Test("开颗粒统计量级与 Python 一致、均值偏移有界", arguments: grainStatsReference)

@@ -1,4 +1,6 @@
+import AVFoundation
 import SwiftUI
+import UIKit
 
 /// 相册详情的照片手势：双指缩放、放大后拖动。
 /// 1× 不挂任何拖拽——横向翻页交还 TabView（苹果相册行为）；
@@ -13,21 +15,43 @@ struct NormalPhotoZoomView: View {
     @State private var offset: CGSize = .zero
     @GestureState private var liveMagnification: CGFloat = 1
     @GestureState private var liveDrag: CGSize = .zero
+    @Environment(NormalPhotoLibrary.self) private var library
+    @State private var livePlayer: AVPlayer?
+    @State private var livePressTask: Task<Void, Never>?
 
     private var effectiveScale: CGFloat { scale * liveMagnification }
 
     var body: some View {
         GeometryReader { geometry in
+            ZStack {
             NormalPhotoImage(record: record,
                              maxPixelSize: isCurrent ? (scale > 1.5 ? 2400 : 1200) : 720,
                              contentMode: .fit,
                              useFinal: isCurrent && scale > 2.5)
                 .frame(width: geometry.size.width, height: geometry.size.height)
+            if let livePlayer {
+                LiveMovieSurface(player: livePlayer)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .allowsHitTesting(false)
+            }
+            }
                 .background(.black)
                 .scaleEffect(effectiveScale, anchor: anchor)
                 .offset(displayOffset)
                 .contentShape(Rectangle())
                 .simultaneousGesture(pinch)
+                .onLongPressGesture(minimumDuration: 0.2, pressing: { pressing in
+                    if pressing {
+                        livePressTask?.cancel()
+                        livePressTask = Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(200))
+                            guard !Task.isCancelled else { return }
+                            startLivePlayback()
+                        }
+                    } else {
+                        stopLivePlayback()
+                    }
+                }, perform: {})
                 .highPriorityGesture(drag(in: geometry.size), including: scale > 1.01 ? .all : .none)
         }
         .clipped()
@@ -36,10 +60,28 @@ struct NormalPhotoZoomView: View {
         }
         .onChange(of: isCurrent) { _, current in
             if !current {
+                stopLivePlayback()
                 scale = 1
                 offset = .zero
             }
         }
+        .onDisappear { stopLivePlayback() }
+    }
+
+    private func startLivePlayback() {
+        guard isCurrent, livePlayer == nil,
+              let url = library.liveVideoURL(for: record),
+              FileManager.default.fileExists(atPath: url.path) else { return }
+        let player = AVPlayer(url: url)
+        livePlayer = player
+        player.play()
+    }
+
+    private func stopLivePlayback() {
+        livePressTask?.cancel()
+        livePressTask = nil
+        livePlayer?.pause()
+        livePlayer = nil
     }
 
     private var displayOffset: CGSize {
@@ -82,4 +124,24 @@ struct NormalPhotoZoomView: View {
                 }
             }
     }
+}
+
+/// Video-only surface keeps the existing still-image renderer and zoom gestures.
+private struct LiveMovieSurface: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> PlayerSurfaceView {
+        let view = PlayerSurfaceView()
+        view.playerLayer.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerSurfaceView, context: Context) {
+        uiView.playerLayer.player = player
+    }
+}
+
+private final class PlayerSurfaceView: UIView {
+    override static var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }

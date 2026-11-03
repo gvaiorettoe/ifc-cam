@@ -37,10 +37,10 @@ struct RenderOutput: Sendable {
     let qcReasons: [String]
 }
 
-/// 冲扫任务执行器。一个进程一个实例；pump 串行处理所有未完成任务。
+/// 冲扫任务执行器。正式任务与拍后预渲染共用同一个串行泵，正式任务始终优先。
 nonisolated final class DevelopRunner: @unchecked Sendable {
 
-    /// 渲染一帧。抛错 = 帧失败（标 failed、failed_count+1、继续下一帧）。
+    /// 渲染一帧。抛错 = 正式帧标 failed；预渲染保留 pending，等待正式冲洗重试。
     typealias Processor = (Roll, Frame, Data) async throws -> RenderOutput
 
     let rollStore: RollStore
@@ -50,19 +50,29 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
     /// 测试钩子：在注入点同步回调，抛 InjectedDevelopKill 即模拟强杀。
     var phaseHook: ((DevelopPhase) throws -> Void)?
 
-    // 泵互斥：同一时刻只允许一个 pump 在跑（NSLock 保护，非 MainActor）。
+    // 泵互斥与预渲染队列（NSLock 保护，非 MainActor）。
     private let pumpLock = NSLock()
     private var pumping = false
+    private var drainRequested = false
+    private var preRenderQueue: [Int64] = []
+    private var preRenderSet: Set<Int64> = []
 
     // 最近一次 pump 的证据计数（真机验证「不重复渲染」的读数）。
     private let statsLock = NSLock()
     private var statsRendered = 0
     private var statsSkipped = 0
+    private var statsTaskIDs: Set<Int64> = []
     /// 本次泵实际新渲染张数 / 跳过已渲染张数。
     var lastPumpStats: (rendered: Int, skipped: Int) {
         statsLock.lock()
         defer { statsLock.unlock() }
         return (statsRendered, statsSkipped)
+    }
+    /// 本次串行泵实际处理的正式任务，供中枢补齐快速任务的终态通知。
+    var lastPumpTaskIDs: Set<Int64> {
+        statsLock.lock()
+        defer { statsLock.unlock() }
+        return statsTaskIDs
     }
 
     init(rollStore: RollStore, photoStore: PhotoStore, processor: @escaping Processor) {
@@ -84,13 +94,38 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
         }
         guard let roll = try rollStore.roll(rollID),
               roll.status == "shooting", roll.shotCount > 0 else { return nil }
-        let frames = try rollStore.frames(rollID: rollID)
+        var frames = try rollStore.frames(rollID: rollID)
         guard !frames.isEmpty else { return nil }
+
+        // 漏光必须在封卷时生成；若拍后已预渲染，先让无漏光旧片失效。
+        if let leakSeq = roll.lightLeakSeq,
+           let target = frames.first(where: { $0.seq == leakSeq }),
+           ["rendered", "degraded"].contains(target.renderStatus),
+           let frameID = target.id {
+            if let oldPath = try rollStore.invalidateRenderedFrame(frameID: frameID) {
+                rollStore.deleteRendered(oldPath)
+            }
+            frames = try rollStore.frames(rollID: rollID)
+        }
+
         var sealed = roll
         sealed.status = "developing"
         sealed.sealedAt = .now   // W6：封卷时刻（与冲洗完成 developedAt 各自独立）
         try rollStore.updateRoll(sealed)
-        return try rollStore.createDevelopTask(DevelopTask(rollID: rollID, total: frames.count))
+        var task = DevelopTask(rollID: rollID, total: frames.count)
+        task.doneCount = frames.filter { ["rendered", "degraded"].contains($0.renderStatus) }.count
+        return try rollStore.createDevelopTask(task)
+    }
+
+    /// 拍后预渲染入队并去重；只保存帧，不创建冲洗任务。
+    func enqueuePreRender(frameID: Int64) {
+        pumpLock.lock()
+        if !preRenderSet.contains(frameID) {
+            preRenderSet.insert(frameID)
+            preRenderQueue.append(frameID)
+        }
+        if pumping { drainRequested = true }
+        pumpLock.unlock()
     }
 
     /// 失败帧重试：为 failed/pending 帧建新任务（total = 待补张数），返回新任务 id。
@@ -109,30 +144,72 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
 
     // MARK: - 泵
 
-    /// 串行处理所有 queued/running 任务（启动恢复与发起冲扫共用这一个入口）。
-    /// 被强杀注入中断时上抛 InjectedDevelopKill；任务级异常标 failed 后继续下一个任务。
+    /// 串行处理正式任务与预渲染。并发调用会等待当前泵收尾，确保后到的正式任务
+    /// 不会被一次「正在预渲染」提前返回吞掉；渲染与文件 I/O 均不占 MainActor。
+    @concurrent
     func pump() async throws {
-        pumpLock.lock()
-        guard !pumping else {
-            pumpLock.unlock()
-            return
-        }
-        pumping = true
-        pumpLock.unlock()
-        defer {
+        while true {
             pumpLock.lock()
-            pumping = false
+            if pumping {
+                drainRequested = true
+                pumpLock.unlock()
+                try Task.checkCancellation()
+                try await Task.sleep(for: .milliseconds(10))
+                continue
+            }
+            pumping = true
+            drainRequested = false
             pumpLock.unlock()
+            break
         }
 
         statsLock.lock()
         statsRendered = 0
         statsSkipped = 0
+        statsTaskIDs = []
         statsLock.unlock()
 
-        while let task = try rollStore.unfinishedDevelopTasks().first {
-            try await run(taskID: task.id!)
+        do {
+            while true {
+                // 每一轮先查持久化正式任务，再考虑预渲染。
+                if let task = try rollStore.unfinishedDevelopTasks().first {
+                    statsLock.lock()
+                    if let id = task.id { statsTaskIDs.insert(id) }
+                    statsLock.unlock()
+                    try await run(taskID: task.id!)
+                    continue
+                }
+                if let frameID = dequeuePreRender() {
+                    try await renderPreRender(frameID: frameID)
+                    await Task.yield()
+                    continue
+                }
+
+                pumpLock.lock()
+                if drainRequested {
+                    drainRequested = false
+                    pumpLock.unlock()
+                    continue
+                }
+                pumping = false
+                pumpLock.unlock()
+                return
+            }
+        } catch {
+            pumpLock.lock()
+            pumping = false
+            pumpLock.unlock()
+            throw error
         }
+    }
+
+    private func dequeuePreRender() -> Int64? {
+        pumpLock.lock()
+        defer { pumpLock.unlock() }
+        guard !preRenderQueue.isEmpty else { return nil }
+        let id = preRenderQueue.removeFirst()
+        preRenderSet.remove(id)
+        return id
     }
 
     private func run(taskID: Int64) async throws {
@@ -140,8 +217,9 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
               let roll = try rollStore.roll(task.rollID) else { return }
         try rollStore.markTaskRunning(taskID)
 
-        // 重试语义核心：rendered/degraded 帧直接跳过（不重复渲染、不覆盖成片）。
+        // rendered/degraded 帧直接跳过；整卷任务先按真实状态重建计数。
         let frames = try rollStore.frames(rollID: roll.id!)
+        try rollStore.rebaseFullTaskProgress(taskID: taskID, frames: frames)
         let done = frames.filter { ["rendered", "degraded"].contains($0.renderStatus) }
         let todo = frames.filter { !["rendered", "degraded"].contains($0.renderStatus) }
         statsLock.lock()
@@ -152,6 +230,11 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
             for frame in todo {
                 try Task.checkCancellation()
                 try await renderOne(frame: frame, roll: roll, taskID: taskID)
+                // 全分辨率渲染/编码会长时间占用协作线程池；每张提交后交还调度机会。
+                await Task.yield()
+                if let interval = DevelopWorkloadPolicy.shared.intervalAfterFrame() {
+                    try await Task.sleep(for: interval)
+                }
             }
             try rollStore.completeTaskAndRoll(taskID: taskID, rollID: roll.id!)
         } catch let kill as InjectedDevelopKill {
@@ -161,6 +244,46 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
             return
         } catch {
             try rollStore.markTaskFailed(taskID, error: "\(error)")
+        }
+    }
+
+    private func renderPreRender(frameID: Int64) async throws {
+        guard let frame = try rollStore.frame(frameID),
+              frame.renderStatus == "pending",
+              let roll = try rollStore.roll(frame.rollID),
+              roll.status == "shooting" else { return }
+        do {
+            guard let photoID = frame.photoID,
+                  let record = try photoStore.photo(id: photoID) else {
+                throw RenderFrameError.missingPhoto
+            }
+            let data = try photoStore.loadData(record)
+            let output = try await processor(roll, frame, data)
+            let name = try rollStore.saveRendered(output.data)
+            try phaseHook?(.afterFileWrite(frameID: frameID))
+            do {
+                let committed = try rollStore.commitPreRenderedFrame(
+                    frameID: frameID,
+                    renderStatus: output.degraded ? "degraded" : "rendered",
+                    renderedPath: name,
+                    qcReasons: output.qcReasons
+                )
+                guard committed else {
+                    rollStore.deleteRendered(name)
+                    return
+                }
+            } catch {
+                rollStore.deleteRendered(name)
+                throw error
+            }
+            statsLock.lock()
+            statsRendered += 1
+            statsLock.unlock()
+            try phaseHook?(.afterFrameCommit(frameID: frameID))
+        } catch let kill as InjectedDevelopKill {
+            throw kill
+        } catch {
+            // best-effort：保留 pending，不污染正式任务计数；正式冲洗会重新处理。
         }
     }
 
@@ -224,32 +347,51 @@ extension DevelopRunner {
     /// Metal 不可用或配方开启光晕时回落 CPU 参考路径（Pipeline.process，基准口径不变）。
     static func liveProcessor(bundle: Bundle = .main) -> Processor {
         let renderer = MetalGradeRenderer.shared
+        // A roll reuses one .cube for every frame. Parse once per processor rather
+        // than reading and parsing the same LUT for every rendered photo.
+        // GPU LUT reuse follows the same resource-lifetime pattern as MetalForge:
+        // https://github.com/letbakty/MetalForge
+        let lutCache = NSCache<NSString, LUTBox>()
         return { roll, frame, data in
             try autoreleasepool {
                 let filmID = roll.filmID ?? ""
-                let profile = try Profiles.loadBundled(id: filmID, bundle: bundle)
-                let lut = try loadBundledLUT(id: filmID, bundle: bundle)
+                var profile = try Profiles.loadBundled(id: filmID, bundle: bundle)
+                profile.grainStrength = 0
+                let lut: LUT3D
+                if let cached = lutCache.object(forKey: filmID as NSString) {
+                    lut = cached.value
+                } else {
+                    lut = try loadBundledLUT(id: filmID, bundle: bundle)
+                    lutCache.setObject(LUTBox(lut), forKey: filmID as NSString)
+                }
                 let configuration = Pipeline.Configuration(
                     profile: profile,
                     lut: lut,
                     ev: Float(frame.ev),
                     seed: UInt64(bitPattern: frame.id ?? 0)
                 )
-                if let renderer, !profile.halationEnabled {
-                    let decoded = try ImageCodec.decodeRGB8(data)
-                    let result = try FastDevelop.process(
-                        width: decoded.width, height: decoded.height, rgb8: decoded.rgb,
-                        originalData: data, configuration: configuration, renderer: renderer)
-                    let pixels = roll.lightLeakSeq == frame.seq
-                        ? RewindLightLeak.apply(to: result.rgba8, width: result.width, height: result.height)
-                        : result.rgba8
-                    let encoded = try ImageCodec.encodeHEIF(
-                        rgba8: pixels, width: result.width, height: result.height)
-                    return RenderOutput(
-                        data: encoded,
-                        degraded: result.status != .full,
-                        qcReasons: result.qcReasons
-                    )
+                if let renderer, !profile.halationEnabled,
+                   DevelopWorkloadPolicy.shared.isForeground {
+                    do {
+                        let decoded = try ImageCodec.decodeRGBA8(data)
+                        let result = try FastDevelop.processRGBA8(
+                            width: decoded.width, height: decoded.height, rgba8: decoded.rgba,
+                            originalData: data, configuration: configuration, renderer: renderer)
+                        let pixels = roll.lightLeakSeq == frame.seq
+                            ? RewindLightLeak.apply(to: result.rgba8, width: result.width, height: result.height)
+                            : result.rgba8
+                        let encoded = try ImageCodec.encodeHEIF(
+                            rgba8: pixels, width: result.width, height: result.height)
+                        return RenderOutput(
+                            data: encoded,
+                            degraded: result.status != .full,
+                            qcReasons: result.qcReasons
+                        )
+                    } catch is DevelopGPUDeferredToCPU {
+                        // No background GPU on iPhone: restart this uncommitted
+                        // frame on the CPU instead of marking it failed.
+                        // https://github.com/ManifoldKit/ManifoldKit/issues/1713
+                    }
                 }
                 // CPU 参考路径（基准/测试口径；Metal 缺失或光晕配方时兜底）
                 let image = try ImageCodec.decode(data)
@@ -264,6 +406,11 @@ extension DevelopRunner {
                 )
             }
         }
+    }
+
+    private final class LUTBox {
+        let value: LUT3D
+        init(_ value: LUT3D) { self.value = value }
     }
 
     /// 与 Profiles.loadBundled 同一路径规则的 .cube 加载。

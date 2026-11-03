@@ -41,6 +41,8 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
     var halfframeGroupID: String?
     /// 收藏标记（图库多选/详情页 ♥，对齐 Web album is_favorite）。
     var isFavorite: Bool = false
+    /// 用户删除后保留 30 天；原图和实况文件仍在本地，可恢复。
+    var deletedAt: Date? = nil
 
     static let databaseTableName = "photos"
 
@@ -56,6 +58,7 @@ struct PhotoRecord: Codable, FetchableRecord, PersistableRecord, Sendable {
         case note
         case halfframeGroupID = "halfframe_group_id"
         case isFavorite = "is_favorite"
+        case deletedAt = "deleted_at"
     }
 }
 
@@ -252,6 +255,12 @@ nonisolated final class PhotoStore: @unchecked Sendable {
             try db.alter(table: "photos") { t in
                 t.add(column: "is_favorite", .boolean).notNull().defaults(to: false)
             }
+        }
+        migrator.registerMigration("v10_recently_deleted") { db in
+            try db.alter(table: "photos") { t in
+                t.add(column: "deleted_at", .datetime)
+            }
+            try db.create(index: "idx_photos_deleted_at", on: "photos", columns: ["deleted_at"])
         }
         try migrator.migrate(dbPool)
     }
@@ -457,7 +466,41 @@ nonisolated final class PhotoStore: @unchecked Sendable {
     }
 
     func allPhotos() throws -> [PhotoRecord] {
-        try dbPool.read { db in try PhotoRecord.order(Column("createdAt")).fetchAll(db) }
+        try dbPool.read { db in try PhotoRecord.filter(Column("deleted_at") == nil).order(Column("createdAt")).fetchAll(db) }
+    }
+
+    func recentlyDeletedPhotos() throws -> [PhotoRecord] {
+        try dbPool.read { db in
+            try PhotoRecord.filter(Column("deleted_at") != nil).order(Column("deleted_at").desc).fetchAll(db)
+        }
+    }
+
+    func moveToRecentlyDeleted(id: String, at date: Date = .now) throws {
+        try dbPool.write { db in
+            guard var record = try PhotoRecord.fetchOne(db, key: id) else { throw StoreError.photoNotFound }
+            record.deletedAt = date
+            try record.update(db)
+        }
+    }
+
+    func restoreRecentlyDeleted(id: String) throws {
+        try dbPool.write { db in
+            guard var record = try PhotoRecord.fetchOne(db, key: id), record.deletedAt != nil else {
+                throw StoreError.photoNotFound
+            }
+            record.deletedAt = nil
+            try record.update(db)
+        }
+    }
+
+    @discardableResult
+    func purgeExpiredDeleted(asOf date: Date = .now) throws -> Int {
+        let cutoff = date.addingTimeInterval(-30 * 24 * 60 * 60)
+        let expired = try dbPool.read { db in
+            try PhotoRecord.filter(Column("deleted_at") != nil && Column("deleted_at") <= cutoff).fetchAll(db)
+        }
+        for record in expired { try deletePhoto(id: record.id) }
+        return expired.count
     }
 
     /// 按 id 取单条（F4 冲扫按帧取原图）。
@@ -561,7 +604,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
     func pairedPhotos(groupID: String) throws -> [PhotoRecord] {
         try dbPool.read { db in
             try PhotoRecord
-                .filter(Column("halfframe_group_id") == groupID)
+                .filter(Column("halfframe_group_id") == groupID && Column("deleted_at") == nil)
                 .order(Column("createdAt"))
                 .fetchAll(db)
         }
@@ -585,7 +628,7 @@ nonisolated final class PhotoStore: @unchecked Sendable {
     func photosWithLocation() throws -> [PhotoRecord] {
         try dbPool.read { db in
             try PhotoRecord
-                .filter(Column("latitude") != nil && Column("longitude") != nil)
+                .filter(Column("latitude") != nil && Column("longitude") != nil && Column("deleted_at") == nil)
                 .order(Column("createdAt"))
                 .fetchAll(db)
         }

@@ -98,7 +98,7 @@ final class DevelopCenter {
     // MARK: - 启动恢复（F4：queued 从未开始、running 视为中断，均续跑）
 
     func recoverAndPumpOnLaunch() {
-        Task { [weak self] in
+        Task(priority: .utility) { [weak self] in
             guard let self else { return }
             _ = try? rollStore.recover()
             refreshSnapshot()
@@ -140,6 +140,28 @@ final class DevelopCenter {
         await pumpWithNotification(progressSink: nil)
     }
 
+    // MARK: - 拍后预渲染
+
+    private var preRenderTasks: [Int64: Task<Void, Never>] = [:]
+
+    /// 快门落库后稍候再预渲染；不创建冲洗任务，也不改变卷的拍摄中状态。
+    func schedulePreRender(frameID: Int64) {
+        preRenderTasks[frameID]?.cancel()
+        preRenderTasks[frameID] = Task(priority: .utility) { [weak self] in
+            try? await Task.sleep(for: .milliseconds(750))
+            guard !Task.isCancelled, let self else { return }
+            self.preRenderTasks[frameID] = nil
+            self.runner.enqueuePreRender(frameID: frameID)
+            try? await self.runner.pump()
+        }
+    }
+
+    /// 新快门只取消尚未开始的延迟任务；已开始的渲染由同一串行泵完成。
+    func noteShutterStarted() {
+        for task in preRenderTasks.values { task.cancel() }
+        preRenderTasks.removeAll()
+    }
+
     // MARK: - 后台入口
 
     /// App 进入后台：仍有未完成任务时兜底提交 BGProcessingTask。
@@ -151,13 +173,18 @@ final class DevelopCenter {
     }
 
     /// 系统后台任务入口（processing / continued 共用）。返回 true = 无剩余未完成任务。
-    /// 前台泵在跑时有界等待其收尾；过期由任务的 expirationHandler 取消本调用栈。
+    /// 前台泵在跑时持续汇报其进度，直至收尾；过期由系统取消本调用栈。
     func pumpFromBackground(progressSink: DevelopProgressSink?) async -> Bool {
-        _ = try? rollStore.recover()
-        for _ in 0..<50 where isPumping {
+        // The continued task owns background runtime while the already-started
+        // pump finishes. A fixed 10-second wait ended that runtime for long rolls.
+        // https://github.com/fluttercommunity/flutter_workmanager/blob/main/docs/quickstart.mdx
+        while isPumping {
             if Task.isCancelled { return false }
-            try? await Task.sleep(for: .milliseconds(200))
+            refreshProgress(sink: progressSink)
+            try? await Task.sleep(for: .milliseconds(500))
         }
+        if Task.isCancelled { return false }
+        _ = try? rollStore.recover()
         await pumpWithNotification(progressSink: progressSink)
         return !hasUnfinished
     }
@@ -178,9 +205,17 @@ final class DevelopCenter {
             activityDriver?.start(rollName: roll.name, total: first.total)
         }
         refreshSnapshot()
+        let store = rollStore
         let monitor = Task { [weak self] in
             while !Task.isCancelled {
-                self?.refreshProgress(sink: progressSink)
+                // 与成片写盘并行的 SQLite 查询可能等待磁盘；只把显示更新放回 MainActor。
+                let snapshot = await Task.detached(priority: .utility) { () -> (DevelopTask, Roll)? in
+                    guard let task = try? store.unfinishedDevelopTasks().first,
+                          let roll = try? store.roll(task.rollID) else { return nil }
+                    return (task, roll)
+                }.value
+                if Task.isCancelled { break }
+                self?.applyProgress(snapshot, sink: progressSink)
                 try? await Task.sleep(for: .milliseconds(500))
             }
         }
@@ -190,10 +225,13 @@ final class DevelopCenter {
             // InjectedDevelopKill 仅测试注入；生产 pump 任务级失败已落库，不上抛。
         }
         monitor.cancel()
+        await monitor.value
         // 终态汇报：泵快于轮询节拍时监视器可能从未触发，按各任务落库的最终计数补一次。
+        // 并上实际处理的任务，覆盖预渲染期间新到且在本轮迅速完成的正式任务。
+        let completedIDs = beforeIDs.union(runner.lastPumpTaskIDs)
         var finalDone = 0
         var finalTotal = 0
-        for id in beforeIDs.sorted() {
+        for id in completedIDs.sorted() {
             if let task = try? rollStore.developTask(id) {
                 finalDone = task.doneCount + task.failedCount
                 finalTotal = task.total
@@ -204,7 +242,7 @@ final class DevelopCenter {
         if finalTotal > 0 {
             activityDriver?.end(done: finalDone, total: finalTotal)
         }
-        for id in beforeIDs {
+        for id in completedIDs {
             guard let task = try? rollStore.developTask(id),
                   task.status == "done",
                   let roll = try? rollStore.roll(task.rollID) else { continue }
@@ -219,13 +257,25 @@ final class DevelopCenter {
     }
 
     private func refreshProgress(sink: DevelopProgressSink?) {
-        guard let task = try? rollStore.unfinishedDevelopTasks().first,
-              let roll = try? rollStore.roll(task.rollID) else {
+        let snapshot: (DevelopTask, Roll)?
+        if let task = try? rollStore.unfinishedDevelopTasks().first,
+           let roll = try? rollStore.roll(task.rollID) {
+            snapshot = (task, roll)
+        } else {
+            snapshot = nil
+        }
+        applyProgress(snapshot, sink: sink)
+    }
+
+    private func applyProgress(_ snapshot: (DevelopTask, Roll)?, sink: DevelopProgressSink?) {
+        guard let (task, roll) = snapshot else {
             progress = nil
             return
         }
         let done = task.doneCount + task.failedCount
-        progress = (done, task.total, roll.name)
+        if progress?.done != done || progress?.total != task.total || progress?.rollName != roll.name {
+            progress = (done, task.total, roll.name)
+        }
         sink?(done, task.total)
         activityDriver?.update(done: done, total: task.total)
     }

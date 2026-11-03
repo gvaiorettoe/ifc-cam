@@ -94,12 +94,14 @@ struct ImportRollSheet: View {
                         .accessibilityIdentifier("import.seal")
                 }
             }
-            .alert("import.sealFailedTitle", isPresented: sealErrorPresented) {
+            .confirmationDialog("import.sealFailedTitle", isPresented: sealErrorPresented,
+                                titleVisibility: .visible) {
                 Button("common.done") {}
             } message: {
                 Text(sealError ?? "")
             }
-            .alert("import.inversionFailedTitle", isPresented: inversionErrorPresented) {
+            .confirmationDialog("import.inversionFailedTitle", isPresented: inversionErrorPresented,
+                                titleVisibility: .visible) {
                 Button("common.done") {}
             } message: {
                 Text(inversionError ?? "")

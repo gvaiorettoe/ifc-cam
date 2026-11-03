@@ -55,7 +55,7 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
     private let queue: MTLCommandQueue
     private let pipelineState: MTLComputePipelineState
 
-    // MARK: - shader 参数（Swift/Metal 两侧均为 4 字节字段顺序布局，32B）
+    // MARK: - shader 参数（Swift/Metal 两侧均为 4 字节字段顺序布局）
 
     struct GradeParams {
         var width: Int32 = 0
@@ -66,6 +66,8 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
         var grainStrength: Float = 0  // ≤0 = 不加颗粒
         var grainW: Int32 = 0
         var grainH: Int32 = 0
+        var inputStride: Int32 = 3    // RGB=3 / RGBA=4
+        var rowOffset: Int32 = 0
     }
 
     static let shaderSource = """
@@ -81,6 +83,8 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
         float grainStrength;
         int grainW;
         int grainH;
+        int inputStride;
+        int rowOffset;
     };
 
     inline float srgbToLinear(float x) {
@@ -116,9 +120,10 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
         device const float2* yWeight [[buffer(9)]],
         uint2 gid [[thread_position_in_grid]])
     {
-        if (gid.x >= (uint)params.width || gid.y >= (uint)params.height) return;
-        const uint p = gid.y * (uint)params.width + gid.x;
-        const uint base = p * 3u;
+        const uint row = gid.y + (uint)params.rowOffset;
+        if (gid.x >= (uint)params.width || row >= (uint)params.height) return;
+        const uint p = row * (uint)params.width + gid.x;
+        const uint base = p * (uint)params.inputStride;
         float3 v = float3(float(input[base]), float(input[base + 1u]), float(input[base + 2u])) / 255.0f;
 
         if (params.ev != 0.0f) {
@@ -167,8 +172,8 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
         if (params.grainStrength > 0.0f) {
             const int2 xo = xOffset[gid.x];
             const float2 xw = xWeight[gid.x];
-            const int2 yo = yOffset[gid.y];
-            const float2 yw = yWeight[gid.y];
+            const int2 yo = yOffset[row];
+            const float2 yw = yWeight[row];
             const float n01 = yw.x * (xw.x * noiseGrid[(uint)(yo.x) * (uint)params.grainW + (uint)(xo.x)]
                                     + xw.y * noiseGrid[(uint)(yo.x) * (uint)params.grainW + (uint)(xo.y)])
                             + yw.y * (xw.x * noiseGrid[(uint)(yo.y) * (uint)params.grainW + (uint)(xo.x)]
@@ -204,18 +209,39 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
         self.queue = queue
     }
 
-    /// 融合调色一次出片。
-    /// - Parameters:
-    ///   - ev：拍摄/渲染 EV 与配方 evBias 之和（0 = 直通）。
-    ///   - curve：响应曲线控制点（≥2 个，x 单调递增；恒等曲线传 [(0,0),(1,1)]）。
-    ///   - lut：nil = 无 LUT 直通。
-    ///   - grainStrength/grainSize/seed：颗粒参数；strength ≤ 0 不加颗粒。
-    /// - Returns: uint8 RGBA（量化语义与 FloatImage.quantizedRGB8 一致：clip → ×255 → 截断）。
+    // MetalPetal 的缓冲复用原则：大尺寸输入／输出按容量缓存，只更新本次像素内容。
+    // 参考：https://github.com/MetalPetal/MetalPetal
+    private let renderLock = NSLock()
+    private var inputBuffer: MTLBuffer?
+    private var outputBuffer: MTLBuffer?
+
+    /// RGB 输入兼容入口（CPU／GPU 基准测试与小图 QC）。
     func render(width: Int, height: Int, rgb8: [UInt8],
                 ev: Float, curve: [SIMD2<Float>], lut: LUT3D?,
                 grainStrength: Float, grainSize: Int, seed: UInt64) throws -> [UInt8] {
         precondition(rgb8.count == width * height * 3)
+        return try render(input: rgb8, channels: 3, width: width, height: height,
+                          ev: ev, curve: curve, lut: lut,
+                          grainStrength: grainStrength, grainSize: grainSize, seed: seed)
+    }
+
+    /// RGBA 生产入口：直接消费 ImageCodec.decodeRGBA8，不再额外拆出一份 RGB。
+    func renderRGBA8(width: Int, height: Int, rgba8: [UInt8],
+                     ev: Float, curve: [SIMD2<Float>], lut: LUT3D?,
+                     grainStrength: Float, grainSize: Int, seed: UInt64) throws -> [UInt8] {
+        precondition(rgba8.count == width * height * 4)
+        return try render(input: rgba8, channels: 4, width: width, height: height,
+                          ev: ev, curve: curve, lut: lut,
+                          grainStrength: grainStrength, grainSize: grainSize, seed: seed)
+    }
+
+    /// 融合调色一次出片；同一 renderer 的调用串行，避免共享缓冲被并发覆盖。
+    private func render(input: [UInt8], channels: Int, width: Int, height: Int,
+                        ev: Float, curve: [SIMD2<Float>], lut: LUT3D?,
+                        grainStrength: Float, grainSize: Int, seed: UInt64) throws -> [UInt8] {
         precondition(curve.count >= 2)
+        renderLock.lock()
+        defer { renderLock.unlock() }
 
         // 颗粒噪声格与双线性系数（PIL 语义，CPU 预生成；格很小，成本可忽略）
         var params = GradeParams()
@@ -223,6 +249,7 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
         params.height = Int32(height)
         params.ev = ev
         params.grainStrength = grainStrength
+        params.inputStride = Int32(channels)
         var noiseGrid: [Float] = []
         var xOff = [SIMD2<Int32>]()
         var xW = [SIMD2<Float>]()
@@ -268,8 +295,15 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
         let yWBytes = yW.isEmpty ? [SIMD2<Float>(0, 0)] : yW
 
         let pixelCount = width * height
-        guard let inputBuffer = device.makeBuffer(bytes: rgb8, length: pixelCount * 3, options: .storageModeShared),
-              let outputBuffer = device.makeBuffer(length: pixelCount * 4, options: .storageModeShared),
+        let inputLength = pixelCount * channels
+        let outputLength = pixelCount * 4
+        if inputBuffer == nil || inputBuffer!.length < inputLength {
+            inputBuffer = device.makeBuffer(length: inputLength, options: .storageModeShared)
+        }
+        if outputBuffer == nil || outputBuffer!.length < outputLength {
+            outputBuffer = device.makeBuffer(length: outputLength, options: .storageModeShared)
+        }
+        guard let inputBuffer, let outputBuffer,
               let lutBuffer = device.makeBuffer(bytes: lutBytes,
                                                 length: lutBytes.count * MemoryLayout<Float>.stride,
                                                 options: .storageModeShared),
@@ -290,33 +324,59 @@ nonisolated final class MetalGradeRenderer: @unchecked Sendable {
                                                  options: .storageModeShared),
               let yWBuffer = device.makeBuffer(bytes: yWBytes,
                                                length: yWBytes.count * MemoryLayout<SIMD2<Float>>.stride,
-                                               options: .storageModeShared),
-              let commandBuffer = queue.makeCommandBuffer(),
-              let encoder = commandBuffer.makeComputeCommandEncoder()
+                                               options: .storageModeShared)
         else { throw MetalGradeError.commandFailed }
 
-        encoder.setComputePipelineState(pipelineState)
-        encoder.setBuffer(inputBuffer, offset: 0, index: 0)
-        encoder.setBuffer(outputBuffer, offset: 0, index: 1)
-        encoder.setBytes(&params, length: MemoryLayout<GradeParams>.stride, index: 2)
-        encoder.setBuffer(lutBuffer, offset: 0, index: 3)
-        encoder.setBuffer(curveBuffer, offset: 0, index: 4)
-        encoder.setBuffer(noiseBuffer, offset: 0, index: 5)
-        encoder.setBuffer(xOffBuffer, offset: 0, index: 6)
-        encoder.setBuffer(xWBuffer, offset: 0, index: 7)
-        encoder.setBuffer(yOffBuffer, offset: 0, index: 8)
-        encoder.setBuffer(yWBuffer, offset: 0, index: 9)
+        input.withUnsafeBytes { bytes in
+            memcpy(inputBuffer.contents(), bytes.baseAddress!, inputLength)
+        }
         let group = MTLSize(width: 16,
                             height: max(1, min(16, pipelineState.maxTotalThreadsPerThreadgroup / 16)),
                             depth: 1)
-        encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1),
-                                threadsPerThreadgroup: group)
-        encoder.endEncoding()
-        commandBuffer.commit()
-        commandBuffer.waitUntilCompleted()
-        guard commandBuffer.status == .completed else { throw MetalGradeError.commandFailed }
+        // Split large photos into short GPU submissions. A single 24MP command
+        // monopolized the shared GPU and made the entire phone appear frozen.
+        // MPS also recommends batching work while avoiding one long GPU wait:
+        // https://github.com/mstg/iOS-full-sdk/blob/master/iPhoneOS9.3.sdk/System/Library/Frameworks/MetalPerformanceShaders.framework/Headers/MetalPerformanceShaders.h
+        let rowsPerBatch = 256
+        for row in stride(from: 0, to: height, by: rowsPerBatch) {
+            // iPhone background tasks cannot submit Metal GPU work. Stop at a
+            // command boundary; the developing processor retries on CPU.
+            // https://developer.apple.com/forums/thread/797538
+            guard DevelopWorkloadPolicy.shared.isForeground else {
+                throw DevelopGPUDeferredToCPU()
+            }
+            params.rowOffset = Int32(row)
+            guard let commandBuffer = queue.makeCommandBuffer(),
+                  let encoder = commandBuffer.makeComputeCommandEncoder()
+            else { throw MetalGradeError.commandFailed }
+            encoder.setComputePipelineState(pipelineState)
+            encoder.setBuffer(inputBuffer, offset: 0, index: 0)
+            encoder.setBuffer(outputBuffer, offset: 0, index: 1)
+            encoder.setBytes(&params, length: MemoryLayout<GradeParams>.stride, index: 2)
+            encoder.setBuffer(lutBuffer, offset: 0, index: 3)
+            encoder.setBuffer(curveBuffer, offset: 0, index: 4)
+            encoder.setBuffer(noiseBuffer, offset: 0, index: 5)
+            encoder.setBuffer(xOffBuffer, offset: 0, index: 6)
+            encoder.setBuffer(xWBuffer, offset: 0, index: 7)
+            encoder.setBuffer(yOffBuffer, offset: 0, index: 8)
+            encoder.setBuffer(yWBuffer, offset: 0, index: 9)
+            encoder.dispatchThreads(MTLSize(width: width, height: min(rowsPerBatch, height - row), depth: 1),
+                                    threadsPerThreadgroup: group)
+            encoder.endEncoding()
+            commandBuffer.commit()
+            commandBuffer.waitUntilCompleted()
+            guard commandBuffer.status == .completed else {
+                if !DevelopWorkloadPolicy.shared.isForeground {
+                    throw DevelopGPUDeferredToCPU()
+                }
+                throw MetalGradeError.commandFailed
+            }
+            // A short gap leaves display and system work room without the old
+            // 6 ms delay after every 256 rows.
+            if height > rowsPerBatch { Thread.sleep(forTimeInterval: 0.001) }
+        }
 
-        let out = outputBuffer.contents().bindMemory(to: UInt8.self, capacity: pixelCount * 4)
-        return Array(UnsafeBufferPointer(start: out, count: pixelCount * 4))
+        let out = outputBuffer.contents().bindMemory(to: UInt8.self, capacity: outputLength)
+        return Array(UnsafeBufferPointer(start: out, count: outputLength))
     }
 }

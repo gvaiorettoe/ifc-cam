@@ -66,7 +66,8 @@ struct RollExportSheet: View {
             }
         }
         .task { computeLiveAvailability() }
-        .alert("export.failed", isPresented: errorPresented) {
+        .confirmationDialog("export.failed", isPresented: errorPresented,
+                            titleVisibility: .visible) {
             Button("common.done") {}
         } message: {
             Text(errorMessage ?? "")

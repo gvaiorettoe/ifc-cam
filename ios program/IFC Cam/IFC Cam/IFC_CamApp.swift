@@ -71,6 +71,7 @@ struct IFC_CamApp: App {
                 .preferredColorScheme(settings.theme.colorScheme)
                 .tint(settings.accent.color)
                 .task {
+                    DevelopWorkloadPolicy.shared.setForeground(scenePhase == .active)
                     guard let center = library.developCenter else { return }
                     DevelopBackgroundController.shared.onBackgroundWake = { sink in
                         await center.pumpFromBackground(progressSink: sink)
@@ -78,6 +79,7 @@ struct IFC_CamApp: App {
                     center.recoverAndPumpOnLaunch()
                 }
                 .onChange(of: scenePhase) { _, phase in
+                    DevelopWorkloadPolicy.shared.setForeground(phase == .active)
                     if phase == .background {
                         library.developCenter?.appEnteredBackground()
                     }

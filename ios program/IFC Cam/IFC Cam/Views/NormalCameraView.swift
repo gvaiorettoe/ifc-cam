@@ -61,7 +61,7 @@ struct NormalCameraView: View {
         .tint(Color.primary)
         // Camera Control / Action Button（iOS 18+ SwiftUI 修饰符，低版本自动无操作）。
         // 机身 Camera Control 分别提供变焦与明确的前后摄选项。
-        .ifcOnCameraCapture { Task { await shoot() } }
+        .ifcOnCameraCapture { tapShutter() }
         .navigationTitle("home.modeNormal")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(HomePalette.background, for: .navigationBar)
@@ -152,21 +152,25 @@ struct NormalCameraView: View {
                 }
                 .disabled(camera.isSwitchingCamera || isCapturing)
             }
+            if filmSim == nil {
             Button {
                 settings.normalLiveOn.toggle()
             } label: {
-                Text("camera.live")
+                // 直接使用 Apple 的 Live Photo 系统符号，不复制/改造截图图形。
+                // https://developer.apple.com/design/human-interface-guidelines/sf-symbols
+                Image(systemName: settings.normalLiveOn ? "livephoto" : "livephoto.slash")
+                    .font(.system(size: 22, weight: .regular))
                     .foregroundStyle(settings.normalLiveOn ? Color.primary : Color.secondary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(CameraGlassBackground(Capsule(), emphasized: settings.normalLiveOn))
-                    .frame(minHeight: 44)
-                    .contentShape(Capsule())
+                    .frame(width: 34, height: 34)
+                    .background(CameraGlassBackground(Circle(), emphasized: settings.normalLiveOn))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .fixedSize()
             .accessibilityLabel("camera.live")
+            .accessibilityIdentifier("camera.liveToggle")
             .accessibilityAddTraits(settings.normalLiveOn ? .isSelected : [])
+            }
         }
         .padding(.horizontal)
         .padding(.vertical, 6)
@@ -283,7 +287,7 @@ struct NormalCameraView: View {
                         zoomPills(capability)
                     }
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 18)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }
@@ -368,6 +372,8 @@ struct NormalCameraView: View {
                 previewRenderer = renderer
                 attachPreviewHandler()
                 filmSim = stock
+                // Live Photo is available only without a loaded film simulation.
+                settings.normalLiveOn = false
                 previewError = nil
                 settings.normalFilmSimID = stock.id
                 if userInitiated { IFCHaptics.selection(enabled: settings.haptics) }
@@ -450,7 +456,7 @@ struct NormalCameraView: View {
 
             Spacer()
 
-            Button { Task { await shoot() } } label: {
+            Button(action: tapShutter) {
                 ZStack {
                     Circle()
                         .strokeBorder(.white, lineWidth: 4)
@@ -464,6 +470,7 @@ struct NormalCameraView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("camera.shutter")
+            .accessibilityValue(savedPulse ? Text("camera.shutterPressed") : Text(""))
             .accessibilityIdentifier("camera.shutter")
             .disabled(isCapturing || library.errorMessage != nil)
 
@@ -507,6 +514,24 @@ struct NormalCameraView: View {
         hasPendingFilmSelection = false
     }
 
+    private func tapShutter() {
+        guard !isCapturing, library.errorMessage == nil else { return }
+        Task {
+            await FilmShutterSequence.perform(feedback: {
+                withAnimation(.easeInOut(duration: 0.12)) {
+                    savedPulse = true
+                }
+                IFCHaptics.light(enabled: settings.haptics)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    savedPulse = false
+                }
+            }, capture: {
+                await shoot()
+            })
+        }
+    }
+
     private func shoot() async {
         guard !isCapturing else { return }
         isCapturing = true
@@ -516,7 +541,7 @@ struct NormalCameraView: View {
         let pendingTwin = router.pendingTwinPhotoID
         let halfMode = settings.normalHalfMode || pendingTwin != nil
         defer { isCapturing = false }
-        guard let captured = await camera.capturePhoto(livePhoto: settings.normalLiveOn) else {
+        guard let captured = await camera.capturePhoto(livePhoto: settings.normalLiveOn && filmSim == nil) else {
             captureError = String(localized: "camera.captureNotReady")
             return
         }
@@ -557,18 +582,11 @@ struct NormalCameraView: View {
         }
         // 定位被拒中文引导：本张无位置（记录开启但系统拒绝授权）时提示；授权恢复后自动消失
         locationDeniedHint = settings.recordLocation && (locationCenter?.authorizationDenied ?? false)
-        IFCHaptics.light(enabled: settings.haptics)
         if let firstTwin {
             router.pendingTwinPhotoID = nil
             router.path.append(AppRoute.normalTwin(photoID: firstTwin.id))
         } else if halfMode {
             router.path.append(AppRoute.normalTwin(photoID: record.id))
-        } else {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                savedPulse = true
-            } completion: {
-                savedPulse = false
-            }
         }
     }
 }

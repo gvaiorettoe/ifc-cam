@@ -129,6 +129,103 @@ struct DevelopRecoveryTests {
         #expect(try stores.rollStore.developTask(taskID)?.status == "done")
     }
 
+    private final class MainActorProbe: @unchecked Sendable {
+        private let lock = NSLock()
+        private var responsive = false
+
+        func markResponsive() {
+            lock.lock()
+            responsive = true
+            lock.unlock()
+        }
+
+        var isResponsive: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return responsive
+        }
+    }
+
+    /// 在非 MainActor 上下文创建阻塞处理器，避免测试闭包继承主 Actor 后制造假死锁。
+    /// 只阻塞首次调用，便于验证在途预渲染完成后正式任务可以继续。
+    private final class BlockingProcessor: @unchecked Sendable {
+        let entered = DispatchSemaphore(value: 0)
+        private let released = DispatchSemaphore(value: 0)
+        private let lock = NSLock()
+        private var callCount = 0
+        private var recordedCalls: [Int] = []
+        struct Timeout: Error {}
+
+        var calls: [Int] {
+            lock.lock()
+            defer { lock.unlock() }
+            return recordedCalls
+        }
+
+        nonisolated func processor() -> DevelopRunner.Processor {
+            { _, frame, _ in
+                self.lock.lock()
+                self.callCount += 1
+                self.recordedCalls.append(frame.seq)
+                let shouldBlock = self.callCount == 1
+                self.lock.unlock()
+                if shouldBlock {
+                    self.entered.signal()
+                    guard self.released.wait(timeout: .now() + 5) == .success else {
+                        throw Timeout()
+                    }
+                }
+                return RenderOutput(
+                    data: try TestImageFactory.makeHEIF(index: frame.seq),
+                    degraded: false,
+                    qcReasons: []
+                )
+            }
+        }
+
+        nonisolated func release() {
+            released.signal()
+        }
+    }
+
+    @MainActor
+    @Test("渲染同步阻塞时 MainActor 仍能处理界面任务", .timeLimit(.minutes(1)))
+    func pumpKeepsMainActorResponsive() async throws {
+        let stores = try makeStores()
+        defer { cleanup(stores) }
+        let rollID = try makeFullRoll(stores, capacity: 1)
+        let blocking = BlockingProcessor()
+        defer { blocking.release() }
+        let runner = DevelopRunner(
+            rollStore: stores.rollStore,
+            photoStore: stores.photoStore,
+            processor: blocking.processor()
+        )
+        _ = try runner.enqueueDevelop(rollID: rollID)
+        let pumping = Task { try await runner.pump() }
+
+        var processorDidEnter = false
+        for _ in 0..<200 {
+            if blocking.entered.wait(timeout: .now()) == .success {
+                processorDidEnter = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(processorDidEnter)
+
+        let probe = MainActorProbe()
+        let interfaceTask = Task { @MainActor in probe.markResponsive() }
+        for _ in 0..<200 where !probe.isResponsive {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(probe.isResponsive, "渲染未释放前，主 Actor 应已执行界面任务")
+
+        blocking.release()
+        await interfaceTask.value
+        try await pumping.value
+    }
+
     // MARK: - ② 第 5 张前强杀 → 断点续冲
 
     @Test("处理到第 5 张时强杀：done_count=4 落库，换新实例续跑只新渲染 8 张且不动已渲染帧")
@@ -298,5 +395,104 @@ struct DevelopRecoveryTests {
         let doneID = try stores.rollStore.createDevelopTask(DevelopTask(rollID: rollID, total: 1))
         try stores.rollStore.completeTaskAndRoll(taskID: doneID, rollID: rollID)
         #expect(try stores.rollStore.unfinishedDevelopTasks().isEmpty)
+    }
+
+    // MARK: - ⑥ 拍后预渲染与正式冲洗复用
+
+    @Test("预渲染不创建任务；正式冲洗按真实画格计数并只补未渲染帧")
+    func preRenderIsReusedByDevelop() async throws {
+        let stores = try makeStores()
+        defer { cleanup(stores) }
+        let rollID = try makeFullRoll(stores, capacity: 3)
+        let counter = CountingProcessor()
+        let runner = DevelopRunner(rollStore: stores.rollStore, photoStore: stores.photoStore,
+                                   processor: processor(counter))
+        let frames = try stores.rollStore.frames(rollID: rollID)
+        runner.enqueuePreRender(frameID: frames[0].id!)
+        runner.enqueuePreRender(frameID: frames[1].id!)
+        runner.enqueuePreRender(frameID: frames[0].id!)  // 去重
+        try await runner.pump()
+
+        #expect(counter.calls == [1, 2])
+        #expect(try stores.rollStore.roll(rollID)?.status == "shooting")
+        #expect(try stores.rollStore.unfinishedDevelopTasks().isEmpty)
+        #expect(try stores.rollStore.frames(rollID: rollID).prefix(2).allSatisfy {
+            $0.renderStatus == "rendered" && $0.renderedPath != nil
+        })
+
+        let taskID = try #require(try runner.enqueueDevelop(rollID: rollID))
+        #expect(try stores.rollStore.developTask(taskID)?.doneCount == 2)
+        try await runner.pump()
+
+        #expect(counter.calls == [1, 2, 3], "预渲染画格不得再次进入处理器")
+        #expect(runner.lastPumpStats.rendered == 1)
+        #expect(runner.lastPumpStats.skipped == 2)
+        let task = try #require(try stores.rollStore.developTask(taskID))
+        #expect(task.status == "done" && task.doneCount == 3 && task.failedCount == 0)
+    }
+
+    @Test("漏光命中已预渲染画格：封卷失效旧片并重新渲染")
+    func lightLeakInvalidatesPreRender() async throws {
+        let stores = try makeStores()
+        defer { cleanup(stores) }
+        let rollID = try makeFullRoll(stores, capacity: 1)
+        let counter = CountingProcessor()
+        let runner = DevelopRunner(rollStore: stores.rollStore, photoStore: stores.photoStore,
+                                   processor: processor(counter))
+        let frameID = try #require(try stores.rollStore.frames(rollID: rollID).first?.id)
+        runner.enqueuePreRender(frameID: frameID)
+        try await runner.pump()
+        let oldPath = try #require(try stores.rollStore.frame(frameID)?.renderedPath)
+
+        var roll = try #require(try stores.rollStore.roll(rollID))
+        roll.lightLeakSeq = 1
+        try stores.rollStore.updateRoll(roll)
+        _ = try runner.enqueueDevelop(rollID: rollID)
+        #expect(try stores.rollStore.frame(frameID)?.renderStatus == "pending")
+        #expect(try stores.rollStore.frame(frameID)?.renderedPath == nil)
+        #expect(!FileManager.default.fileExists(
+            atPath: stores.rollStore.renderedDirectory.appendingPathComponent(oldPath).path))
+
+        try await runner.pump()
+        #expect(counter.calls == [1, 1])
+        #expect(try stores.rollStore.frame(frameID)?.renderStatus == "rendered")
+    }
+
+    @Test("在途预渲染遇到封卷：旧结果被拒绝，正式任务接管并完成", .timeLimit(.minutes(1)))
+    func sealingDuringPreRenderLetsDevelopTakeOver() async throws {
+        let stores = try makeStores()
+        defer { cleanup(stores) }
+        let rollID = try makeFullRoll(stores, capacity: 1)
+        let blocking = BlockingProcessor()
+        defer { blocking.release() }
+        let runner = DevelopRunner(
+            rollStore: stores.rollStore,
+            photoStore: stores.photoStore,
+            processor: blocking.processor()
+        )
+        let frameID = try #require(try stores.rollStore.frames(rollID: rollID).first?.id)
+        runner.enqueuePreRender(frameID: frameID)
+        let preRendering = Task { try await runner.pump() }
+
+        var processorDidEnter = false
+        for _ in 0..<200 {
+            if blocking.entered.wait(timeout: .now()) == .success {
+                processorDidEnter = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(processorDidEnter)
+
+        let taskID = try #require(try runner.enqueueDevelop(rollID: rollID))
+        let developing = Task { try await runner.pump() }
+        blocking.release()
+        try await preRendering.value
+        try await developing.value
+
+        #expect(blocking.calls == [1, 1], "在途旧片作废后，正式任务应重新渲染一次")
+        #expect(try stores.rollStore.frame(frameID)?.renderStatus == "rendered")
+        #expect(try stores.rollStore.developTask(taskID)?.status == "done")
+        #expect(try stores.rollStore.roll(rollID)?.status == "developed")
     }
 }

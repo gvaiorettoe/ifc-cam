@@ -50,15 +50,21 @@ final class ShelfInteractionUITests: XCTestCase {
         assertRoll("Shelf 16", isAt: targetFrame)
         XCTAssertTrue(app.navigationBars["Rolls"].exists)
 
-        roll(named: "Shelf 16").press(forDuration: 1.2)
+        // 删除左侧卷，右侧卷才应补到它的位置；同时核对提示与实际目标一致。
+        let deletedSlotFrame = roll(named: "Shelf 17").frame
+        roll(named: "Shelf 17").press(forDuration: 1.2)
         let delete = app.buttons["shelf.deleteRoll"]
         XCTAssertTrue(delete.waitForExistence(timeout: 3))
         delete.tap()
         XCTAssertTrue(app.buttons["shelf.deleteConfirm"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts[
-            "The frames, finals, and originals of “Shelf 16” will be permanently deleted."
-        ].exists)
-        XCTAssertTrue(roll(named: "Shelf 16").exists)
+        XCTAssertTrue(app.sheets.buttons["shelf.deleteConfirm"].exists)
+        XCTAssertFalse(app.popovers.buttons["shelf.deleteConfirm"].exists)
+        XCTAssertTrue(app.staticTexts["Delete “Shelf 17”?"].exists)
+        XCTAssertTrue(roll(named: "Shelf 17").exists)
+
+        app.buttons["shelf.deleteConfirm"].firstMatch.tap()
+        XCTAssertTrue(roll(named: "Shelf 17").waitForNonExistence(timeout: 4))
+        assertRoll("Shelf 16", isAt: deletedSlotFrame)
     }
 
     private func roll(named name: String) -> XCUIElement {

@@ -8,6 +8,10 @@ struct NormalPhotoImage: View {
     /// true 时显示全分辨率最终成片（CPU 参考管线落盘文件），用于深度放大。
     var useFinal: Bool = false
 
+    /// 半格预览用同一张已解码的图片为留白染色。
+    var frostedMargins: Bool = false
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(NormalPhotoLibrary.self) private var library
     @State private var image: UIImage?
     @State private var didFail = false
@@ -15,9 +19,27 @@ struct NormalPhotoImage: View {
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: contentMode)
+                let photo = Image(uiImage: image).resizable()
+                if frostedMargins {
+                    photo.aspectRatio(contentMode: contentMode)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background {
+                            if !reduceTransparency {
+                                // 系统材质叠在照片底色上，参考 https://github.com/JanGorman/Agrume
+                                GeometryReader { proxy in
+                                    photo.scaledToFill()
+                                        .frame(width: proxy.size.width, height: proxy.size.height)
+                                        .clipped()
+                                        .saturation(0.55)
+                                        .blur(radius: 22, opaque: true)
+                                        .overlay { Rectangle().fill(.regularMaterial) }
+                                }
+                                .accessibilityHidden(true)
+                            }
+                        }
+                } else {
+                    photo.aspectRatio(contentMode: contentMode)
+                }
             } else {
                 Rectangle()
                     .fill(Color(.tertiarySystemFill))
