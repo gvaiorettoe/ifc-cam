@@ -22,11 +22,21 @@ final class NormalPhotoLibrary {
             .appendingPathComponent("normal-captures", isDirectory: true)
         do {
             let store = try PhotoStore(directory: root)
-            _ = try store.recover()
+            // 启动对账与到期清理只是收尾：失败留日志、下次启动再试，
+            // 不能因此让整个相册在本次启动不可用（快门也会随之禁用）。
+            do {
+                _ = try store.recover()
+            } catch {
+                print("[NormalPhotoLibrary] startup recovery failed: \(error)")
+            }
             let cutoff = Date().addingTimeInterval(-30 * 24 * 60 * 60)
             let expiredIDs = Set(try store.recentlyDeletedPhotos()
                 .filter { ($0.deletedAt ?? .distantFuture) <= cutoff }.map(\.id))
-            _ = try store.purgeExpiredDeleted()
+            do {
+                _ = try store.purgeExpiredDeleted()
+            } catch {
+                print("[NormalPhotoLibrary] expired-deletion purge failed: \(error)")
+            }
             let finalDir = root.appendingPathComponent("rendered-final", isDirectory: true)
             if let names = try? FileManager.default.contentsOfDirectory(atPath: finalDir.path) {
                 for name in names where expiredIDs.contains(where: { name.hasPrefix("\($0)__") }) {

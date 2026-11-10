@@ -430,6 +430,18 @@ struct ShelfView: View {
             deleteAction.accessibilityIdentifier = "shelf.deleteConfirm"
             dialog.addAction(deleteAction)
             dialog.addAction(UIAlertAction(title: String(localized: "common.cancel"), style: .cancel))
+            // iPad（含 Mac 上的 iPad App）把 .actionSheet 呈现为 popover，按 UIKit 要求须给锚点，
+            // 否则旧系统上会抛 Objective-C 异常闪退。只在 iPad 设置：iOS 26 起 iPhone 上设了锚点的
+            // actionSheet 也会改成锚定弹出，而这里要保持底部操作面板（ShelfInteractionUITests 校验）。
+            // 居中、无箭头的锚定写法同 SideStore PR #1525：https://github.com/SideStore/SideStore/pull/1525
+            if presenter.traitCollection.userInterfaceIdiom == .pad,
+               let popover = dialog.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX,
+                                            y: presenter.view.bounds.midY,
+                                            width: 0, height: 0)
+                popover.permittedArrowDirections = []
+            }
             presenter.present(dialog, animated: true)
         }
     }

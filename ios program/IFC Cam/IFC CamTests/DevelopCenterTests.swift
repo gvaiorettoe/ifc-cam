@@ -369,4 +369,15 @@ struct DevelopCenterTests {
         try await Task.sleep(for: .milliseconds(900))
         #expect(rig.counter.renderedSeqs.isEmpty)
     }
+
+    @Test("后台任务完成只上报一次：到期先报失败，被取消的工作收尾后不再重复上报")
+    func backgroundTaskReportsCompletionOnce() {
+        let completion = BackgroundTaskCompletion()
+        var reports: [Bool] = []
+        let fromExpiration = completion.report { reports.append(false) }
+        let fromWork = completion.report { reports.append(true) }   // 被取消的工作随后收尾
+        #expect(fromExpiration)
+        #expect(!fromWork)
+        #expect(reports == [false])
+    }
 }

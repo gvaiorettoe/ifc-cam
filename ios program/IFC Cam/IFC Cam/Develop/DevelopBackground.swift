@@ -94,18 +94,20 @@ final class DevelopBackgroundController: @unchecked Sendable {
     }
 
     private func handleProcessing(task: BGProcessingTask) {
+        let completion = BackgroundTaskCompletion()
         let work = Task {
             let ok = await (onBackgroundWake?(nil) ?? false)
-            task.setTaskCompleted(success: ok)
+            completion.report { task.setTaskCompleted(success: ok) }
         }
         task.expirationHandler = {
             work.cancel()
-            task.setTaskCompleted(success: false)
+            completion.report { task.setTaskCompleted(success: false) }
         }
     }
 
     @available(iOS 26.0, *)
     private func handleContinued(task: BGContinuedProcessingTask) {
+        let completion = BackgroundTaskCompletion()
         let work = Task {
             let sink: DevelopProgressSink = { done, total in
                 task.progress.totalUnitCount = Int64(max(total, 1))
@@ -116,11 +118,30 @@ final class DevelopBackgroundController: @unchecked Sendable {
                 )
             }
             let ok = await (onBackgroundWake?(sink) ?? false)
-            task.setTaskCompleted(success: ok)
+            completion.report { task.setTaskCompleted(success: ok) }
         }
         task.expirationHandler = {
             work.cancel()
-            task.setTaskCompleted(success: false)
+            completion.report { task.setTaskCompleted(success: false) }
         }
+    }
+}
+
+/// 每个后台任务只上报一次完成：到期时立刻上报失败；被取消的泵随后真正收尾返回，
+/// 其结果不再重复上报。到期回调在系统队列，工作收尾在主 Actor，故用锁而非 Actor 隔离。
+/// background-processing skill：success / failure / cancellation 各路径恰好上报一次。
+nonisolated final class BackgroundTaskCompletion: @unchecked Sendable {
+    private let lock = NSLock()
+    private var reported = false
+
+    /// 首次调用执行 body 并返回 true；之后的调用不执行、返回 false。
+    @discardableResult
+    func report(_ body: () -> Void) -> Bool {
+        lock.lock()
+        let isFirst = !reported
+        reported = true
+        lock.unlock()
+        if isFirst { body() }
+        return isFirst
     }
 }

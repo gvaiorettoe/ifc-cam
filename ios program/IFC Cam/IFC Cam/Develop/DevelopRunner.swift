@@ -171,6 +171,9 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
 
         do {
             while true {
+                // 取消（后台任务到期 / 调用方取消）在每轮开头生效：已提交的帧与任务进度保留，
+                // 任务停在 running，下次 pump 续跑。
+                try Task.checkCancellation()
                 // 每一轮先查持久化正式任务，再考虑预渲染。
                 if let task = try rollStore.unfinishedDevelopTasks().first {
                     statsLock.lock()
@@ -239,9 +242,14 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
             try rollStore.completeTaskAndRoll(taskID: taskID, rollID: roll.id!)
         } catch let kill as InjectedDevelopKill {
             throw kill  // 模拟 kill -9：任务停 running，落库进度保持，不收尾
-        } catch is CancellationError {
-            // 视图销毁等优雅取消：任务停 running，下次 pump 续跑
-            return
+        } catch let cancellation as CancellationError {
+            // 优雅取消：任务停 running、已提交帧保留，下次 pump 续跑。
+            // 必须上抛让 pump 退出：原先在此 return，pump 又取到同一个 running 任务，
+            // 而取消标志不会复位，于是空转死循环、反复改写任务行，isPumping 永不归零，
+            // 根视图的冲洗遮罩一直锁住界面（2026-11-10 审查用临时测试复现）。
+            // 后台任务到期时 expirationHandler 会取消这里的工作，要求进行中的工作尽快收尾：
+            // https://developer.apple.com/documentation/backgroundtasks/bgtask/expirationhandler
+            throw cancellation
         } catch {
             try rollStore.markTaskFailed(taskID, error: "\(error)")
         }
@@ -282,6 +290,8 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
             try phaseHook?(.afterFrameCommit(frameID: frameID))
         } catch let kill as InjectedDevelopKill {
             throw kill
+        } catch let cancellation as CancellationError where Task.isCancelled {
+            throw cancellation  // 取消让泵退出；本帧保持 pending
         } catch {
             // best-effort：保留 pending，不污染正式任务计数；正式冲洗会重新处理。
         }
@@ -320,6 +330,9 @@ nonisolated final class DevelopRunner: @unchecked Sendable {
             try phaseHook?(.afterFrameCommit(frameID: frame.id!))
         } catch let kill as InjectedDevelopKill {
             throw kill
+        } catch let cancellation as CancellationError where Task.isCancelled {
+            // 渲染被取消不是失败：本帧保持 pending、不计 failed，续跑时重渲。
+            throw cancellation
         } catch {
             // 真实帧失败（解码/渲染/落盘）：标 failed，继续下一帧
             try rollStore.commitFrameResult(

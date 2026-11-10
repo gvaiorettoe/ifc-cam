@@ -138,7 +138,8 @@ struct TimestampSemanticsTests {
         let f = DateFormatter()
         f.dateFormat = "yyyy:MM:dd HH:mm:ss"
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
+        // 无偏移的 EXIF 时间是拍摄地墙上时间，按本机时区理解（不当 UTC）
+        f.timeZone = .current
         #expect(roll.startedAt == f.date(from: "2019:11:20 08:00:00"))
 
         let frames = try rig.rollStore.frames(rollID: rollID)

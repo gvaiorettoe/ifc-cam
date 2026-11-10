@@ -48,7 +48,8 @@ struct ImportEngineTests {
     private enum FactoryError: Error { case creationFailed }
 
     /// 纯色 HEIF（16×12），可带 EXIF DateTimeOriginal（"yyyy:MM:dd HH:mm:ss"）。
-    private func makeHEIF(r: UInt8, g: UInt8, b: UInt8, dateTimeOriginal: String? = nil) throws -> Data {
+    private func makeHEIF(r: UInt8, g: UInt8, b: UInt8, dateTimeOriginal: String? = nil,
+                          offsetTimeOriginal: String? = nil) throws -> Data {
         let width = 16, height = 12
         var rgba = [UInt8](repeating: 255, count: width * height * 4)
         for p in 0..<(width * height) {
@@ -67,7 +68,9 @@ struct ImportEngineTests {
         else { throw FactoryError.creationFailed }
         var properties: [CFString: Any] = [:]
         if let dateTimeOriginal {
-            properties[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: dateTimeOriginal]
+            var exif: [CFString: Any] = [kCGImagePropertyExifDateTimeOriginal: dateTimeOriginal]
+            if let offsetTimeOriginal { exif[kCGImagePropertyExifOffsetTimeOriginal] = offsetTimeOriginal }
+            properties[kCGImagePropertyExifDictionary] = exif
         }
         CGImageDestinationAddImage(destination, image, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw FactoryError.creationFailed }
@@ -119,6 +122,38 @@ struct ImportEngineTests {
         let plain = try makeHEIF(r: 90, g: 90, b: 90)
         #expect(ImportEngine.exifDate(dated) != nil)
         #expect(ImportEngine.exifDate(plain) == nil)
+    }
+
+    @Test("EXIF 无时区偏移：DateTimeOriginal 按拍摄设备的本地墙上时间理解，不当 UTC")
+    func exifWallClockUsesDefaultTimeZone() throws {
+        let data = try makeHEIF(r: 90, g: 90, b: 90, dateTimeOriginal: "2026:10:20 20:00:00")
+        let shanghai = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let expected = try #require(ISO8601DateFormatter().date(from: "2026-10-20T12:00:00Z"))
+        #expect(ImportEngine.exifDate(data, defaultTimeZone: shanghai) == expected)
+    }
+
+    @Test("EXIF 带 OffsetTimeOriginal：按记录的偏移换算，优先于默认时区")
+    func exifOffsetWinsOverDefaultTimeZone() throws {
+        let data = try makeHEIF(r: 90, g: 90, b: 90, dateTimeOriginal: "2021:07:15 09:30:00",
+                                offsetTimeOriginal: "+05:30")
+        let shanghai = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let expected = try #require(ISO8601DateFormatter().date(from: "2021-07-15T04:00:00Z"))
+        #expect(ImportEngine.exifDate(data, defaultTimeZone: shanghai) == expected)
+    }
+
+    @Test("EXIF 偏移文本解析为固定偏移时区", arguments: [
+        ("+08:00", 8 * 3600),
+        ("-05:30", -(5 * 3600 + 30 * 60)),
+        ("+00:00", 0),
+    ])
+    func exifOffsetParsing(text: String, seconds: Int) {
+        #expect(ImportEngine.timeZone(exifOffset: text)?.secondsFromGMT() == seconds)
+    }
+
+    @Test("EXIF 偏移文本不合法时返回 nil（回落默认时区）",
+          arguments: ["", "+8", "08:00", "+08-00", "+24:00", "+0a:00", "  :  "])
+    func exifOffsetRejectsMalformed(text: String) {
+        #expect(ImportEngine.timeZone(exifOffset: text) == nil)
     }
 
     // MARK: - ② 可读后封卷
@@ -510,7 +545,8 @@ struct ImportEngineTests {
         let f = DateFormatter()
         f.dateFormat = "yyyy:MM:dd HH:mm:ss"
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
+        // 无偏移的 EXIF 时间按本机时区理解（ImportEngine.exifDate 默认 defaultTimeZone）
+        f.timeZone = .current
         #expect(roll.startedAt == f.date(from: "2019:11:20 08:00:00"))
     }
 }

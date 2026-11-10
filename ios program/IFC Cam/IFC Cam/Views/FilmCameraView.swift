@@ -100,10 +100,6 @@ private struct FocusScreenOverlay: View {
 }
 
 struct FilmCameraView: View {
-    private enum FlashMode: String {
-        case auto, on, off
-    }
-
     let rollID: Int64
 
     @Environment(RollLibrary.self) private var library
@@ -111,7 +107,7 @@ struct FilmCameraView: View {
     @Environment(AppRouter.self) private var router
     @StateObject private var camera = CameraController()
 
-    @State private var flash: FlashMode = .auto
+    @State private var flash: CameraFlashMode = .auto
     @State private var showDevelopConfirm = false
     @State private var showRewindConfirm = false
     @State private var showNeedAdvanceHint = false
@@ -206,8 +202,8 @@ struct FilmCameraView: View {
 
     private func topBar(_ roll: Roll) -> some View {
         HStack {
-            Button { cycleFlash() } label: {
-                Image(systemName: flashIcon)
+            Button { flash = flash.next } label: {
+                Image(systemName: flash.symbolName)
                     .frame(width: 34, height: 34)
                     .background(CameraGlassBackground(Circle()))
                     .frame(width: 44, height: 44)
@@ -230,22 +226,6 @@ struct FilmCameraView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 6)
-    }
-
-    private var flashIcon: String {
-        switch flash {
-        case .auto: "bolt.badge.automatic"
-        case .on: "bolt.fill"
-        case .off: "bolt.slash"
-        }
-    }
-
-    private func cycleFlash() {
-        switch flash {
-        case .auto: flash = .on
-        case .on: flash = .off
-        case .off: flash = .auto
-        }
     }
 
     /// 计数器「第 N 格·A/B ｜ 已拍 M 张」（张数与格位分开显示，技术修正 #8）。
@@ -514,7 +494,7 @@ struct FilmCameraView: View {
     /// 采集一张原片：真机走 CameraController；模拟器（无相机硬件）DEBUG 下回退确定性合成图，
     /// 让「拍 → 封卷 → 冲扫 → 拉卷」环路在模拟器与 UI 测试中可演。Release/真机绝不回退。
     private func capturePhoto(roll: Roll) async -> CapturedPhoto? {
-        if let real = await camera.capturePhoto() {
+        if let real = await camera.capturePhoto(flashMode: flash) {
             return real
         }
         #if DEBUG && targetEnvironment(simulator)

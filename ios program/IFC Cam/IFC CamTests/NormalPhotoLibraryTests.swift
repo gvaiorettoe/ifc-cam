@@ -8,6 +8,28 @@ import UniformTypeIdentifiers
 @Suite("普通模式真实快门持久化")
 @MainActor
 struct NormalPhotoLibraryTests {
+    @Test("实况视频写到一半被杀后重启：相册照常可用，残留 tmp 被清理")
+    func reopensAfterInterruptedLiveVideoWrite() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ifccam-interrupted-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let captured = CapturedPhoto(
+            data: try TestImageFactory.makeHEIF(index: 4),
+            orientation: 1,
+            width: Int32(TestImageFactory.width),
+            height: Int32(TestImageFactory.height))
+        let saved = try await NormalPhotoLibrary(directory: directory).save(captured, filmSimID: nil)
+        let leftover = directory.appendingPathComponent("tmp_\(UUID().uuidString).mov")
+        try Data([0x0F]).write(to: leftover)
+
+        let reopened = NormalPhotoLibrary(directory: directory)
+
+        #expect(reopened.errorMessage == nil)
+        #expect(reopened.photos.map(\.id) == [saved.id])
+        #expect(!FileManager.default.fileExists(atPath: leftover.path))
+    }
+
     @Test("最近删除跨重启可恢复，30 天到期才移除原图")
     func recentlyDeletedRetention() async throws {
         let directory = FileManager.default.temporaryDirectory

@@ -495,4 +495,93 @@ struct DevelopRecoveryTests {
         #expect(try stores.rollStore.developTask(taskID)?.status == "done")
         #expect(try stores.rollStore.roll(rollID)?.status == "developed")
     }
+
+    // MARK: - ⑥ 取消（后台任务到期 → expirationHandler 取消工作）
+
+    /// 门闩：首帧处理器在此等待测试发出取消；不响应取消，模拟不可中断的整帧渲染。
+    private actor Gate {
+        private var isOpen = false
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+
+        func wait() async {
+            guard !isOpen else { return }
+            await withCheckedContinuation { waiters.append($0) }
+        }
+
+        func open() {
+            isOpen = true
+            for waiter in waiters { waiter.resume() }
+            waiters.removeAll()
+        }
+    }
+
+    @Test("首帧渲染中取消：泵抛出取消并退出，任务留 running；续跑只补剩余帧",
+          .timeLimit(.minutes(1)))
+    func cancelledPumpExitsAndResumes() async throws {
+        let stores = try makeStores()
+        defer { cleanup(stores) }
+        let rollID = try makeFullRoll(stores, capacity: 4)
+        let counter = CountingProcessor()
+        let gate = Gate()
+        let (started, startedSignal) = AsyncStream<Void>.makeStream()
+        let runner = DevelopRunner(rollStore: stores.rollStore, photoStore: stores.photoStore) { _, frame, _ in
+            counter.record(frame.seq)
+            if frame.seq == 1 {
+                startedSignal.yield()
+                await gate.wait()
+            }
+            return RenderOutput(data: Data("rendered-\(frame.seq)".utf8), degraded: false, qcReasons: [])
+        }
+        let taskID = try #require(try runner.enqueueDevelop(rollID: rollID))
+
+        let work = Task { try await runner.pump() }
+        var signals = started.makeAsyncIterator()
+        _ = await signals.next()   // 首帧渲染中
+        work.cancel()
+        await gate.open()
+
+        // 修复前 pump 在此永不返回：反复取回同一个 running 任务空转（timeLimit 兜底）
+        let result = await work.result
+        #expect(throws: CancellationError.self) { try result.get() }
+
+        let task = try #require(try stores.rollStore.developTask(taskID))
+        #expect(task.status == "running")
+        #expect(task.doneCount == 1 && task.failedCount == 0)
+        let frames = try framesBySeq(stores, rollID: rollID)
+        #expect(frames[1]?.renderStatus == "rendered")
+        #expect([2, 3, 4].allSatisfy { frames[$0]?.renderStatus == "pending" })
+
+        try await runner.pump()
+        #expect(try stores.rollStore.developTask(taskID)?.status == "done")
+        #expect(try stores.rollStore.roll(rollID)?.status == "developed")
+        #expect(counter.calls == [1, 2, 3, 4], "已提交的首帧不应重渲")
+    }
+
+    @Test("可中断的渲染被取消：该帧保持 pending、不计 failed，任务留待续跑",
+          .timeLimit(.minutes(1)))
+    func cancelledRenderIsNotAFailure() async throws {
+        let stores = try makeStores()
+        defer { cleanup(stores) }
+        let rollID = try makeFullRoll(stores, capacity: 2)
+        let (started, startedSignal) = AsyncStream<Void>.makeStream()
+        let runner = DevelopRunner(rollStore: stores.rollStore, photoStore: stores.photoStore) { _, frame, _ in
+            startedSignal.yield()
+            try await Task.sleep(for: .seconds(30))   // 取消即抛 CancellationError
+            return RenderOutput(data: Data("rendered-\(frame.seq)".utf8), degraded: false, qcReasons: [])
+        }
+        let taskID = try #require(try runner.enqueueDevelop(rollID: rollID))
+
+        let work = Task { try await runner.pump() }
+        var signals = started.makeAsyncIterator()
+        _ = await signals.next()
+        work.cancel()
+
+        let result = await work.result
+        #expect(throws: CancellationError.self) { try result.get() }
+        let task = try #require(try stores.rollStore.developTask(taskID))
+        #expect(task.status == "running")
+        #expect(task.doneCount == 0 && task.failedCount == 0)
+        let frames = try framesBySeq(stores, rollID: rollID)
+        #expect(frames.values.allSatisfy { $0.renderStatus == "pending" && $0.qcReasons == nil })
+    }
 }

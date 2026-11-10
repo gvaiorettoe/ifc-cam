@@ -13,15 +13,11 @@ import AVKit
 import SwiftUI
 
 struct NormalCameraView: View {
-    private enum FlashMode: String {
-        case auto, on, off
-    }
-
     @Environment(NormalPhotoLibrary.self) private var library
     @Environment(AppSettings.self) private var settings
     @Environment(AppRouter.self) private var router
     @StateObject private var camera = CameraController()
-    @State private var flash: FlashMode = .auto
+    @State private var flash: CameraFlashMode = .auto
     @State private var filmSim: FilmStock?
     @State private var previewRenderer: MetalPreviewRenderer?
     @State private var previewError: String?
@@ -127,8 +123,8 @@ struct NormalCameraView: View {
 
     private var topBar: some View {
         HStack {
-            Button { cycleFlash() } label: {
-                Label(flashTitle, systemImage: flashIcon)
+            Button { flash = flash.next } label: {
+                Label(flashTitle, systemImage: flash.symbolName)
                     .labelStyle(.iconOnly)
                     .frame(width: 34, height: 34)
                     .background(CameraGlassBackground(Circle()))
@@ -181,22 +177,6 @@ struct NormalCameraView: View {
         case .auto: "camera.flashAuto"
         case .on: "camera.flashOn"
         case .off: "camera.flashOff"
-        }
-    }
-
-    private var flashIcon: String {
-        switch flash {
-        case .auto: "bolt.badge.automatic"
-        case .on: "bolt.fill"
-        case .off: "bolt.slash"
-        }
-    }
-
-    private func cycleFlash() {
-        switch flash {
-        case .auto: flash = .on
-        case .on: flash = .off
-        case .off: flash = .auto
         }
     }
 
@@ -541,7 +521,8 @@ struct NormalCameraView: View {
         let pendingTwin = router.pendingTwinPhotoID
         let halfMode = settings.normalHalfMode || pendingTwin != nil
         defer { isCapturing = false }
-        guard let captured = await camera.capturePhoto(livePhoto: settings.normalLiveOn && filmSim == nil) else {
+        guard let captured = await camera.capturePhoto(livePhoto: settings.normalLiveOn && filmSim == nil,
+                                                       flashMode: flash) else {
             captureError = String(localized: "camera.captureNotReady")
             return
         }

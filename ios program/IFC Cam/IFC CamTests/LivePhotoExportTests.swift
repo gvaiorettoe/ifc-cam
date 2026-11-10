@@ -188,6 +188,26 @@ struct LivePhotoExportTests {
         #expect(try store.count() == 0)
     }
 
+    @Test("配对视频写到一半被杀（残留 tmp_<id>.mov）：recover 不抛错，只清 tmp、不动正常实况")
+    func recoverAfterInterruptedLiveVideoWrite() throws {
+        let (root, store) = try makeStore()
+        defer { cleanup(root) }
+        let kept = try store.savePhoto(data: TestImageFactory.makeHEIF(index: 5), liveVideoData: Data([0x0D]))
+        // savePhoto 第一步：配对视频先写 tmp_<id>.mov，改名前进程被杀
+        let leftover = store.directory.appendingPathComponent("tmp_\(UUID().uuidString).mov")
+        try Data([0x0E]).write(to: leftover)
+
+        let report = try store.recover()
+
+        #expect(report.removedTmpFiles == 1)
+        #expect(report.orphanFiles == 0)
+        #expect(!FileManager.default.fileExists(atPath: leftover.path))
+        let reloaded = try #require(try store.photo(id: kept.id))
+        #expect(reloaded.liveVideoName == kept.liveVideoName)
+        let videoURL = try #require(store.liveVideoURL(for: reloaded))
+        #expect(FileManager.default.fileExists(atPath: videoURL.path))
+    }
+
     @Test("系统相册轨：成对资源写入，albumID 透传；权限拒绝")
     func systemAlbumTrack() async throws {
         let library = FakeLiveLibrary()

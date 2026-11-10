@@ -120,6 +120,8 @@ final class SystemSpeechTranscriber: SpeechTranscribing {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var latestText = ""
+    /// 本识别器是否已把共享音频会话切到录音类别（只有切过才需要交还）。
+    private var holdsRecordingSession = false
 
     init(locale: Locale = .current) {
         recognizer = SFSpeechRecognizer(locale: locale)
@@ -145,15 +147,27 @@ final class SystemSpeechTranscriber: SpeechTranscribing {
         cancel()
         latestText = ""
 
+        do {
+            try activateRecordingSession()
+        } catch {
+            restorePlaybackSession()
+            throw error
+        }
         let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        // 输入不可用（通话占用、无麦克风）时格式为 0 Hz / 0 声道，装 tap 会抛异常闪退：
+        // 改为可恢复的失败，状态机保留已识别文字（同 expo-speech-recognition 的 audioInputIsBusy）。
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            restorePlaybackSession()
+            throw VoiceNoteError.audioInputUnavailable
+        }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         // 语音不进任何文件：缓冲只交给识别请求（决策 #31）
         self.engine = engine
         self.request = request
 
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
         }
@@ -175,14 +189,42 @@ final class SystemSpeechTranscriber: SpeechTranscribing {
             }
         }
 
-        engine.prepare()
-        try engine.start()
+        do {
+            engine.prepare()
+            try engine.start()
+        } catch {
+            cancel()   // 摘 tap、结束请求、交还录音会话
+            throw error
+        }
+    }
+
+    /// 录音前把共享音频会话切到可录音类别。App 平时为机械拟音设 .ambient（只放不录），
+    /// 该类别下 inputNode 没有可用输入格式，installTap 直接抛 Objective-C 异常闪退。
+    /// 类别/模式与 Apple「Recognizing speech in live audio」示例一致（.record + .measurement），
+    /// 先设会话再取 inputNode 的顺序同 expo-speech-recognition 的 setupAudioSession：
+    /// https://github.com/jamsch/expo-speech-recognition/blob/main/ios/ExpoSpeechRecognizer.swift
+    private func activateRecordingSession() throws {
+        holdsRecordingSession = true
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+        try session.setActive(true, options: .notifyOthersOnDeactivation)
+    }
+
+    /// 交还录音会话并恢复拟音用的 .ambient（与 FilmMechanicalSounds 一致：随静音键、可混音），
+    /// 让被压低的其他 App 音频恢复。
+    private func restorePlaybackSession() {
+        guard holdsRecordingSession else { return }
+        holdsRecordingSession = false
+        let session = AVAudioSession.sharedInstance()
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+        try? session.setCategory(.ambient, options: [.mixWithOthers])
     }
 
     func finish() async -> String {
         request?.endAudio()
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
+        restorePlaybackSession()
         // 等识别任务收尾一次（部分结果已在回调里逐次给出）
         try? await Task.sleep(for: .milliseconds(200))
         let text = latestText
@@ -201,11 +243,14 @@ final class SystemSpeechTranscriber: SpeechTranscribing {
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
         engine = nil
+        restorePlaybackSession()
     }
 }
 
 enum VoiceNoteError: Error, Equatable {
     case recognizerUnavailable
+    /// 音频输入不可用（通话占用或无麦克风）：按识别失败处理，保留已识别文字。
+    case audioInputUnavailable
 }
 
 // MARK: - 中枢

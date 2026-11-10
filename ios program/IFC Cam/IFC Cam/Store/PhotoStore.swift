@@ -371,13 +371,17 @@ nonisolated final class PhotoStore: @unchecked Sendable {
     @discardableResult
     func recover() throws -> RecoveryReport {
         var report = RecoveryReport()
-        let names = try fm.contentsOfDirectory(atPath: directory.path)
+        let listed = try fm.contentsOfDirectory(atPath: directory.path)
 
         // tmp_* 残留：写入中途被杀，一律清除
-        for name in names where name.hasPrefix("tmp_") {
+        for name in listed where name.hasPrefix("tmp_") {
             try fm.removeItem(atPath: directory.appendingPathComponent(name).path)
             report.removedTmpFiles += 1
         }
+        // 后续对账只看正式文件。实况配对视频的 tmp 名是 tmp_<id>.mov：若仍留在列表里，
+        // 会被下方「孤儿 .mov」再删一次，removeItem 抛「文件不存在」使整个恢复失败，
+        // 普通模式相册因此整次启动不可用（2026-11-10 审查用临时测试复现）。
+        let names = listed.filter { !$0.hasPrefix("tmp_") }
 
         let records = try dbPool.read { db in try PhotoRecord.fetchAll(db) }
         let recorded = Set(records.map(\.fileName))

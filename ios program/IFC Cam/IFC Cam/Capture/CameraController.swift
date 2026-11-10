@@ -46,6 +46,46 @@ struct CapturedPhoto: Sendable {
     var livePhotoMovieData: Data? = nil
 }
 
+/// 闪光灯档位：拍摄页按「自动 → 开 → 关」循环，快门时写入 AVCapturePhotoSettings。
+/// 写入前必须经 photoOutput.supportedFlashModes 校验——不受支持的 flashMode 会让
+/// capturePhoto 抛 Objective-C 异常；不支持时（如无闪光灯的前摄）保持系统默认 .off。
+/// 「仅在设备支持时采用所请求档位」的做法同 Book-Viewer PR #7：
+/// https://github.com/Al2800/Book-Viewer/pull/7
+nonisolated enum CameraFlashMode: String, CaseIterable, Sendable {
+    case auto, on, off
+
+    /// 点按闪光灯按钮后的下一档。
+    var next: CameraFlashMode {
+        switch self {
+        case .auto: .on
+        case .on: .off
+        case .off: .auto
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .auto: "bolt.badge.automatic"
+        case .on: "bolt.fill"
+        case .off: "bolt.slash"
+        }
+    }
+
+    var captureMode: AVCaptureDevice.FlashMode {
+        switch self {
+        case .auto: .auto
+        case .on: .on
+        case .off: .off
+        }
+    }
+
+    /// 本次快门应写入 settings.flashMode 的值；当前镜头不支持所选档位时返回 nil（不写入）。
+    static func photoFlashMode(for mode: CameraFlashMode,
+                               supported: [AVCaptureDevice.FlashMode]) -> AVCaptureDevice.FlashMode? {
+        supported.contains(mode.captureMode) ? mode.captureMode : nil
+    }
+}
+
 /// 变焦锚点分组（决策 D3/#18：广角/标准/长焦三段胶囊；锚点含数码扩展档，如长焦 8x）。
 struct ZoomGroup: Sendable, Equatable, Identifiable {
     /// "wide" / "standard" / "tele"。
@@ -700,7 +740,8 @@ final class CameraController: NSObject, ObservableObject {
 
     /// 拍一张照片（支持 HEIF 的设备上落 HEIF）；返回 nil 表示未运行、连接未就绪或上一张未完成。
     /// livePhoto = true 且设备支持时同步录制约 3 秒配对视频（决策 #2）。
-    func capturePhoto(livePhoto: Bool = false) async -> CapturedPhoto? {
+    /// flashMode 为拍摄页闪光灯档位；当前镜头不支持该档位时不闪光。
+    func capturePhoto(livePhoto: Bool = false, flashMode: CameraFlashMode = .off) async -> CapturedPhoto? {
         // 界面可能锁在竖屏，照片仍应跟随手机实际握持方向（重力向量优先，不受方向通知滞后影响）。
         let deviceOrientation = physicalOrientation()
         let interfaceOrientation = UIApplication.shared.connectedScenes
@@ -732,6 +773,10 @@ final class CameraController: NSObject, ObservableObject {
                     settings = AVCapturePhotoSettings()
                 }
                 settings.photoQualityPrioritization = .balanced
+                if let flash = CameraFlashMode.photoFlashMode(for: flashMode,
+                                                              supported: photoOutput.supportedFlashModes) {
+                    settings.flashMode = flash
+                }
                 // AVFoundation raises an Objective-C exception if a Live movie URL
                 // is supplied while the output is disabled or suspended.
                 // https://developer.apple.com/documentation/avfoundation/avcapturephotosettings/livephotomoviefileurl

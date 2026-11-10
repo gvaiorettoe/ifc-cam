@@ -197,7 +197,13 @@ nonisolated final class ImportEngine: @unchecked Sendable {
     // MARK: - 纯函数：EXIF / 验证 / 排序
 
     /// EXIF DateTimeOriginal（"yyyy:MM:dd HH:mm:ss"）；无则 nil。
-    static func exifDate(_ data: Data) -> Date? {
+    /// 该字段是拍摄地的墙上时间、本身不带时区：有 OffsetTimeOriginal（EXIF 2.31，如 "+08:00"）
+    /// 时按它换算绝对时刻，没有时按 defaultTimeZone（默认本机时区）理解。不能当 UTC：
+    /// UTC+8 下 20:00 拍的照片会显示成次日 04:00（2026-11-10 审查实测）。
+    /// 规则同 nextcloud/photos PR #3849、tasks-collector PR #311：
+    /// https://github.com/nextcloud/photos/pull/3849
+    /// https://github.com/dragonee/tasks-collector/pull/311
+    static func exifDate(_ data: Data, defaultTimeZone: TimeZone = .current) -> Date? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
@@ -206,8 +212,23 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter.date(from: raw)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = (exif[kCGImagePropertyExifOffsetTimeOriginal] as? String)
+            .flatMap(timeZone(exifOffset:)) ?? defaultTimeZone
+        return formatter.date(from: raw.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// EXIF OffsetTime* 文本（"±HH:MM"）→ 固定偏移时区；格式不符返回 nil（调用方回落默认时区）。
+    static func timeZone(exifOffset text: String) -> TimeZone? {
+        let chars = Array(text.trimmingCharacters(in: .whitespaces))
+        let digits = [1, 2, 4, 5]
+        guard chars.count == 6, chars[0] == "+" || chars[0] == "-", chars[3] == ":",
+              digits.allSatisfy({ chars[$0].isASCII && chars[$0].isNumber }),
+              let hours = Int(String(chars[1...2])), let minutes = Int(String(chars[4...5])),
+              hours <= 14, minutes < 60
+        else { return nil }
+        let seconds = (hours * 3600 + minutes * 60) * (chars[0] == "-" ? -1 : 1)
+        return TimeZone(secondsFromGMT: seconds)
     }
 
     /// 可解码验证（可读后封卷的「读」）：CGImageSource 缩略图创建成功即通过。
