@@ -155,12 +155,25 @@ final class NormalPhotoLibrary {
     }
 
     func restore(photoID: String) async throws {
+        try await restore(photoIDs: [photoID])
+    }
+
+    /// 最近删除批量恢复（选中恢复 / 全部恢复）：逐张落库后统一刷新列表；
+    /// 中途失败也先刷新已恢复的部分再抛错，界面与库保持一致。
+    func restore(photoIDs: [String]) async throws {
         guard let photoStore else { throw LibraryError.unavailable }
-        try await Task.detached(priority: .userInitiated) {
-            try photoStore.restoreRecentlyDeleted(id: photoID)
-        }.value
+        guard !photoIDs.isEmpty else { return }
+        var failure: Error?
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                for id in photoIDs { try photoStore.restoreRecentlyDeleted(id: id) }
+            }.value
+        } catch {
+            failure = error
+        }
         photos = try photoStore.allPhotos().reversed()
         recentlyDeletedPhotos = try photoStore.recentlyDeletedPhotos()
+        if let failure { throw failure }
     }
 
     func purgeExpiredDeleted() async throws {
@@ -177,15 +190,37 @@ final class NormalPhotoLibrary {
 
     /// 最近删除内的明确永久删除；半格拍摄时「放弃」也用此路径。
     func deletePermanently(photoID: String) async throws {
+        try await deletePermanently(photoIDs: [photoID])
+    }
+
+    /// 批量永久删除（选中删除 / 全部删除）：记录、原图、实况视频与成片缓存一并移除；
+    /// 中途失败时已删除的部分照常从列表移除，再抛错。
+    func deletePermanently(photoIDs: [String]) async throws {
         guard let photoStore else { throw LibraryError.unavailable }
-        try await Task.detached(priority: .userInitiated) {
-            try photoStore.deletePhoto(id: photoID)
+        guard !photoIDs.isEmpty else { return }
+        let outcome = await Task.detached(priority: .userInitiated) { () -> (deleted: [String], error: Error?) in
+            var deleted: [String] = []
+            for id in photoIDs {
+                do {
+                    try photoStore.deletePhoto(id: id)
+                    deleted.append(id)
+                } catch {
+                    return (deleted, error)
+                }
+            }
+            return (deleted, nil)
         }.value
-        removeFinalFiles(photoID: photoID)
-        renderedCache = renderedCache.filter { !$0.key.hasPrefix("\(photoID)|") }
-        photos.removeAll { $0.id == photoID }
-        recentlyDeletedPhotos.removeAll { $0.id == photoID }
-        memoryEntriesByPhotoID.removeValue(forKey: photoID)
+        let deletedIDs = Set(outcome.deleted)
+        for id in outcome.deleted {
+            removeFinalFiles(photoID: id)
+            memoryEntriesByPhotoID.removeValue(forKey: id)
+        }
+        renderedCache = renderedCache.filter { entry in
+            !deletedIDs.contains(where: { entry.key.hasPrefix("\($0)|") })
+        }
+        photos.removeAll { deletedIDs.contains($0.id) }
+        recentlyDeletedPhotos.removeAll { deletedIDs.contains($0.id) }
+        if let error = outcome.error { throw error }
     }
 
     /// 足迹库取数口（决策 #22）：供 FootprintLibrary 共用同一 PhotoStore。

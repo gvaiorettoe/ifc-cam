@@ -74,6 +74,7 @@ struct RollDetailView: View {
                             .frame(width: 44, height: 44)
                             .background(.white.opacity(0.12), in: Circle())
                     }
+                    .accessibilityIdentifier("rollViewer.close")
                     Spacer()
                     VStack(spacing: 2) {
                         Text(roll?.name ?? String(localized: "gallery.photos"))
@@ -148,6 +149,8 @@ struct RollDetailView: View {
             }
             .foregroundStyle(.white)
             .background(Color.black.ignoresSafeArea())
+            // 黑底看图期间状态栏用浅色字（浅色主题下原为黑字压黑底，看不见；见 WindowAppearance.swift）
+            .lightStatusBar()
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
             .zIndex(1)
         }

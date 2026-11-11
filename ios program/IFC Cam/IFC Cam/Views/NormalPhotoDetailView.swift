@@ -59,9 +59,7 @@ struct NormalPhotoDetailView: View {
                     GeometryReader { geometry in
                         TabView(selection: $selectedPhotoID) {
                             ForEach(visiblePhotos, id: \.id) { record in
-                                NormalPhotoZoomView(record: record,
-                                                    isCurrent: record.id == selectedPhotoID,
-                                                    pagingLocked: $pagingLocked)
+                                page(for: record)
                                     .frame(width: geometry.size.width, height: geometry.size.height)
                                     .tag(record.id)
                             }
@@ -72,24 +70,6 @@ struct NormalPhotoDetailView: View {
                     .offset(y: dismissOffset)
                     .scaleEffect(max(0.85, 1 - dismissOffset / 1500))
                     .simultaneousGesture(dismissGesture)
-                }
-                // 半格「记录一下」旁注展示（§3.1）：有文字的片在底部工具栏上方贴一条，点按可编辑
-                .overlay(alignment: .bottom) {
-                    if let note = record.note, !note.isEmpty {
-                        Button { showNoteEditor = true } label: {
-                            Text(note)
-                                .font(.callout)
-                                .lineLimit(3)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 142)
-                        .accessibilityIdentifier("detail.noteBanner")
-                    }
                 }
                 .onChange(of: selectedPhotoID) { _, _ in pagingLocked = false }
                 .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(record) }
@@ -112,6 +92,14 @@ struct NormalPhotoDetailView: View {
                         .accessibilityIdentifier("detail.noteEdit")
                     }
                 }
+                // 黑底查看器：导航栏固定黑底 + 深色样式，状态栏用浅色字。此前浅色主题下标题和
+                // 状态栏是黑字压在黑底上，看不见。toolbarColorScheme 只在栏背景可见时生效
+                // （Apple 文档 toolbarColorScheme(_:for:)），且不管状态栏，状态栏另由 lightStatusBar 负责
+                // （见 WindowAppearance.swift；同类问题 https://github.com/sirosfoundation/siros-sdk-swift/issues/270）
+                .toolbarBackground(Color.black, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
+                .lightStatusBar()
                 .sheet(isPresented: $showNoteEditor) {
                     NoteEditSheet(photoID: selectedPhotoID)
                 }
@@ -136,6 +124,23 @@ struct NormalPhotoDetailView: View {
             Button("common.done") { changeError = nil }
         } message: {
             Text(changeError ?? "")
+        }
+    }
+
+    /// 一页：有「记录一下」旁注的照片按同格页版式呈现（齿孔带 + 照片 + 信纸，点按信纸编辑；
+    /// 2026-11-11 用户反馈原浮框太丑），其余照片照常全幅浏览。
+    @ViewBuilder
+    private func page(for record: PhotoRecord) -> some View {
+        if let note = record.note, !note.isEmpty {
+            NoteCardView(record: record, note: note,
+                         isCurrent: record.id == selectedPhotoID,
+                         pagingLocked: $pagingLocked) {
+                showNoteEditor = true
+            }
+        } else {
+            NormalPhotoZoomView(record: record,
+                                isCurrent: record.id == selectedPhotoID,
+                                pagingLocked: $pagingLocked)
         }
     }
 

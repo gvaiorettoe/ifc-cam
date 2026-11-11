@@ -53,6 +53,9 @@ struct TwinNoteView: View {
     @State private var isWorking = false
     @State private var saveFailed = false
     @State private var saveMode: TwinSaveMode = .separate
+    /// 判定横竖排的页面尺寸（不含键盘）：竖屏弹键盘时可用高度小于宽度，若按当前尺寸判定会
+    /// 切成左右排列、重建编辑器、丢失输入焦点，键盘随即收起（2026-11-11 UI 测试复现）。
+    @State private var layoutSize: CGSize = .zero
 
     private var partner: PhotoRecord? {
         guard let groupID = record?.halfframeGroupID else { return nil }
@@ -63,6 +66,16 @@ struct TwinNoteView: View {
         VStack(spacing: 0) {
             filmstrip
             actionsBar
+        }
+        // 横竖排只跟界面方向走（设计 §3.1）：整页忽略键盘区域量尺寸来判定，
+        // 内容本身仍随键盘上移。https://developer.apple.com/documentation/swiftui/safearearegions/keyboard
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { layoutSize = proxy.size }
+                    .onChange(of: proxy.size) { _, size in layoutSize = size }
+            }
+            .ignoresSafeArea(.keyboard)
         }
         .background { pageBackground.ignoresSafeArea() }
         .navigationTitle("twin.title")
@@ -104,7 +117,8 @@ struct TwinNoteView: View {
     private var filmstrip: some View {
         if let record {
             GeometryReader { proxy in
-                let sideBySide = TwinLayout.usesSideBySide(containerSize: proxy.size)
+                let sideBySide = TwinLayout.usesSideBySide(
+                    containerSize: layoutSize == .zero ? proxy.size : layoutSize)
                 Group {
                     if sideBySide {
                         HStack(spacing: 0) {
@@ -145,46 +159,50 @@ struct TwinNoteView: View {
             .clipped()
     }
 
-    /// 另一半：选择 / 信纸编辑器；拍第二张时返回普通相机。
+    /// 另一半：选择（深色片基面板）/ 信纸编辑器（纸色，2026-11-11 由深灰底改为信纸）；
+    /// 拍第二张时返回普通相机。
     @ViewBuilder
     private var halfCell: some View {
-        halfCellContent
-            .environment(\.colorScheme, .dark)
-            .background(Color(ifcHex: "242427"))
-    }
-
-    @ViewBuilder
-    private var halfCellContent: some View {
         switch phase {
         case .choice:
-            VStack(spacing: 12) {
-                Text("twin.choiceHint")
-                    .font(.caption)
-                    .tracking(1.5)
-                    .foregroundStyle(.secondary)
-                Button { phase = .note } label: {
-                    Text("twin.recordNote")
-                        .frame(maxWidth: 190)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Color(ifcHex: "F7F4EF"))
-                .foregroundStyle(Color(ifcHex: "242427"))
-                Button { startSecondShoot() } label: {
-                    Text("twin.shootAgain")
-                        .frame(maxWidth: 190)
-                }
-                .buttonStyle(.bordered)
-                .tint(.primary)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityIdentifier("twin.choicePanel")
+            choicePanel
+                .environment(\.colorScheme, .dark)
+                .background(Color(ifcHex: "242427"))
         case .note:
             NoteEditingView(text: $noteDraft)
-                .padding(10)
-                .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(NotePaper.paper)
+                // 同选择面板：隔开底片条下发的标识，编辑器保留自己的 note.editor
+                .accessibilityElement(children: .contain)
+        }
+    }
+
+    private var choicePanel: some View {
+        VStack(spacing: 12) {
+            Text("twin.choiceHint")
+                .font(.caption)
+                .tracking(1.5)
+                .foregroundStyle(.secondary)
+            Button { phase = .note } label: {
+                Text("twin.recordNote")
+                    .frame(maxWidth: 190)
             }
+            .accessibilityIdentifier("twin.recordNote")
+            .buttonStyle(.borderedProminent)
+            .tint(Color(ifcHex: "F7F4EF"))
+            .foregroundStyle(Color(ifcHex: "242427"))
+            Button { startSecondShoot() } label: {
+                Text("twin.shootAgain")
+                    .frame(maxWidth: 190)
+            }
+            .buttonStyle(.bordered)
+            .tint(.primary)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 容器自身带标识；不加 .contain 时标识会下发并覆盖两个按钮各自的标识
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("twin.choicePanel")
     }
 
     private var pageBackground: some View {
@@ -317,46 +335,6 @@ struct TwinNoteView: View {
             saveFailed = true
             print("[TwinNoteView] discard failed: \(error)")
         }
-    }
-}
-
-/// 齿孔带（概念稿 05/07：黑色片基、白色齿孔）：竖屏横带（上下边）/ 横屏竖带（左右边）。
-private struct SprocketBand: View {
-    let vertical: Bool
-
-    var body: some View {
-        Canvas { context, size in
-            let period: CGFloat = 22
-            let hole: CGFloat = 8
-            if vertical {
-                var y: CGFloat = 7
-                while y + hole <= size.height - 4 {
-                    let rect = CGRect(x: (size.width - hole) / 2, y: y, width: hole, height: hole)
-                    context.fill(
-                        Path(roundedRect: rect, cornerRadius: 1.5),
-                        with: .color(.white)
-                    )
-                    y += period
-                }
-            } else {
-                var x: CGFloat = 7
-                while x + hole <= size.width - 4 {
-                    let rect = CGRect(x: x, y: (size.height - hole) / 2, width: hole, height: hole)
-                    context.fill(
-                        Path(roundedRect: rect, cornerRadius: 1.5),
-                        with: .color(.white)
-                    )
-                    x += period
-                }
-            }
-        }
-        .frame(
-            width: vertical ? 14 : nil,
-            height: vertical ? nil : 14
-        )
-        .frame(maxWidth: vertical ? 14 : .infinity, maxHeight: vertical ? .infinity : 14)
-        .background(Color.black)
-        .accessibilityHidden(true)
     }
 }
 

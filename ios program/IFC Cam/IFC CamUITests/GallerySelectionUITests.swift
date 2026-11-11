@@ -170,4 +170,154 @@ final class GallerySelectionUITests: XCTestCase {
         back.tap()
         XCTAssertEqual(cells.count, 3)
     }
+
+    /// 最近删除大图：「删除」（先确认）后切到剩下的一张，「恢复」后没有剩余即回网格。
+    @MainActor
+    func testRecentlyDeletedViewerDeletesThenRecovers() throws {
+        let cells = deletePhotosFromDetail(count: 2)
+        openRecentlyDeleted()
+        let deletedCells = app.buttons.matching(identifier: "recentlyDeleted.photoCell")
+        XCTAssertTrue(deletedCells.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(deletedCells.count, 2)
+
+        deletedCells.firstMatch.tap()
+        let delete = app.buttons["recentlyDeleted.delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        let confirm = app.buttons["recentlyDeleted.deleteConfirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        confirm.tap()
+
+        // 还剩一张：留在大图切到它，直接恢复
+        let restore = app.buttons["recentlyDeleted.restore"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 5), "永久删除后应切到下一张，而不是返回网格")
+        restore.tap()
+
+        let back = app.buttons["gallery.recentlyDeletedBack"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForCount(deletedCells, 0), "最近删除应已清空")
+        XCTAssertTrue(app.staticTexts["No recently deleted photos"].exists)
+        back.tap()
+        XCTAssertTrue(waitForCount(cells, 2), "一张永久删除、一张恢复")
+    }
+
+    /// 选择模式：选中一张「删除」（永久，先确认）；未选中时为「全部恢复」。
+    @MainActor
+    func testRecentlyDeletedSelectionDeletesAndRecoversAll() throws {
+        let cells = deletePhotosFromDetail(count: 2)
+        openRecentlyDeleted()
+        let deletedCells = app.buttons.matching(identifier: "recentlyDeleted.photoCell")
+        XCTAssertTrue(deletedCells.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(deletedCells.count, 2)
+
+        app.buttons["recentlyDeleted.select"].tap()
+        let bulkDelete = app.buttons["recentlyDeleted.bulkDelete"]
+        let bulkRecover = app.buttons["recentlyDeleted.bulkRecover"]
+        XCTAssertTrue(bulkRecover.waitForExistence(timeout: 3))
+        XCTAssertEqual(bulkDelete.label, "Delete All")
+        XCTAssertEqual(bulkRecover.label, "Recover All")
+
+        deletedCells.firstMatch.tap()
+        XCTAssertEqual(bulkDelete.label, "Delete")
+        XCTAssertTrue(app.staticTexts["1 Photo Selected"].exists)
+        XCTAssertFalse(app.buttons["recentlyDeleted.restore"].exists, "选择模式点按只勾选，不打开大图")
+        bulkDelete.tap()
+        let deleteConfirm = app.buttons["recentlyDeleted.bulkDeleteConfirm"].firstMatch
+        XCTAssertTrue(deleteConfirm.waitForExistence(timeout: 3))
+        XCTAssertEqual(deleteConfirm.label, "Delete 1 Photo")
+        deleteConfirm.tap()
+        XCTAssertTrue(waitForCount(deletedCells, 1))
+
+        app.buttons["recentlyDeleted.select"].tap()
+        XCTAssertTrue(bulkRecover.waitForExistence(timeout: 3))
+        bulkRecover.tap()
+        let recoverConfirm = app.buttons["recentlyDeleted.bulkRecoverConfirm"].firstMatch
+        XCTAssertTrue(recoverConfirm.waitForExistence(timeout: 3))
+        XCTAssertEqual(recoverConfirm.label, "Recover 1 Photo")
+        recoverConfirm.tap()
+        XCTAssertTrue(waitForCount(deletedCells, 0))
+
+        app.buttons["gallery.recentlyDeletedBack"].tap()
+        XCTAssertTrue(waitForCount(cells, 2))
+    }
+
+    /// 「记录一下」保存后，详情页以齿孔带 + 照片 + 信纸卡片呈现，不再是压在照片上的浮框；
+    /// 点按信纸回到编辑。
+    @MainActor
+    func testSavedNoteShowsAsCardInDetail() throws {
+        app.buttons["home.entry.gallery"].tap()
+        let cells = app.buttons.matching(identifier: "gallery.photoCell")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10))
+        cells.firstMatch.tap()
+
+        let card = app.descendants(matching: .any)["detail.noteCard"]
+        XCTAssertTrue(app.buttons["detail.noteEdit"].waitForExistence(timeout: 5))
+        XCTAssertFalse(card.exists, "没写旁注的照片照常全幅浏览")
+        app.buttons["detail.noteEdit"].tap()
+        let editor = app.textViews["note.editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap()
+        editor.typeText("Lighthouse by the sea")
+        app.buttons["Done"].tap()
+
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "保存后详情页应显示旁注卡片")
+        XCTAssertEqual(card.value as? String, "Lighthouse by the sea")
+        XCTAssertFalse(app.descendants(matching: .any)["detail.noteBanner"].exists)
+
+        card.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "点按信纸应打开编辑")
+        XCTAssertEqual(editor.value as? String, "Lighthouse by the sea")
+    }
+
+    /// 浅色主题下黑底详情页：状态栏时间、电量应为浅色字（此前黑字压黑底看不见），
+    /// 返回图库后恢复深色字（颜色采样见 StatusBarSampling.swift）。
+    @MainActor
+    func testDetailStatusBarReadableInLightTheme() throws {
+        app.terminate()
+        app.launchArguments += ["-settings.theme", "cream"]
+        app.launch()
+        app.buttons["home.entry.gallery"].tap()
+        let cells = app.buttons.matching(identifier: "gallery.photoCell")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10))
+        cells.firstMatch.tap()
+        XCTAssertTrue(app.buttons["detail.noteEdit"].waitForExistence(timeout: 5))
+
+        XCTAssertGreaterThan(app.waitForLightStatusBarText(), 200, "黑底详情页的状态栏应为浅色字")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertLessThan(app.waitForDarkStatusBarText(), 60, "回到浅色图库后状态栏应为深色字")
+    }
+
+    // MARK: - 辅助
+
+    /// 从详情页连删前 count 张（进入最近删除），返回图库照片格查询。
+    private func deletePhotosFromDetail(count: Int) -> XCUIElementQuery {
+        app.buttons["home.entry.gallery"].tap()
+        let cells = app.buttons.matching(identifier: "gallery.photoCell")
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 10))
+        cells.firstMatch.tap()
+        for _ in 0..<count {
+            app.buttons["detail.delete"].tap()
+            let confirm = app.buttons["detail.deleteConfirm"].firstMatch
+            XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+            confirm.tap()
+            XCTAssertTrue(app.buttons["detail.delete"].waitForExistence(timeout: 5))
+        }
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(waitForCount(cells, 3 - count))
+        return cells
+    }
+
+    private func openRecentlyDeleted() {
+        app.buttons["gallery.recentlyDeletedMenu"].tap()
+        app.buttons["gallery.recentlyDeletedOpen"].tap()
+        XCTAssertTrue(app.buttons["gallery.recentlyDeletedBack"].waitForExistence(timeout: 5))
+    }
+
+    private func waitForCount(_ query: XCUIElementQuery, _ expected: Int, timeout: TimeInterval = 5) -> Bool {
+        let expectation = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "count == %d", expected), object: query)
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
+    }
 }

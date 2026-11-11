@@ -68,7 +68,9 @@ struct IFC_CamApp: App {
                 .environment(settings)
                 .environment(library.developCenter)
                 .environment(\.locale, settings.resolvedLocale)
-                .preferredColorScheme(settings.theme.colorScheme)
+                // 主题套在窗口上而非 preferredColorScheme：后者会让黑底页无法单独改状态栏颜色
+                // （见 Views/WindowAppearance.swift）
+                .windowInterfaceStyle(settings.theme.colorScheme)
                 .tint(settings.accent.color)
                 .task {
                     DevelopWorkloadPolicy.shared.setForeground(scenePhase == .active)

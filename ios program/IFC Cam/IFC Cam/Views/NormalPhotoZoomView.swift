@@ -9,6 +9,8 @@ struct NormalPhotoZoomView: View {
     let record: PhotoRecord
     let isCurrent: Bool
     @Binding var pagingLocked: Bool
+    /// 旁注卡片里与半格同格页一致：留白用照片自身柔化染色，而不是黑底。
+    var frostedMargins = false
 
     @State private var scale: CGFloat = 1
     @State private var anchor: UnitPoint = .center
@@ -27,7 +29,8 @@ struct NormalPhotoZoomView: View {
             NormalPhotoImage(record: record,
                              maxPixelSize: isCurrent ? (scale > 1.5 ? 2400 : 1200) : 720,
                              contentMode: .fit,
-                             useFinal: isCurrent && scale > 2.5)
+                             useFinal: isCurrent && scale > 2.5,
+                             frostedMargins: frostedMargins)
                 .frame(width: geometry.size.width, height: geometry.size.height)
             if let livePlayer {
                 LiveMovieSurface(player: livePlayer)
@@ -35,7 +38,7 @@ struct NormalPhotoZoomView: View {
                     .allowsHitTesting(false)
             }
             }
-                .background(.black)
+                .background(frostedMargins ? Color.clear : Color.black)
                 .scaleEffect(effectiveScale, anchor: anchor)
                 .offset(displayOffset)
                 .contentShape(Rectangle())

@@ -2,9 +2,10 @@
 //  NoteEditingView.swift
 //  IFC Cam
 //
-//  信纸式随手记编辑器（§3.1 / 概念稿 05）：虚线行 + emoji 行 + 🎙 语音转文字。
+//  信纸式随手记编辑器（§3.1 / 概念稿 05）：横线信纸 + emoji 行 + 🎙 语音转文字。
 //  语音只存文字、不留语音（决策 #31）；拒绝/中断/退后台都保留已识别文字。
 //  供半格同格页（TwinNoteView）与照片详情页（NoteEditSheet）共用。
+//  2026-11-11：文字区由深灰底改为纸色信纸（NotePaper），固定行高让文字落在横线上。
 //
 
 import SwiftUI
@@ -29,19 +30,16 @@ struct NoteEditingView: View {
     var body: some View {
         VStack(spacing: 8) {
             ZStack(alignment: .topLeading) {
-                DashedNoteLines()
+                RuledNoteTextView(text: $text, accessibilityID: "note.editor")
                 if text.isEmpty {
                     Text("frame.notePlaceholder")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
-                        .padding(.leading, 5)
+                        .font(.system(size: NotePaper.fontSize))
+                        .foregroundStyle(NotePaper.placeholder)
+                        .padding(.top, NotePaper.placeholderTopPadding)
+                        .padding(.leading, NotePaper.textInsets.left)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
-                TextEditor(text: $text)
-                    .scrollContentBackground(.hidden)
-                    .font(.system(size: 16))
-                    // 16pt 字 + 14pt 间距 = 30pt 行距，与虚线行对齐（Web 16px/30px）
-                    .lineSpacing(14)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -50,18 +48,22 @@ struct NoteEditingView: View {
                         Button { text += emoji } label: {
                             Text(emoji)
                                 .font(.title3)
-                                .frame(minWidth: 34, minHeight: 34)
+                                .frame(minWidth: 38, minHeight: 38)
+                                .background(NotePaper.chip, in: Capsule())
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.plain)
                     }
                     voiceButton
                 }
+                .padding(.horizontal, 4)
             }
             .frame(minHeight: 44)
             if let voiceNotice {
                 noticeView(voiceNotice)
             }
         }
+        .padding(10)
+        .background(NotePaper.paper, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onChange(of: voice?.state) { _, newState in
             guard let newState else { return }
             switch newState {
@@ -102,10 +104,12 @@ struct NoteEditingView: View {
             Label("frame.noteVoice",
                   systemImage: voice?.isRecording == true ? "stop.circle.fill" : "mic")
                 .labelStyle(.iconOnly)
-                .frame(minWidth: 34, minHeight: 34)
+                .font(.title3)
+                .frame(minWidth: 38, minHeight: 38)
+                .background(NotePaper.chip, in: Capsule())
         }
-        .buttonStyle(.bordered)
-        .foregroundStyle(voice?.isRecording == true ? Color.accentColor : .primary)
+        .buttonStyle(.plain)
+        .foregroundStyle(voice?.isRecording == true ? Color.accentColor : NotePaper.ink)
         .accessibilityIdentifier("note.voice")
     }
 
@@ -142,7 +146,7 @@ struct NoteEditingView: View {
             HStack(spacing: 8) {
                 Text("frame.noteVoiceDenied")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(NotePaper.placeholder)
                 Spacer()
                 Button("common.openSettings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -154,29 +158,8 @@ struct NoteEditingView: View {
         case .kept:
             Text("frame.noteVoiceKept")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(NotePaper.placeholder)
         }
-    }
-}
-
-/// 信纸虚线行：每 30pt 一条底行线（概念稿 05 信纸质感）。
-private struct DashedNoteLines: View {
-    var body: some View {
-        Canvas { context, size in
-            var y: CGFloat = 30
-            while y < size.height {
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: y - 0.5))
-                path.addLine(to: CGPoint(x: size.width, y: y - 0.5))
-                context.stroke(
-                    path,
-                    with: .color(Color(red: 138 / 255, green: 125 / 255, blue: 99 / 255).opacity(0.5)),
-                    lineWidth: 1
-                )
-                y += 30
-            }
-        }
-        .allowsHitTesting(false)
     }
 }
 
@@ -202,6 +185,7 @@ struct NoteEditSheet: View {
                             Task { await save() }
                         }
                         .disabled(isSaving)
+                        .accessibilityIdentifier("note.done")
                     }
                 }
         }
