@@ -317,7 +317,9 @@ struct FilmCameraView: View {
                         }
                     }
                 }
-                .padding(.bottom, 18)
+                // iPhone 17 Pro 截图里比普通模式高约 16pt；
+                // 让焦段按钮到取景框下沿的视觉间距一致。
+                .padding(.bottom, 2)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             }
         }

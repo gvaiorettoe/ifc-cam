@@ -202,10 +202,9 @@ private struct MemoryCard: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if let cover = group?.photos.first {
-                NormalPhotoImage(record: cover, maxPixelSize: 360)
-                    .frame(width: 112)
-                    .frame(maxHeight: .infinity)
+            if group?.photos.first != nil {
+                // 封面只占宽度，不让竖图的固有比例撑高整张卡。
+                Color.clear.frame(width: 112, height: 0)
             }
             VStack(alignment: .leading, spacing: 7) {
                 Text("memories")
@@ -235,6 +234,18 @@ private struct MemoryCard: View {
         }
         .frame(maxWidth: .infinity, minHeight: minimumHeight)
         .background(HomePalette.card, in: .rect(cornerRadius: 17))
+        .overlay(alignment: .leading) {
+            if let cover = group?.photos.first {
+                GeometryReader { geometry in
+                    NormalPhotoImage(record: cover, maxPixelSize: 360)
+                        .frame(width: 112, height: geometry.size.height)
+                        .clipped()
+                }
+                .frame(width: 112)
+                .allowsHitTesting(false)
+            }
+        }
+        .clipShape(.rect(cornerRadius: 17))
     }
 }
 
