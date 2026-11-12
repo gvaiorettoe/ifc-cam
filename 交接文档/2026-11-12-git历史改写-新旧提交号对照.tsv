@@ -1,0 +1,188 @@
+old_commit	new_commit	author_date	subject
+803d52363f69e2f3726e7489e84a95ff6142aa00	4040b8f6ee36e0f2bdca6ba8ff47b7ca8e1012c2	2026-10-18 00:37	docs: 胶片相机App设计文档 + 参考素材与概念图
+2d0ab310c2e718f8aa28770f95ba126dec00b28e	d4e8b4c7056d0c45aac4b9a698babd75fa8ea854	2026-10-18 00:46	docs: Word版设计说明（非技术读者版）
+66d992b52141067187907227ef4fab357032cf54	478f210ef45337d80227e2a4c4a4296f128e4c86	2026-10-18 01:00	docs: 胶卷架改为现代拟物+毛玻璃方向（设计文档+概念图）
+b459c541ccbdb480c65ef4cc33b9b8a8a137a830	375458de33178886cead91c5bf65a17c7e14086a	2026-10-18 01:02	docs: 胶卷架参考UI图（AI生成）
+69d3c2f1d2a4479dab2349678ce35ca213d4443e	83fbe144119f341123a24d359fef60cf254a5454	2026-10-18 01:15	docs: 计划A 项目骨架+胶片引擎实施计划
+6677543bd3628c3bae6a94d6693eb7971eb37a99	04802e1dd56165e2124822e4751b225cedd9299b	2026-10-18 13:58	docs: 计划B 胶卷业务实施计划（过片状态机/冲洗/导入/自定义LUT）
+92b49ac34bd6f5533876711fd92ce560c4b92772	43284f54f3500d0c933b755a17b55ae311d15ad6	2026-10-18 14:07	docs: 新增决策21-23（存储导出/MapKit/账号隐私）与iOS系统联动清单
+e28ca3351687048d0da2a45259bb7f2233657d15	97eb880b29d161520ebce6e5fec1fe496a8732e3	2026-10-18 14:28	docs: 计划C 相册查询API+前端全部界面实施计划
+e6e5e0efa1fa1f35eee8c20939d687c48f061ce0	f9e5a9c0bd4309c123335f9b00781fd5c2c3cb00	2026-10-18 14:35	docs: 账号体系修订为自建（Apple+手机+邮箱）、存储分级waterfall、删除勾选与导入双模式（参考filmer）
+e901429c04eb9826ccd5a91984a983bf9d1d1821	6e8f05e69903a679e9da2ecd3d90036a436bea92	2026-10-18 14:45	docs: 计划D 主题/多语言/横屏/动效/删除与性能 + 决策9修订与决策26多语言
+b6ee0995143fb08f7623dd3f4a6d110225f2f081	a35e01156045c9e62cfbdc19c65b9fa0a775d25d	2026-10-18 14:54	docs: 计划E 账号与云同步实施计划
+1bf464dc6f7a40efec6ab37b4415da4c1c90fa61	137121f2bf024aa6260b8f8d6c93152b494e8a16	2026-10-18 14:59	docs: 完整实现方案档案（供外部审阅）
+00122e1ded461ac0c7e815a59203a430524613f4	4ad349f1dc0d0c99e344d92775c9e3f1723acf98	2026-10-18 15:00	docs: 重新生成Word版设计说明（同步26条决策最新版）
+6ed29d3963a377f9d222bf3a3b1c081d0697940d	2d397f595b154ccb199519aa14f4a3cb49c2fca6	2026-10-18 15:45	docs: GPT评审一轮修订——决策1/3/5/7/23回写、新增27品牌原创与28商业化、待决问题归档
+ddbc38bd5e5b153379445a42d748bce2631d2753	44b41bcb7a6ef182161bff1ac71d0b54539c9631	2026-10-18 16:11	docs: GPT评审二轮修订——半格新规则(29)/真实画幅(10)/底片可见性(30)/语音(31)/动态卡片(32)/12款开发(7)/自建云优先(5)
+29ad270b448bf9f2544ad6473eef95abf9106203	91b0a4eefe4e5e54c064826f1a444dd8583e3454	2026-10-18 16:14	docs: 第10题终裁更正为10A（用户本人答案）——首版3款精调+订阅解锁商业模式保留
+b78d6d324f18eed2779631f3b76e9a14eb97a1a7	496f9b07ec26a8d25efbc48e5545704d7f84ed14	2026-10-18 16:31	docs: 计划A重排——LUT严格校验/线性光EV/分级回退/受限媒体挂载/3款原创胶卷首发
+bf5f726265eb18ab998715a7fc30cf3b74d5b3b5	98290c7d7bc68c4d59dc226fe414e1097c36d247	2026-10-18 16:56	docs: 计划B重排——决策#29半格三模式/底片可见性/冲扫任务入库/计数拆分
+d29fd6da650e8c59a67c200c4b3bd67a9b9e4d58	6b829f9fdc50b3c647795a6b5bcdd71b3e19b374	2026-10-18 17:05	docs: 计划C重排——状态恢复/底片可见性(#30)/三模式半格(#29)/计数拆分/原创命名
+33c9d326f18e37b74cc5a58a63122a77fae964bc	4ef0baf0aad297344dc84e8cdf6ad1a1060aa218	2026-10-18 17:06	docs: 计划D重排——i18n同步决策#29/云同步文案自建云优先
+f456ae3aeab37b51bcb8a8298f1cbb58b55a2884	abce1dbb198fa74a068fcdc9b5a90ac591657681	2026-10-18 17:10	docs: 计划E重排——自建云优先单选/UUID+版本+墓碑/配额差额记账/佣金与成本备注
+63483ec1ae06a3ffe02e55e89db016e1de65f13a	ae39d526f04c00eb6f3eac687dee2363ee917370	2026-10-18 17:12	docs: 新增计划F——iOS技术小样（原子保存/滤镜一致性/EV语义/冲扫断点续冲）
+3c6cbe2e443fff363ef49058b16680c7087bd245	cbf5f8b341fe277c8bbeb57729bc84ed288a01a9	2026-10-18 17:16	docs: 收尾——佣金25%/12%更正/待决清单12项标记落实/修订记录第三轮/Word重生成
+aa10ac4c4ced408d119afa4d7dcb314e95f8beb6	4ae8c4a28d362c68e4a05e438c6d6e152e446793	2026-10-18 17:50	docs: 第四轮——Gemini 6项优化落地（排版对齐原稿/EV硬件权属/暗袋探视/3D胶卷盒素材/双轨导出/分级云套餐）+ 矛盾修复（note.js第二齿孔条/计划E两档套餐测试与代码/计划D旧描述/素材Step0/脚本分工注释）
+5080dc0edbf13fc1bea5a20dcb4f4086fe7da503	9b4b4d7b5244e2cf12b62daeaa9d56a9f99b139e	2026-10-18 17:51	docs: 新增 Kimi Code 启动提示词
+a4c1f61f85a2af7cda0426c0efc047650dc4d8b0	a329b78e55a861139961f19c53a4d5958aa5ade9	2026-10-18 18:00	docs: 用户终裁——半格排版维持原始决定（横拍上图下文/竖拍左图右文），撤回Gemini反转方案，Word同步重生成
+a02dbc04802b097e6743f2cfdeb0198f10e9fbf7	b0565ddd5eef0d01fb830965d8a3d55a059b3580	2026-10-18 18:16	chore: 项目骨架与配置模块
+95b6142d7eb626aeb08de5a25c9a33c4d9e0e941	929da6b5ea845c70b25804604c34318b78858696	2026-10-18 18:17	feat: 胶卷参数加载（FilmProfile + 首批3款原创胶卷）
+5be0dfccf759e595d067ce0b6fe805f21aaeaa33	6dcb021fb4e1f9ac68acd79884cd751e86282739	2026-10-18 18:18	feat: .cube LUT 解析与三线性查表、通道曲线
+858d43d275b8cbed7029bbf5ec9354f3be3828f5	79206fc2ff19f90a0c4bcd767c1e28775724da24	2026-10-18 18:19	feat: 曝光映射层（EV 补偿 + 响应曲线）
+3781750b0b3e0ae300cf3f3fc3b2eaaa9327707f	a489fd4e591d5e9513dc85dc5d91ec9afe9d66c0	2026-10-18 18:20	feat: 颗粒与光晕质感层（可种子复现）
+a65839f20490fdd030805efa85a23dd4c4855692	9471f5624baca2a80148ad24041a7bcb904a17a3	2026-10-18 18:21	feat: 调色质检层（亮度漂移/裁切/动态范围）
+c4ad84bd06c646ff4e18bc4c6350ebb82c49735c	db69fbe1d4671e6cc34fd9ce95544d6e77b40485	2026-10-18 18:25	feat: 胶片引擎管线编排与分级质检回退 + 占位LUT生成脚本
+79ca089a30a59c12cfe982531a730925d9040be6	e1f4ad1efe22c0d54483e77c9b522ce03d8fbf26	2026-10-18 18:25	feat: 数据层（SQLite 五表 + 文件存储）
+2402fc261db8614f66bc649ddf9c5d13dc34ba89	5ffc0f150e238f2be739ca51452f79242f8b2aba	2026-10-18 18:27	feat: 拍照调色 API（POST /api/photos + GET /api/films，受限媒体挂载）
+14bc28115e15e062c53875707047cba7140081f5	051b31b8177b58d0bcac882246a8f2f3546457a0	2026-10-18 18:56	feat: 数据层扩展（roll/frame CRUD + 过片状态列）
+55fb7171fac9e0d1346382353506a67890b1e04e	d5cee8ad30debb466e5b4e01947b7d60b8edd494	2026-10-18 18:57	feat: 过片状态机纯逻辑（决策#29 半格三模式 + 计数拆分）
+8c143c2eda0523df8c0aace40e6014d06e1497ad	c4c72f0cb708b90e36ced504adefb4bb7e4a3357	2026-10-18 18:58	feat: 开卷与查询 API（half_mode + 底片可见性 + 提前看底片入口）
+668a06b814560ccef5fa9f7479b3e7176392d97e	76f6ae702a1a01d0b0cd1871b713db1538cfcaec	2026-10-18 19:01	feat: 拍摄/过片/随手记 API（决策#29 三模式 + 计数拆分 + 落库后计数）
+e94e5d8439d08e5095ef09b471b4242901cbbe48	fa5f917e275cd361d35f35276d08f0eb4a93421a	2026-10-18 19:05	feat: 冲洗封卷（任务入库 + 逐张提交 + 断点续冲 + 失败重试不覆盖成片）
+12b7c1b20912dc42f15c07afa1df7d8404b7d56c	8f9f3cd9b6708cf02a5bde65c4537b33f8fed606	2026-10-18 19:06	feat: 整卷导入真实胶卷（档案字段 + 排序 + 不调色封卷）
+9d493ba33bfdbafa13a5d3a492ee434be4ffac2f	31af54f40f2a339b4a595881e9e3730b3e6a7425	2026-10-18 19:07	feat: 自定义 LUT 上传（direct/optimized 双模式）
+d4541caf108a84f2fe2d112e3e3154ccd3830ff7	43d7b234182357907f15ec6ac9106609a9110609	2026-10-18 19:23	feat: 相册/旅拍/预览/重调 API（非破坏性换滤镜 + 智能建议）
+10ef274f4d35e6bb40ff5fcf65911a96ab9fcebc	37781712d917c1e0e0fdb95f9789fd233a666b28	2026-10-18 19:25	feat: 前端骨架（hash 路由 + 主题变量 + 首页）
+4fbce4b83c2b89eaca3da34b284dfc7cbefb93e8	82acee720240abdedfae2206f7950e6818c2969c	2026-10-18 19:26	feat: 普通模式拍摄页（滤镜实时预览 + 实况近似 + 半格入口）
+2cd56c3abea9737211dbe0384d2b69ad6c46de07	95c9af50e2bd8c47df8decb128dba493d9b3995f	2026-10-18 19:27	feat: 随拍随记页（半格排版铁律 + 语音/emoji）
+1c5d53c260155272a3486208d9b5616edf24be4f	758f2a679fe4a0e802a6f8cd0ab31b6309c6426f	2026-10-18 19:28	feat: 选卷页（胶卷罐横滑 + 自定义 LUT 导入）
+84a7a980c9decc11bc19795f11d0c5745a9ff824	fa59c3aa7452973d37335372cce522f6fe48ad97	2026-10-18 19:30	feat: 胶片模式拍摄页（扳手拖拽 + 随手记浮层 + 冲洗进度）
+8d31bf971fe319d138213e4da04137ce41425237	db49a91a6811b0cf2bd0b18084a1c3244b4411b2	2026-10-18 19:31	feat: 胶卷架（现代拟物）与横向拉卷浏览
+7037a9901e22ad844ee0c05264ad9627ecca4ede	d27eb2aa14309a190ff1550eeaf827d288aa4861	2026-10-18 19:32	feat: 相册三页（时间流/旅行/地图）+ 非破坏性换滤镜
+44c902209e9ea995f6a712970ef0a8b88d425734	47fc33ef153a12ded971d94f348b471cf4520fba	2026-10-18 19:32	feat: 导入真实胶卷界面（档案分组 + 选片排序）
+4c7d65bee81bf32adc9df38a9c442f4222dfc755	efbf7d72439911bc3659e1ebf7de82a5a6f3532f	2026-10-18 19:39	test: 计划C 端到端走查通过
+8d1f08076d2640c702b779f67bee6cfe5bd2c33c	62264e656f50d0b73b0b342a38c696ae12005def	2026-10-18 19:57	feat: 设置页 + 主题系统（跟随系统/双主题/自定义强调色）
+c0f5ffe795560f289ed6ccfb3038fe3b40598953	6c3ac4dfe89d6e2f9325c7af010c01f4f47f85fb	2026-10-18 21:44	feat: 多语言（简中/繁中/英/日/韩 + 跟随系统）
+4807d28b243a1fd400e92a758ba5d2294a1255d3	5188db95bc68897e1b626f718bc8f885e747de9f	2026-10-18 21:46	feat: 横屏适配（拍摄页底栏转侧边 + safe-area）
+28fe942ddd6ae72d4870b6754ee6e9b34c64837d	fcf567430421ccb8bc9d93f685d1ecb4cc9f5299	2026-10-18 21:48	feat: 动效与音效（页面过渡/齿孔走格/音效模块）
+5d50c4810063d2b44050fdf8fe34111341f219d2	42c21877d99bd8c968e3224df5524cc80a04476e	2026-10-18 21:51	feat: 删除照片（含系统相册勾选语义）+ 缩略图
+23bfa2717e18a00258eb12d9948e9354154ba918	9cdef24452816693ae659d9fb544965143ea499f	2026-10-18 21:52	feat: 启动播种内置胶卷（空胶卷架首次启动补一支拍摄卷）
+736e1f55c3db3d261708f9cce8d23852720161ce	a8718dcd2683b6991e520a92064089bc025a34eb	2026-10-18 21:52	test: 计划D 全量回归与交付清单核对通过
+5d78bf74a595035bc07f9be6e4e4682a85bb783f	e56daf23aeb4ef15a0efeff939bbb27f19a8de04	2026-10-18 22:23	fix: 启动播种重做——复制内置卷 YAML 与占位 LUT，不再替用户造卷
+35253ae71261ee156e37cd4aea7081f42a3bad35	95d0d941ed3153d55f8db8c049bf16ed1c1454f2	2026-10-18 22:31	fix: 胶片拍摄页无 roll 参数不再白屏——自动恢复在拍卷或回选卷页
+14d7b1110007c83ac2f3fd2e6f6adf34cbaa12b7	89a2a680be9dbb396cdd355b1625aa1bd8e94280	2026-10-18 22:33	fix: 拍摄页文案同步渲染，摄像头并行初始化；修快门音效变量遮蔽
+41fb2f063c9db80114871aea9f732d4ed09b58b5	e22787cb2583a131a80b5142137d5d59bd842db9	2026-10-18 22:57	fix: UI 打磨——胶卷架层次与铭牌单行、EV 滑杆主题化、选卷页收紧、横屏顶栏对比度
+0e4de28d40cf1abd3d133293dbaac01d054cd5a4	461cd27753da57e972da589a28452ab1db2f8ed8	2026-10-18 23:11	fix: 胶卷盒片头改从罐身右侧片槽横向伸出——符合 135 暗盒真实结构（原误从顶部拔出），带齿孔与末端收窄
+62f3684baeb193e428d095435bb16ff23c7086f0	f72da5fc582cdcb88e3d6d6e6129b0ed32d62fc1	2026-10-18 23:20	fix: 胶卷架片头放大至接近暗盒绒口长度，双排齿孔清晰可见
+092a770ee1d3583934d597d6e5e2db83fd125a94	1acbf399565008b9667468bb616fc30e5bb79bbe	2026-10-18 23:21	docs: 归档设计阶段 12 份概念稿（HTML 原件 + PNG 预览）到参考素材/概念稿——供实现侧视觉对照
+7395441e1cbac44299448236bf673e3536df8b59	371f611e0afa2bb2e7942d923e333e4e9f4b8d8c	2026-10-18 23:32	fix: 过片扳手改为真扳手（枢轴+拨杆，概念稿03），拖拽绕枢轴真实转动
+92d0d29b0995d8245f8115cb112ab49c8a01a8e5	d2d7efbaaeae4f15bbb7defa022b9b5f7480effe	2026-10-18 23:46	feat: 胶片拍摄页对齐概念稿——取景器内嵌圆角、ISO/计数胶囊入取景器、EV 端标、格间模式切换、白芯快门
+018e41a1efbce837be17e8c94562804a57e4cce3	6a6f417953ffcf20c0f408e0e405e6fac77a81e8	2026-10-19 00:08	feat: 135 暗盒 3D 渲染素材——Three.js 程序化建模，真实暗盒比例接入素材双轨
+b77cfcc79bcccdb529663ad25171c80800edd779	133bde79b1ebb82a70a34cce223c7cf8f44bae72	2026-10-19 00:10	docs: 补归档设计阶段 4 份备选概念稿（拍摄页v1/过片扳手四状态/胶卷罐神似版/随拍随记v1，HTML+PNG）
+22372aa36faa2430fb23173d3192c22fa4471c0f	25d75d11da92c8488bdfc46f3607491a590a77b7	2026-10-19 00:20	feat: 普通模式对齐概念稿——取景器内嵌圆角、白芯快门、胶片模拟 🎞 图标
+cbd61f0e86aed768444f0342c3af3a6f6af4355e	ebb8466ea6404fb4eaa68e1b60f53d7919724d26	2026-10-19 00:20	feat: 随拍随记对齐概念稿 05——信纸虚线行 + 大号圆形录音键
+44306de6546e85467cb116a5331089a0cdb05fb1	70fc955206c1e26ad35e232587f4d60ee7c56cbd	2026-10-19 00:20	feat: 胶卷罐对齐概念稿 06/09——卷轴头/拉丝金属盖/纸体光影/DX 码，胶卷架顶栏加卷数统计
+16879528a731a70f2bc1bc5b8fb391975737db69	3f610589a99d62e336096293fa977b5578cad86c	2026-10-19 00:20	feat: 拉卷浏览对齐概念稿 07B——米色齿孔、画格暗框、格下衬线序号、带高固定竖直居中
+75ae9850dfc1e94098988794cc426fcd94d65fd0	5873416dbceaa0e2feeb88c6ee60a6a16651b910	2026-10-19 00:20	feat: 导入页对齐概念稿 10——档案分组连片卡片 + 虚线选片区 + 深色主按钮
+831748a1c8500307ec0bfa4dfb045009118f2723	ac66ae9aff93a1511d1f0eaae4e7a876c4ec29bd	2026-10-19 00:20	feat: 相册对齐概念稿 11——页签小胶囊选中实心、网格收紧、建议卡暖渐变
+31fadbc8e30d1242093b3ec1b7a8c451c079b1bd	83db5d33b2a19f7025942f109034b74bc9ccd947	2026-10-19 00:20	fix: 静态站禁启发式缓存（no-cache + ETag 304），前端改动即改即见
+79d1e15ef199447c183effe9673e91a309bb94a4	82239ba51ad90bb460423ed13f858b700704ac02	2026-10-19 00:23	feat: 扳手拖拽显示虚线弧线引导（备选稿四状态④）+ 随手记浮层虚线输入
+5b2dc0f17eae11d4a66b42f49fbf8fc9760ffc84	6519a7a8728a6c4e844a8678890060122ee06573	2026-10-19 00:31	feat: 暗盒标签真胶卷化 + 胶卷册底部统计卡 + 概念稿对齐合流
+4b2c0a5eb188969d42300589667e4a80083053bd	fdd67a6db37b0452e35a8350ad81fd6fb92581ed	2026-10-19 00:47	feat: 主题三模式（奶油胶片/午夜暗房纯黑/跟随系统）+ 设置页 filmer 式重做（行图标+浮出菜单+X 关闭）+ 全站统一无衬线字体
+bde1c100a1d49d674126cef35227e2bcdb13cd22	6ef9567284add06a7616dbb0ce32c91f9ce0eae3	2026-10-19 00:51	feat: 暗盒照搬柯达式真胶卷版面（去手绘）+ 哑光塑料材质 + 架子双主题木色
+fc46a3a76a9924eacaab5a87422a0c9aa8fd5845	6e6dd52f11731673f752a99fe034b8fc262ee73c	2026-10-19 01:03	docs: 计划A–D执行清单勾选 + 端到端走查脚本（43 项真实 HTTP 核查全过）
+41ffc6d1dcdcd9096a176d2c5ea70d9a2e6f510a	957b4f832952ea5291d37e4a8eb379b11c3856dc	2026-10-19 01:03	test: 计划D 全量回归与交付清单核对通过
+166e0cde9781261248506888d4f7aceca4152153	6f82059e279bf0afd743659134953c43ce4e8f22	2026-10-19 01:09	feat: 拍摄页加左上 ‹ 回主页（退出停摄像头流）；全站返回统一为左上 ‹；设置 ✕ 加大至 40px
+5b9eaca327ebc4f612ba02f30a98922cd7e2bcab	37aad0cbfc00f0446d6fd1b82d5404f84fffef50	2026-10-19 14:17	docs: 待办清单（2026-10-19）——对焦动画/变焦设计/计划F真机验证/小组件/灵动岛与侧键 + 设计对照未实现项
+d9bcf4a0563b8371963f47b513c34a72572470de	1006453ef01ff94746379c91b3ba9b1426353ebc	2026-10-19 16:11	docs: 待办清单 v2.0——13 项新决策裁定（对焦动画/变焦/导入/导出/架子拉卷/特色方向/计划E时机等）+ 五阶段执行流程整合
+05d990bc12400903578b9fdbb650255695ededd3	d76c8c6f61af95e9ef3c14b53ff35bb01346576c	2026-10-19 16:38	feat: 对焦框完整过渡动画——点击缩放淡入、跟手缓动移动、锁定变色收缩、延迟淡出隐退
+d9f93654cf1f6540a3b366bc434b4f205316dbd9	c53b9fcbc46b042c562a8659d396d7e179488c8d	2026-10-19 19:22	docs: 待办清单 v2.1——iOS 测试提前，Web 收尾只做交互大件（W2/W3/W4/W8），小项修复包后置 iOS 调试阶段
+2146ad1b24e1c7fe15b6c2c7c0b44ee0b09588b8	3f1151aa0c9a7e4b6f80b125661d5cabab9772f7	2026-10-19 19:50	feat: 变焦交互——焦段分组胶囊（广角/标准/长焦，档内循环）+ 双指捏合连续缩放与锚点吸附 + 机型配置模拟（无长焦隐藏档）
+e79df8a4cbfc4125583bfc40212b40913d144016	2342165573b52fbfa864468c118edd6edc298efb	2026-10-19 19:57	fix: 随手记格记录入口移出取景器，内联到模式行「半格相机」右侧，不再与变焦条重叠
+9885d83aa9f019c5cbaf198aae45b501fc89281a	ad181524c47b6ce891c596f42cd1c91f4d9c416f	2026-10-19 20:32	feat: 胶卷架增强——三标签筛选（拍摄中/已成片/导入卷）、冲洗中置灰带冲扫进度、分页、搜索与列表视图
+897cc14cf39c95ce4d1230e4c3306eb9dba87d85	88274d69ba40ece8cf8f172403c3d3bc7e68adc5	2026-10-19 20:38	docs: 决策#23修订——登录改为Apple+邮箱验证码二选一，手机号列为未来候选
+5fc59f36de29f0505ac6e56db2c948490bb6d74f	1c18852e199a62118b1ad7b41405c6d933de58db	2026-10-19 20:53	feat: 随手记浮层两种关闭方案（右上角小号‹ + 再点入口收起）+「记录这一格」更名「记录这一刻」
+03beda42d9b657848b8e8cfb6c15296b4770ec05	3b60001ce3863ea5346d2084f6517fb2717ccbb3	2026-10-19 21:19	feat: 拉卷导航增强——整卷缩略带（视口高亮/点击直达/拖动跟卷）、跳编号（含A/B）、单张全屏（左右切换/随手记展示/退出回原位）
+e5e41ff1aa6a9c21d8b1ff9c1ed1c0e91c329f7c	8624d7c637c7a4fb22742a3d88b4e61f42799c9e	2026-10-19 22:04	feat: 12 格体验卷收尾——双影 12A/12B 边界测试 + 拉卷页体验卷徽标
+739db2bef9ef00ddc625282c9dbee3970c5e90b4	1317f4adfc12102539397faea370215bc4e59ee3	2026-10-19 22:04	feat: 免过片模式——设置开关后端持久化，拍完自动过片快门不锁定（默认关闭保留扳手仪式）
+b345c84aa27f84d18eaa1d548caee849f9bbbf78	55b0f52360621f3b8b0ce618bc05241567843289	2026-10-20 00:33	test: W10 验收测试——未过片重启恢复/36A-36B 边界/单独 A 提前封卷/封卷前全入口隐藏
+8cff62d39fe86f826f9c7504dac7fa0c7fb4e5b9	3f5186e9ae8fe330d0f65f036c7a7899f1445653	2026-10-20 00:33	fix: 随手记未保存草稿按格暂存 localStorage，退出再进入准确恢复（草稿优先于已存文字）
+1a9cfe0e3f2f78eff1ee2bd6a4c4c3493d2965f6	4600f90fa16ef742385e4edb37a3bb3d34a22456	2026-10-20 00:36	docs: W10-lite 走查收尾——W 系列全部标记完成，注明下一步进入阶段 1（计划 F · Xcode iOS 技术小样，先过 G4–G6 关口）
+ef6a7cdf951ef3215a15908fcdd1131e7a9e0399	4f9bfe2d7221312c6e14aaaebbe73a699100c5d4	2026-10-20 09:13	fix: 变焦成片与预览一致、免过片/过片状态同步——G1 核心交互收尾
+7661dad3876c846d69d312fefd087871337aca29	fae8ce2b635f5dcc1854d182ce5cdc3f650668c9	2026-10-20 09:15	feat: 图库/回忆/胶卷架与全站页面精修——并行会话 U1–U6 及 G 阶段界面工作落地
+313c9346037aa9481ead0afc82affdd544a42b59	03cf74d222bb3616ab0143f6c08ab04ca1ca12fd	2026-10-20 09:16	docs: 计划 G 交接与验收证据——验收记录、基准包、五语言映射、胶卷盒视觉方案与图标素材
+0e3f379e1066d7bac1c40025186ca9414bf0fcd0	b2c4fe983cc5ded62510895451fb5628df3c006a	2026-10-20 09:40	fix: C1 设置页弹出菜单按剩余空间择向——底部语言行不再被视口裁切
+4f0355b2a2a480c9bdacb0e32af4a9c04c54e9fa	70e968c66756e1ad592ce0f0c92df01479228e33	2026-10-20 09:40	fix: C2 图库底部弹层拖动 1:1 跟手——释放按位移/平滑速度归位
+13f1ebd46e995852c117fc7616144df268eabdc9	2623db5dcea7e6933fb3f4e1198e650be487709d	2026-10-20 09:41	fix: C3 过片扳手取实际位移——来回搓动退回进度，不能蒙混过片
+ac05a94bb046fd3fe415fba3ef131547250b8067	8e26dc440f8ed93a63d3dd5f81e0f30b0f3e9a09	2026-10-20 10:07	test: G1/W3 胶卷架状态证据——冲洗中置灰+进度、完成翻篇、导入卷、超长卷名无溢出
+82a1f7fbc2fa68af56fbd17b004daaec71b90a5a	d713406966b4e34a0a43bee4a024339534d401f6	2026-10-20 10:14	test: G2.0 巡检 + G3 五语言×双主题全页面版式矩阵（11 页×5 语言×2 主题=110 态）
+1e3503ffb8b7b23fb9adc95ffdccd91a2751a737	90c4a57ad8ce0c25d2d2e3efe972e974ec65c997	2026-10-20 10:17	docs: G4 基准包复跑可重现 + 五语言映射重生成覆盖 263 键
+d0f367e7255c137cb14ca0d79ab09849d58e583d	993d62a91108dddeb06e5646707e3c2f729122f1	2026-10-20 10:20	test: G5 失败恢复——冲扫中断重启续冲 pytest + 缩略图加载失败占位可用性走查
+5fb25c4dd545e155d973c4a13326bf66ba5c8252	a2c1019d338ad8938f9343609720c647eb1337d9	2026-10-20 10:39	feat: G1-FMT1/FMT2 格式适配——.3dl 入库、.cube 变体兼容、照片 EXIF 转正与整体回滚
+b77b9c89b5386c3aa8680e0d7d6935b2d4dcf81b	ca0e0eb5e653c62b504136c45f1b23ff6e6df6f8	2026-10-20 10:43	docs: G6 关口证据齐备——验收记录 G0–G5 通过（Web 范围）、待办清单阶段 0 事实完成
+141df9d0ca971c977cd4973935541ab2297496ed	945f46c3dd5e865e4d5cd8dfc94c72f4b721964c	2026-10-20 10:44	test: 刷新 G1 变焦过片验收截图（最终回归时 QA 脚本重跑产物）
+2855204faf3f0f989eb9004cffb8efe243dd4c1c	c42f87136906e0607f308c8c8c2456630ccde5b6	2026-10-20 12:32	docs: 回忆功能演进与格式矩阵 iOS 侧核对划入 iOS 完整版统一设计
+ea16c0f2bb57cc1e35158ebdd002b5fb3c88e56c	5d7fcea9cc24de7402fd7e86368b5eb4cfa642fc	2026-10-20 12:55	记录 iOS 工程位置（ios program/）、Bundle ID top.ifccam.app 与 git 署名约定；补 Xcode gitignore；纳入 IFC Cam 初始工程
+1856b1ce61bdc3d2144e4f54eef8a45c5c984a6e	f4233bd2710b2abc42252abc3d2c1cc6f12b1784	2026-10-20 12:55	修正：移除 IFC Cam 内嵌 git 仓库，工程文件纳入外层仓库追踪
+c3b655bbaf80d0202836c95a0f4e097656c209ff	4616947e968288ee1de1b33c26d1866570a6f8f9	2026-10-20 13:31	fix: 页面标题与 html lang 随界面语言切换——G3 五语言复核补缺
+be6b3f7e7a5243a4938a29ea73c68a84268bbe2e	e5edde2a019343b2d26731c9a2337aaa2e96a536	2026-10-20 13:31	docs: 计划 F 与交接清单复核修订——ios program 路径、Bundle ID、基准容差、恒等 LUT 占位
+b35f8a9ee0dce805885f439fe39fbabba209237a	1a51867cb3579b3cfc4b8a0c71f6c049f219ced8	2026-10-20 13:32	test: 复跑 G1/G3 浏览器 QA 证据刷新（四组全过）+ G5 真机浏览器抽查
+99baef08fd2f8cb2f80bc330b5af669d2de7d9fb	85a0166e77f3f5ed3c9cb30e6492c3db652c8949	2026-10-20 13:32	docs: 验收记录 2026-10-20 全量复核——复跑结果入账，登记 G3-2/G4-1/G4-2/G4-3/G2-1
+b5a4f858a162031c85eca1d87cb77ff3fa1b2e90	1b0aa1787044dc7326de86b793797e78f92c6293	2026-10-20 13:33	docs: 待办清单阶段 0 补记 2026-10-20 全量复跑复核通过
+50313c3edd0bc3b7e0f1fcd54cfc46957cfedac0	70cf5057a4206620e2b2185d5920f0ce431f99d4	2026-10-20 16:19	feat: iOS 小样骨架与原子保存验证
+5c17c099eacb0b4c58d7aefd0f72206a5edc8b47	c1455d49859ff91f5eb4af7f191249d34772927f	2026-10-20 16:32	fix: IFC Cam Bundle ID 纠正为 top.ifccam.app 体系（app/tests/uitests 三个 target）
+a21d3674544288e129ce47f4d15773ef4f087db0	13d0eb9b8c5c6980212364cca2942c79251655e5	2026-10-20 16:44	docs: 新增 iOS 阶段 Kimi Code 启动提示词（F2 引擎 + 完整版骨架并行）
+92238ba8bc05b237c76420206a4c418d8460f50b	d5b0b0ee864d8f63250da7b50803e31473310ec8	2026-10-20 16:55	test: F2 对齐用无颗粒基准中间层——build_ios_reference_nograin.py 与 30 张参考输出
+84522385095c29f2f7f64ebdf002e424c2450898	9b9bb9ad1997fb9b34264c3c405fcc6f94e37343	2026-10-20 18:07	feat: 三款滤镜管线与一致性验证
+95a51bc5cd4b0a99252b21b624b2c1c94ed266d1	1a4be5bc9960a4ef9edb631447f28bc6ac00e688	2026-10-20 19:12	feat: IFC Cam 完整版界面骨架与五语言底座
+f30b155a0a99197d4da9ae8921fbd45c6f54ec3b	323b1681b011fd7dee71d7bf9176a715c830dbf3	2026-10-20 20:23	feat: FilmProto 验证模块并入 IFC Cam——Store/Capture/Engine 与测试迁移、GRDB 接入、技术验证入口、FilmProto 退役
+9cfda97865ae7c2262d44d29213926527599aec0	2a7f63eebd837af5da704d563dac9a51adf9b785	2026-10-20 20:33	fix: CameraController 并发隔离重构，消除 Swift 6 模式预警告
+69c1697f0146b328c56db1b0171a013c7819e051	66a86e248cdc00af9c5d92992cd5da5834f9a8da	2026-10-20 20:35	feat: 位置权限改走系统授权 + 五款策展强调色——移除自制二次选择框、拒绝态不再重复请求；强调色改明暗双值调色板并补 accent-ink 对比色；首页设置图标精修
+d7c7ac5f83c2b8af3f240db1edf8852eae56ed2b	84d3a88582ec038376495de726c100be4daee473	2026-10-20 20:57	docs: 记录 F1 真机第 1 轮强杀结果 + iOS 四页原生布局保持现状的用户决定
+d6b8c4e5131e5f7411d624f959f6642f9b6d0cc0	e9ac15990a82e89277304c7d80a4147c8aa5aafd	2026-10-20 21:02	docs: 胶卷架新形态——层板改格子柜，取出动画 + 片头垂落（2026-10-20 用户提出，附参考图）
+165e84e4a2a5c5a86ec80364936e24902499feec	79c536ffff47ac0f42391f14d9ecd12b46c5f8bc	2026-10-20 21:04	docs: 包装方针修订——卷名原创、包装允许神似真实胶卷（三条红线：不碰真商标/真卷名/逐像素复刻）
+a0bea078fa18bbb7f862b27e1d0ebb532392b553	de3a4913283ca0748d60935e6f1130340b9bed13	2026-10-20 21:24	docs: F1 真机验证完成——iPhone 17 Pro 5 轮强杀孤儿计数清零（第 5 轮实命中写窗），Step 3 勾选
+20e69e56a1b6db3fb290cb47c49c387d75093755	cf7839bd5413a53cdb7bb88d2457ce582356907b	2026-10-20 21:26	feat: 技术验证页加「清空验证照片」——沙盒目录整体删除重建，供 F3/F4 验证复用
+13b3baf53b34d40c6818b24505af69c4376182b8	b6dd0942665957b4b83e17b59c806397d1dbe55c	2026-10-20 21:44	feat: EV 硬件补偿与管线互斥验证——resolveCapture 单入口裁决，真机 EXIF/亮度递增/落盘零偏全过
+b7b51b735f058aeea20ff1f96a3743b465fc6d99	0cee0c9cefaee25c52b86a205e7b190b231588de	2026-10-20 23:19	docs: G2-1 关单——用户确认 DOM/CSS 纸标罐方案 A，设计文档 §2/§7 回写（格子柜形态 + 包装方针修订），3D 素材路线作废
+55e38ae77e95cb652d641b992649a8d3e4b9e50c	14ae23037855e5da7f7b8817148a922e56c0799f	2026-10-21 00:21	feat: 冲扫任务持久化与断点续冲验证（F4）
+859ec761201bd7973e08c38cd7d2f8064be627ca	3bce51b55d274d5a357f5f4823052dae75e4ddff	2026-10-21 09:59	feat(films): 接入 16 款实验室 LUT 胶卷（原创卷名，纯 LUT 直出配方）
+591ad3c2b78f1ae204e8d0eb27f9ffdd37e5c703	5b98f612adffdd289271a5f2c959acaae9797459	2026-10-21 10:02	docs(plan-F): F2 节补记 16 款实验室 LUT 入库事实与首发卷 parity 待办边界
+3b8e769cf5880cc7d734c7204ca218003cab41c1	827506cfc63f921368fa5718f7a7731bc3130500	2026-10-21 11:11	feat: connect GPU preview and verify F2 on device
+3db9da2243d23ffa66f5a48cdd63144f157ee8ae	110ad94a5a8e483f4ebed34b4695f5bb02c8bfb3	2026-10-21 11:20	fix: tighten developed film strip spacing and record UI follow-up
+be7119aee8bc5fa2189260fd33c8bbeb5ebd80c5	f6bfe4bd37f02a7ba51656a04c72b61f00bd92f7	2026-10-21 12:17	docs(handoff): 新增两条 Kimi Code 任务提示词（拍摄页滤镜预览 / 格子柜胶卷架视觉）
+619faff7a8d5b014aee101ab4295c13e7007cc99	650e8ad81ce687e5556ad1dcec577ab973f88917	2026-10-21 12:23	docs(handoff): 新增首页 UI 同步提示词（U1/U6 线稿原生复现）
+9392f44d18006db52e78039a30bdbea97f65409c	d758d47fd1cf19a34ace685abbe62b35409bfff7	2026-10-21 13:24	feat(camera): 普通模式真实拍摄与相册 + 全分辨率最终成片落盘
+11f611e6ddaf8fc2739dcf090d8aba0ba132ea7a	6fa234aa0fe7e61c9383d89d6bfefae5f357549b	2026-10-21 13:51	feat(shelf): 原生格子柜与纸标胶卷罐
+d9325c193d0d22eae0da0d6dbdbb91c2f8ddf049	9a6ce1d46809fdbb01098851ca332d2d3451f5cc	2026-10-21 14:27	feat(ios): 同步首页线稿与参考布局
+cde53dd18102749c99bb16aa52bb65ac75d23176	a57da59588479a3123782914a22067da352a926f	2026-10-21 16:04	fix(ios): 拍摄前校验视频连接并补即时进相册回归测试
+5e1069e5ea0dcd00bf419248d836241768d050f5	9a98d0f7c72d272722262216dfd7a704e1f3f3d2	2026-10-21 16:22	feat(ios): 首页回忆卡与按日分组回忆页（Web 基线原生落地）
+e25068864bccc1210ecb3c2c7a1fc5eac1023e6c	50e0a25c8d73bef24edf294d6f1bfac0fc5fad71	2026-10-21 16:45	docs(handoff): 回忆卡补同步验收记录与截图（待批准清单追加）
+419cd39ca9cd76c1451fc90f9dda4a1cd1681115	1fb8949336e4813fa6845bc577f2cdc4002664ed	2026-10-21 17:10	fix(ios): 首页模式卡统一跟随主题配色（2026-10-21 用户裁决）
+0ee3c384623efc97f1ad68dfe1fa714c5bb4c5f4	5fff04cd28fe877177e57fde0f0df10b6956e326	2026-10-21 17:16	docs(handoff): MainPathUITests 4/4 补跑通过（iPhone 17 模拟器）
+792a429019e149202b00a92260755b146aa56b9c	f0e5cf44f91f0a397ea5f3cf2d6907ece2986397	2026-10-21 21:46	feat(ios): 回忆文字与贴图本地持久化
+121616156a48df006e2107911bc8b2f082184e5b	37390c656dea31f59776e06fdb353360f3307954	2026-10-22 01:16	feat(ios): 整卷导出资产去重——帧级资产登记 sidecar，同册跳过/换册补挂/删资产补写；待办清单记录 2026-10-22 决策 E1-E7
+319c0e09c621c0d4103a517bb5b75b5a77854393	1bee77489bb90e81ce29236decfa46f4f3e2c99b	2026-10-22 01:25	feat(ios): 定位撤销中文引导——LocationCenter 发布拒绝态，拍摄页落盘后给出去设置引导（五语言）
+508c73f7eb5e1ab08d4c36a638dc70d41401b4f1	94f4ee528f60e10d3419fdd8fe97a9bccad5deba	2026-10-22 01:31	feat(ios): 语音随手记接入画格旁注 UI——录音中撤销权限保留已识别文字（denied.kept），识别终止分类上报，五语言引导
+ff6c0fc31339e9f72d2aa3c71e9ce4ae0d09bf77	deb8ded46024e2bc6b15d4f8dfcb8a288eaf9ded	2026-10-22 01:34	docs(handoff): 真机验收清单回写——导出去重/定位引导/语音拒绝态三项代码就绪，剩导入接真与潜影探视
+595e43f659205567125701432cd3cbdd747ae253	2a8149312f86517fb13c3db137909467251451d5	2026-10-22 12:53	docs(handoff): 新增 Kimi Code 代码清零→0.1.0 任务提示词
+2cbc4ffb24e087a737ba5abafa3bcc4845f36cb3	49d677320ad1a9c19b93465fd470cc0329e706f9	2026-10-22 13:09	设置 IFC Cam App 图标：胶片横幅 Logo（3200x3200 源图生成 1024x1024）
+1d317cace5be079c37bc63cae4d6edb52858e155	6a440a1c57ea0f183e1f9247fa970f10e031b961	2026-10-22 13:45	chore: 既有已验证工作归拢（代码清零前基线，27 套件逐套件回归全绿）
+e865150e0bec197dcafb0dbd831f56e40039ace7	6319e33bdb6ebd4e2399a6e1eb4220d4e09bc057	2026-10-22 15:03	feat(ios): 任务 A——胶卷架/卷内/拍摄页接真实持久层，暗袋探视潜影上线
+9e25ff34b16df01514fcf2882f26020fefc4694f	46b6113fe492eeaf0d3d5d97a2ae1a4ea229b83b	2026-10-22 15:03	docs(handoff): 架次 3 接真阻塞勾掉卷内成片与潜影探视（任务 A，e865150 代码就绪待真机复验）
+19af7c643c395828ae6c04c7266524be86a96444	a7899aca61265b1bfddac463ed97e694a50354b3	2026-10-22 16:33	feat(ios): 任务 B——真实胶卷导入接 PHPicker + W5 导入增强包
+2af68c71c77a467867832eb345a07ac0d145d01e	79340ca68b26e18325726ddd58c878b9215d6dad	2026-10-22 16:34	docs(handoff): 架次 3 接真阻塞勾掉真实胶卷导入（任务 B，19af7c6 代码就绪待真机复验）
+742f535ea124fbb78e6ab438c44bfcd986af9290	1d52ac2e08d7e12983bae9b98140f37090cbbccc	2026-10-22 18:08	feat(ios): 任务 C——W6 数据语义（四类时间戳/未知日期/导出剥坐标）+ W7 导出面板
+ee43c7dfb9a1dbdcddc7bc2162d3baad39e9a89d	9dc63ddeeb83dbdbbea4a7c382577874762f887e	2026-10-22 18:08	docs(handoff): 架次 5 足迹行标注导出剥离坐标代码就绪（任务 C，742f535）
+a89f57bf250a4d8ae3d85e6a122f0425973d4557	240e0c2d0bb30502f0ee1441af9653d4e5398733	2026-10-22 19:05	feat(ios): 任务 D——回忆功能六件套（那年今日/手动 CRUD/状态位持久化/Union-Find/比例制收藏/Ken Burns）
+08fc0837006514955fc406dd0c55858a57995a43	eee3e9ff2c25391bbe34102e4af94111852c05a9	2026-10-22 19:06	docs(handoff): 真机清单备注回忆六件套代码就绪（任务 D，a89f57b，待真机复验并入架次 5）
+f7bf52e4c3b4c17e6dd46045ba10d8b3ed54f23c	fd3a94031b462089d29e3a09a7e8179637132825	2026-10-22 19:29	feat(ios): 任务 E——旅行小册 UI 入口与分享
+37c3a9426fd7d9e4711108ef44b708b1627a854d	e390f9df16f1a92b7b6d6b05c43459f50d547fa8	2026-10-22 19:29	docs(handoff): 架次 5 旅行行标注小册入口与分享代码就绪（任务 E，f7bf52e）
+c33b341b6c002072df5265972e8e1a12b605fa73	69ecae48220fa32d710f045ab6a62b85273eda98	2026-10-22 21:32	feat(ios)+server: 任务 F——计划 E 账号与云同步代码就绪
+cc4dd2fd08676ad4ab9aace04b9cdb779adbe464	0361e662b5b3a81b1ae11efc9609943e186abb5f	2026-10-22 21:32	docs(handoff): 阶段 3 计划 E 代码就绪、真机清单新增架次 6（任务 F，c33b341）
+c71c4e1ade83807e287981a9b6c4e4fd527c9a87	e15357d20e23fb7db0d209f153e9f4814cae435d	2026-10-22 22:25	feat(ios): 普通模式三处对齐 Web——变焦分组胶囊 / 胶片模拟试片 / 半格记录一下
+d64e70ed39d7bd8e4c234f08889688f58ff56705	767b987d88f2e2f114644080e7efed40ede33774	2026-10-22 23:18	feat(ios): 冲洗 GPU 融合管线修复卡死崩溃 + 图库对齐 Web/苹果相册
+8404dab609f93703134a2f8d24990a1f34be49b1	b3222d227590d93802a581a62e29f26a80dcf395	2026-10-23 22:03	feat(ios)+server: 拍摄方向陀螺仪判定 + 半格存储方式（分别存储/拼图）+ 同格页渲染提速
+ba4dd1d79e4c1d3000e18157260d97c096c026dc	651514325fce736bb69f8596a736d156cbef97a4	2026-10-24 18:25	feat(ios): 图库详情删除后切下一张/上一张而非退回相册（删光才退出）+ 翻页规则单测
+9d35475103aa88bdb01376e7071457a77ca2ac1c	407e9541a699719a24b08c8f30b7192d95af5aa6	2026-10-24 19:44	fix(ios): 图库长按选片不生效——Button+ScrollView 吞 onLongPressGesture，改 zero-distance 拖拽手写 0.45s 计时
+4e06a57885b310a0d9430708e4b3bba81005ec38	ec033f0078acece01ac76b6ff3aa3765cb07c595	2026-10-26 12:45	fix(ios): 相机进入默认主摄 1×（虚拟多摄 videoZoomFactor 1.0=超广角，Expo #45409 修法）+ 右上角控件缩小 + 焦段卡单层圆形毛玻璃
+4f1a5397bb81fd75bf23027244511325e2a02428	ecdbe3b6d6dad389b1ff4a90eafe5552f0114e12	2026-10-27 21:09	feat(ios): 首发真实 LUT 与拍摄交互完善
+79d433bdf78189f94a6e05a589a87798d2b259f2	459965d5e82ecd21a35f4ddb980073209eb43930	2026-10-28 22:59	feat(ios): 完善真实胶卷归档与拍摄体验
+bf91f4878f6f0888859214fa7b046956864a307e	6add51717e557a2af738d8a3b4140dcd3e923511	2026-10-29 15:09	test(ios): 完善真机权限与系统验收
+da88555913097bb7002de35d4f36cbfc1d604fe8	9cd5f38b83615d92881122781065ba8e1d1fd79c	2026-11-03 20:27	feat(ios): 完善冲洗预渲染与拍摄交互
+dfe088f9b6e1fbaad0bc7fe5c725cac6788e3242	1dac6c6cd7ab618402afbcfeedc2727a76d75aed	2026-11-11 00:20	fix(ios): 修复代码审查的六个高优先级问题
+2729f165eb75e7d94586e3f2c7d0094b2d959b37	213a373ea26096971f8869ea25291d7c1982b44d	2026-11-11 17:59	feat(ios): 「记录一下」信纸卡片、最近删除重做、黑底页浅色状态栏
+8b4c227da5ac07b36e3427cb73e8eb4c7e392788	478b523d4be9c0228d292e91ff5fcd48fcf97552	2026-11-12 15:29	fix(ios): 统一顶栏圆形按键，确认键改对勾，回忆卡改横卡
+a05e289d5c81733761bcc0479718469f141b37ae	930dec8ed94b236ca64eaf0924de65b1a6a6c056	2026-11-12 17:33	fix(ios): 缩短首页回忆入口并对齐胶片焦段间距
+e50664a274d348e61482dd230278620f70aa3f1a	213c1a6a135a5a30e2b5b6af6a905fd5b4f146b0	2026-11-12 17:46	fix(ios): 收尾拍摄导入与后台恢复改动
+c654e2422d84c3a2284d059e4e592f97b39c3c79	9187e63649859bf0f81af67fee5e4fa7a9d3ca11	2026-11-12 19:04	test(ios): 补充真机验收记录与视觉巡检用例

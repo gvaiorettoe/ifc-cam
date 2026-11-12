@@ -14,7 +14,7 @@
 项目现状（已核实，不必重查）：
 
 - iOS 技术小样工程已建于 `ios program/FilmProto/FilmProto.xcodeproj`（Bundle ID `top.ifccam.app.filmproto`，显示名 IFC Cam，deployment target iOS 16，GRDB 7.11.1 via SPM，无内嵌 git 仓库）。F1「拍摄可靠保存」已完成：`Store/PhotoStore.swift`（tmp → F_FULLFSYNC → rename → 目录 fsync → DB 事务提交，失败整体回滚，启动 recover() 清 tmp/孤儿并报数）+ `Capture/CameraController.swift`（AVCaptureSession HEIF 照片流），Swift Testing 8/8 通过，提交 50313c3。真机验证部分待用户执行。
-- 完整版工程空壳已建于 `ios program/IFC Cam/IFC Cam.xcodeproj`，Bundle ID 已纠正为 `top.ifccam.app`（提交 5c17c09），目前只有 Xcode 模板代码。
+- 完整版工程空壳已建于 `ios program/IFC Cam/IFC Cam.xcodeproj`，Bundle ID 已纠正为 `top.ifccam.app`（提交 c1455d4），目前只有 Xcode 模板代码。
 - Web 样机（`app/`）G0–G5 全部通过。Web→iOS 基准包在 `交接文档/iOS基准/`：10 张合成输入 + 每款滤镜 10 张输出 + `manifest.json`（含 SHA-256 与依赖版本），可用 `scripts/build_ios_reference.py` 重跑；容差定义见 `交接文档/iOS前置交接清单.md`。
 
 本次两个任务，用户已批准并行：

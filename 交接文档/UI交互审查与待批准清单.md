@@ -102,7 +102,7 @@
 
 ## 2026-10-21 iOS 首页回忆卡补同步验收
 
-- 起因：首页 UI 同步（d9325c1）漏接 Web 参考稿中的「回忆」卡片（`app/static/js/pages/home.js` 的 `home-memory-card`）。本批按 Web 的按日分组基线补回首页回忆卡，并接通本地回忆列表与照片详情（提交 `5e1069e`）。
+- 起因：首页 UI 同步（9a6ce1d）漏接 Web 参考稿中的「回忆」卡片（`app/static/js/pages/home.js` 的 `home-memory-card`）。本批按 Web 的按日分组基线补回首页回忆卡，并接通本地回忆列表与照片详情（提交 `9a98d0f`）。
 - 范围：`MemoryGroup`（新增）、`MemoriesView`/`MemoryDetailView`（新增）、`HomeView`（回忆卡）、`NormalPhotoDetailView`（新增 `photoIDs` 子集翻页，nil 时行为不变）、`ContentView`（两条新路由）、`Localizable.xcstrings`（新增 memories / noMemories / memories.photoCount 三键五语言，文案对齐 Web locales）及对应测试。不引入网络服务，不改原图；place/album/trip/moment 等回忆类型待数据层就绪后补。
 - 分组口径（对齐 `app/api/memories.py` 的 by_day 基线）：只收今天之前拍摄的照片，按当地日历日分组，组间日期倒序、组内新到旧，ID 为 `day:YYYY-MM-DD`。
 - 与 Web 的一处刻意差异：Web 首页回忆卡在有回忆时直达最近一段详情；原生改为统一进回忆列表再进详情（列表页在原生端为正式页面，空库时卡片保留可见入口进空态列表）。
