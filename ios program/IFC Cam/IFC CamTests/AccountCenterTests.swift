@@ -30,6 +30,7 @@ final class FakeAuth: AuthServing, @unchecked Sendable {
     var validAccess = "access-1"
     var refreshCounter = 0
     var refreshThrows = false
+    var accountFailure: CloudClientError?
     var loggedOut: [String] = []
     var nextEmailCode: String? = "123456"
     /// 注销宽限终点（scheduleDeletion 后置入档案）。
@@ -77,6 +78,7 @@ final class FakeAuth: AuthServing, @unchecked Sendable {
     }
 
     func account(accessToken: String) async throws -> AccountProfile {
+        if let accountFailure { throw accountFailure }
         guard accessToken == validAccess else { throw CloudClientError.unauthorized }
         return makeProfile()
     }
@@ -170,6 +172,23 @@ struct AccountCenterTests {
         await center.reloadProfile()
         #expect(center.state == .guest)
         #expect(center.profile == nil)
+    }
+
+    @Test("临时网络错误保留账号和令牌，允许稍后重试")
+    func transientProfileFailureKeepsSession() async throws {
+        let auth = FakeAuth()
+        let tokens = MemoryTokenStore()
+        let center = makeCenter(auth: auth, tokens: tokens)
+        try await center.verifyEmail(email: "a@b.c", code: "123456")
+        auth.accountFailure = .transport("offline")
+        await center.reloadProfile()
+        #expect(center.state == .signedIn)
+        #expect(center.profile?.id == "acc-1")
+        #expect(tokens.read(key: "accessToken") == "access-1")
+        #expect(tokens.read(key: "refreshToken") == "refresh-0")
+        auth.accountFailure = nil
+        await center.reloadProfile()
+        #expect(center.state == .signedIn)
     }
 
     @Test("注销宽限：排期后进入 gracePeriod（终点可读），撤销回 signedIn")

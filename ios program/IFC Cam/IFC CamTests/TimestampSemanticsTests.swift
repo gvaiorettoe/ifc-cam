@@ -88,7 +88,7 @@ struct TimestampSemanticsTests {
         #expect(photo.takenAt! >= beforeShot && photo.takenAt! <= Date())
 
         // 封卷（无中枢路径：只转状态）→ sealedAt 记录、developedAt 仍 nil
-        library.seal(rollID: roll.requireID)
+        try library.seal(rollID: roll.requireID)
         let sealed = try #require(library.roll(roll.requireID))
         #expect(sealed.status == "developing")
         #expect(sealed.sealedAt != nil)

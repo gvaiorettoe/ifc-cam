@@ -14,7 +14,7 @@ import SwiftUI
 @main
 struct IFC_CamApp: App {
     @State private var store = MockRollStore()
-    @State private var normalPhotos = NormalPhotoLibrary()
+    @State private var normalPhotos: NormalPhotoLibrary
     @State private var settings = AppSettings()
     /// 真实卷库会话层：生产库 + 冲扫中枢（装配失败兜底临时库，界面可用但数据不跨启动）。
     @State private var library: RollLibrary
@@ -33,6 +33,11 @@ struct IFC_CamApp: App {
         UITestFixture.resetStoreDirectoriesIfRequested()
         #endif
         let library = RollLibrary.production() ?? RollLibrary.fallback()
+        if let center = library.developCenter {
+            DevelopBackgroundController.shared.onBackgroundWake = { sink in
+                await center.pumpFromBackground(progressSink: sink)
+            }
+        }
         #if DEBUG
         UITestFixture.seedIfRequested(rollStore: library.rollStore, photoStore: library.photoStore)
         UITestFixture.seedNormalPhotosIfRequested()
@@ -75,9 +80,6 @@ struct IFC_CamApp: App {
                 .task {
                     DevelopWorkloadPolicy.shared.setForeground(scenePhase == .active)
                     guard let center = library.developCenter else { return }
-                    DevelopBackgroundController.shared.onBackgroundWake = { sink in
-                        await center.pumpFromBackground(progressSink: sink)
-                    }
                     center.recoverAndPumpOnLaunch()
                 }
                 .onChange(of: scenePhase) { _, phase in

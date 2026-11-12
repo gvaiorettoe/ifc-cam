@@ -64,6 +64,7 @@ enum RollExportError: Error, Equatable {
     case permissionDenied
     /// 写入或补挂资产时图库侧失败（占位符缺失、相册不存在等）。
     case writeFailed
+    case locationRemovalFailed
 }
 
 /// 导出失败中文引导（2026-10-23 架次 3 真机验收：弹层原样展示枚举名 permissionDenied，
@@ -77,6 +78,7 @@ extension RollExportError: LocalizedError {
         case .noRenderedFrames: "这卷没有可导出的内容。"
         case .permissionDenied: "没有系统相册权限。请在系统设置中允许 IFC Cam 添加照片后重试。"
         case .writeFailed: "写入系统相册失败，请检查相册权限后重试。"
+        case .locationRemovalFailed: "无法安全移除照片位置，已取消这张原图的导出。"
         }
     }
 }
@@ -517,9 +519,15 @@ final class RollExporter {
             }
             let raw = try photoStore.loadData(record)
             // 导出边界剥离坐标（W6/决策 #21）；原图字节不动
-            let stripped = PhotoGeotag.strippingLocation(from: raw) ?? raw
+            // Fail closed: never export source bytes when metadata removal fails.
+            // ImageIO round-trip pattern: https://github.com/Ikteder/ExifVeil
+            guard let stripped = PhotoGeotag.strippingLocation(from: raw),
+                  PhotoGeotag.gpsDictionary(in: stripped) == nil else {
+                throw RollExportError.locationRemovalFailed
+            }
             try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
-            let tempURL = tempDirectory.appendingPathComponent("original-\(photoID).heic")
+            let tempURL = tempDirectory.appendingPathComponent(
+                "original-\(photoID).\((record.fileName as NSString).pathExtension)")
             defer { try? FileManager.default.removeItem(at: tempURL) }
             try stripped.write(to: tempURL, options: .atomic)
             return try await library.addImage(at: tempURL, toAlbumID: toAlbumID)

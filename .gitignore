@@ -23,3 +23,8 @@ LUT合集/
 
 # 临时验证输出
 tmp_verify/
+
+# 本地测试辅助文件与开发服务数据
+/.ifc-focused-tests.log
+/.ifc_test_runner.py
+/server/ifc-server.sqlite

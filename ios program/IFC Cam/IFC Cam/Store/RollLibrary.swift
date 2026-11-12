@@ -99,6 +99,11 @@ final class RollLibrary {
     /// 生产装配：生产库 + 冲扫中枢（启动即建，一次持有）。
     static func production() -> RollLibrary? {
         guard let stores = makeProductionStores() else { return nil }
+        // Reconcile unfinished photo writes before loading frames or starting the pump.
+        // PhotoStore recovery follows the same startup discipline as the normal library.
+        // https://github.com/groue/GRDB.swift
+        do { _ = try stores.photoStore.recover() }
+        catch { print("[RollLibrary] photo recovery failed: \(error)") }
         return RollLibrary(
             rollStore: stores.rollStore,
             photoStore: stores.photoStore,
@@ -322,6 +327,19 @@ final class RollLibrary {
         return try rollStore.frame(frameID)!
     }
 
+    /// File writes and hashing run off the UI actor; cache publication stays on it.
+    func recordShotAsync(rollID: Int64, photo: CapturedPhoto, location: LocationFix? = nil) async throws -> Frame {
+        let rollStore = self.rollStore
+        let photoStore = self.photoStore
+        let frameID = try await Task.detached(priority: .userInitiated) {
+            try Self.insertShot(rollStore: rollStore, photoStore: photoStore,
+                                rollID: rollID, photo: photo, location: location)
+        }.value
+        reloadFrames(rollID: rollID)
+        refresh()
+        return try rollStore.frame(frameID)!
+    }
+
     /// 原图可靠落库后再安排拍后预渲染，不影响拍摄中的卷状态。
     func schedulePreRender(frameID: Int64) {
         developCenter?.schedulePreRender(frameID: frameID)
@@ -476,15 +494,15 @@ final class RollLibrary {
 
     /// 封卷（同步）：状态转 developing 并建冲扫任务——落地胶卷架时已是「冲扫中」。
     /// 无冲扫中枢（预览/测试装配）时只转状态不入队。
-    func seal(rollID: Int64) {
+    func seal(rollID: Int64) throws {
         guard let roll = roll(rollID), roll.status == "shooting", roll.shotCount > 0 else { return }
         if let developCenter {
-            _ = try? developCenter.enqueue(rollID: rollID)
+            _ = try developCenter.enqueue(rollID: rollID)
         } else {
             var sealed = roll
             sealed.status = "developing"
             sealed.sealedAt = .now
-            try? rollStore.updateRoll(sealed)
+            try rollStore.updateRoll(sealed)
         }
         refresh()
     }
@@ -499,7 +517,7 @@ final class RollLibrary {
 
     /// 封卷 + 冲扫一气呵成（测试与无导航场景用）。
     func sealAndDevelop(rollID: Int64) async {
-        seal(rollID: rollID)
+        do { try seal(rollID: rollID) } catch { return }
         await startDevelop(rollID: rollID)
     }
 
@@ -518,6 +536,19 @@ final class RollLibrary {
         importEngine.deleteDraft(draft)
         refresh()
         return roll(rollID)!
+    }
+
+    func finalizeImportAsync(_ draft: ImportDraft) async throws -> Roll {
+        guard let importEngine else { throw RollError.sealed }
+        let rollStore = self.rollStore
+        let photoStore = self.photoStore
+        let rollID = try await Task.detached(priority: .userInitiated) {
+            try importEngine.createRoll(from: draft, rollStore: rollStore, photoStore: photoStore)
+        }.value
+        importEngine.deleteDraft(draft)
+        refresh()
+        guard let result = roll(rollID) else { throw RollError.notImported }
+        return result
     }
 
     /// 放弃草稿：清理暂存目录。

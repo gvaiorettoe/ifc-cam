@@ -609,6 +609,15 @@ nonisolated final class RollStore: @unchecked Sendable {
         return name
     }
 
+    /// Unmodified imported images share the durable original inode. Removing either
+    /// directory entry leaves the other intact, so no second full-size copy is needed.
+    func linkUnmodifiedRendered(originalURL: URL) throws -> String {
+        let name = "\(UUID().uuidString).\(originalURL.pathExtension)"
+        try fm.linkItem(at: originalURL, to: renderedDirectory.appendingPathComponent(name))
+        try PhotoStore.fullSync(directory: renderedDirectory)
+        return name
+    }
+
     /// DB 提交失败时回滚已落盘成片。
     func deleteRendered(_ name: String) {
         try? fm.removeItem(at: renderedDirectory.appendingPathComponent(name))
@@ -652,12 +661,16 @@ nonisolated final class RollStore: @unchecked Sendable {
             try Frame.filter(Column("rendered_path") != nil).fetchAll(db)
         }
         let referenced = Set(frames.compactMap(\.renderedPath))
-        for name in names where name.hasSuffix(".heic") && !referenced.contains(name) {
+        let imageNames = Set(names.filter {
+            ["heic", "heif", "jpg", "jpeg", "png", "tif", "tiff"].contains(
+                URL(fileURLWithPath: $0).pathExtension.lowercased())
+        })
+        for name in imageNames where !referenced.contains(name) {
             try fm.removeItem(at: renderedDirectory.appendingPathComponent(name))
             orphanRenders += 1
         }
 
-        let onDisk = Set(names.filter { $0.hasSuffix(".heic") })
+        let onDisk = imageNames
         let dangling = frames.filter { $0.renderedPath.map { !onDisk.contains($0) } ?? false }
         if !dangling.isEmpty {
             try dbPool.write { db in

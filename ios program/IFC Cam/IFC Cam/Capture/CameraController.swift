@@ -169,6 +169,8 @@ final class CameraController: NSObject, ObservableObject {
     nonisolated(unsafe) let session = AVCaptureSession()
     nonisolated(unsafe) private let photoOutput = AVCapturePhotoOutput()
     nonisolated private let sessionQueue = DispatchQueue(label: "top.ifccam.app.capture")
+    nonisolated(unsafe) private var sessionObservers: [NSObjectProtocol] = []
+    nonisolated(unsafe) private var wantsRunning = false
     /// F2 Step 3：视频帧输出（滤镜预览用），仅在 videoQueue 上回调。
     nonisolated(unsafe) private let videoOutput = AVCaptureVideoDataOutput()
     nonisolated private let videoQueue = DispatchQueue(label: "top.ifccam.app.preview")
@@ -227,6 +229,58 @@ final class CameraController: NSObject, ObservableObject {
     @Published private(set) var isSystemControlPresented = false
     /// videoZoomFactor KVO：系统控件（Camera Control 滑动）驱动时把倍数同步回界面。
     nonisolated(unsafe) private var zoomObservation: NSKeyValueObservation?
+
+    override init() {
+        super.init()
+        // Apple's AVCam recovery pattern: observe interruption and media-services reset.
+        // https://github.com/AppTyrant/AVCamBuildingACameraApp
+        let center = NotificationCenter.default
+        sessionObservers = [
+            center.addObserver(forName: .AVCaptureSessionWasInterrupted, object: session, queue: nil) { [weak self] _ in
+                self?.sessionQueue.async { [weak self] in
+                    guard let self else { return }
+                    Task { @MainActor in
+                        self.isRunning = false
+                        self.lastError = String(localized: "camera.interrupted")
+                    }
+                }
+            },
+            center.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: session, queue: nil) { [weak self] _ in
+                self?.resumeAfterInterruption()
+            },
+            center.addObserver(forName: .AVCaptureSessionRuntimeError, object: session, queue: nil) { [weak self] note in
+                self?.sessionQueue.async { [weak self] in
+                    guard let self else { return }
+                    let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
+                    if error?.code == .mediaServicesWereReset, self.wantsRunning {
+                        self.resumeOnSessionQueue()
+                    } else {
+                        Task { @MainActor in self.lastError = String(localized: "camera.sessionError") }
+                    }
+                }
+            }
+        ]
+    }
+
+    deinit {
+        for observer in sessionObservers { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    nonisolated private func resumeAfterInterruption() {
+        sessionQueue.async { [weak self] in
+            guard let self, self.wantsRunning else { return }
+            self.resumeOnSessionQueue()
+        }
+    }
+
+    nonisolated private func resumeOnSessionQueue() {
+        if !session.isRunning { session.startRunning() }
+        let running = session.isRunning
+        Task { @MainActor in
+            self.isRunning = running
+            self.lastError = running ? nil : String(localized: "camera.unavailable")
+        }
+    }
 
     // MARK: - 握持方向（W10 竖横混拍：运动传感器优先，见 CaptureOrientation）
 
@@ -418,7 +472,9 @@ final class CameraController: NSObject, ObservableObject {
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
         startMotionUpdates()
         sessionQueue.async { [weak self] in
-            guard let self, !self.session.isRunning else { return }
+            guard let self else { return }
+            self.wantsRunning = true
+            guard !self.session.isRunning else { return }
             self.session.startRunning()
             // 会话启动可能重置虚拟多摄的 videoZoomFactor（Expo PR #45409：默认落回
             // 超广角 1.0），启动后重新钉回主摄 1× 等效。
@@ -441,7 +497,9 @@ final class CameraController: NSObject, ObservableObject {
         stopMotionUpdates()
         isSystemControlPresented = false
         sessionQueue.async { [weak self] in
-            guard let self, self.session.isRunning else { return }
+            guard let self else { return }
+            self.wantsRunning = false
+            guard self.session.isRunning else { return }
             self.session.stopRunning()
             Task { @MainActor in self.isRunning = false }
         }

@@ -339,6 +339,14 @@ struct ImportEngineTests {
         #expect(frame.qcReasons == "import:as-is")
         let renderedName = try #require(frame.renderedPath)
         #expect(try Data(contentsOf: rig.rollStore.renderedDirectory.appendingPathComponent(renderedName)) == raw)
+        let record = try #require(try rig.photoStore.photo(id: frame.photoID!))
+        let originalURL = rig.photoStore.directory.appendingPathComponent(record.fileName)
+        let renderedURL = rig.rollStore.renderedDirectory.appendingPathComponent(renderedName)
+        let originalInode = try #require(FileManager.default.attributesOfItem(atPath: originalURL.path)[.systemFileNumber] as? NSNumber)
+        let renderedInode = try #require(FileManager.default.attributesOfItem(atPath: renderedURL.path)[.systemFileNumber] as? NSNumber)
+        #expect(originalInode == renderedInode)
+        try FileManager.default.removeItem(at: renderedURL)
+        #expect(try Data(contentsOf: originalURL) == raw)
     }
 
     // MARK: - ⑤ 归档卷落库（容量放开）

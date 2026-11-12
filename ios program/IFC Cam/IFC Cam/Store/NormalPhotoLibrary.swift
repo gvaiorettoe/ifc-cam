@@ -4,6 +4,11 @@ import ImageIO
 import Observation
 import UniformTypeIdentifiers
 
+// ImageIO/Metal thumbnail encoding is synchronous. A dedicated queue keeps it
+// off Swift's cooperative worker pool and bounds concurrent full-size buffers.
+// https://github.com/dpearson2699/swift-ios-skills/tree/main/skills/photokit
+private let normalThumbnailRenderQueue = DispatchQueue(label: "top.ifccam.normal-thumbnails", qos: .utility)
+
 @MainActor
 @Observable
 final class NormalPhotoLibrary {
@@ -265,13 +270,16 @@ final class NormalPhotoLibrary {
             renderedCache[key] = data
             return data
         }
-        let data = try await Task.detached(priority: .utility) {
+        let data: Data = try await withCheckedThrowingContinuation { continuation in
+          normalThumbnailRenderQueue.async {
+           do {
             let started = Date()
             let raw = try photoStore.loadData(record)
             let image = try ImageCodec.decodeThumbnail(raw, maxPixelSize: maxPixelSize)
             let decodedAt = Date()
             guard let configuration = try FilmPreviewConfiguration.load(id: record.filmSimID) else {
-                return try ImageCodec.encodeHEIF(image)
+                continuation.resume(returning: try ImageCodec.encodeHEIF(image))
+                return
             }
             let configuredAt = Date()
             let graded = Pipeline.process(image, configuration: configuration,
@@ -286,8 +294,12 @@ final class NormalPhotoLibrary {
                          gradedAt.timeIntervalSince(configuredAt) * 1_000,
                          Date().timeIntervalSince(gradedAt) * 1_000))
             #endif
-            return output
-        }.value
+            continuation.resume(returning: output)
+           } catch {
+            continuation.resume(throwing: error)
+           }
+          }
+        }
         if renderedCache.count > 80 { renderedCache.removeAll() }
         renderedCache[key] = data
         return data

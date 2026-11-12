@@ -10,6 +10,7 @@
 //
 
 import AVKit
+import Photos
 import SwiftUI
 
 struct NormalCameraView: View {
@@ -496,6 +497,7 @@ struct NormalCameraView: View {
 
     private func tapShutter() {
         guard !isCapturing, library.errorMessage == nil else { return }
+        isCapturing = true
         Task {
             await FilmShutterSequence.perform(feedback: {
                 withAnimation(.easeInOut(duration: 0.12)) {
@@ -513,8 +515,6 @@ struct NormalCameraView: View {
     }
 
     private func shoot() async {
-        guard !isCapturing else { return }
-        isCapturing = true
         captureError = nil
         let startedAt = Date()
         let selectedFilmID = filmSim?.id
@@ -548,6 +548,27 @@ struct NormalCameraView: View {
             print("[NormalCameraView] save failed: \(error)")
             return
         }
+        if settings.saveToSystem {
+            Task {
+                do {
+                    let cleanData = await Task.detached(priority: .utility) {
+                        PhotoGeotag.strippingLocation(from: captured.data)
+                    }.value
+                    guard let clean = cleanData,
+                          PhotoGeotag.gpsDictionary(in: clean) == nil else {
+                        throw PhotoGeotagError.destinationFailed
+                    }
+                    let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+                    guard status == .authorized else { throw NormalSystemSaveError.permissionDenied }
+                    try await PHPhotoLibrary.shared().performChanges {
+                        let request = PHAssetCreationRequest.forAsset()
+                        request.addResource(with: .photo, data: clean, options: nil)
+                    }
+                } catch {
+                    captureError = "\(String(localized: "camera.systemSaveFailed")) \(error.localizedDescription)"
+                }
+            }
+        }
         #if DEBUG
         let savedAt = Date()
         print(String(format: "[NormalCameraView] capture %.3fs, save %.3fs, total %.3fs",
@@ -570,6 +591,11 @@ struct NormalCameraView: View {
             router.path.append(AppRoute.normalTwin(photoID: record.id))
         }
     }
+}
+
+private enum NormalSystemSaveError: LocalizedError {
+    case permissionDenied
+    var errorDescription: String? { String(localized: "camera.systemAddPermission") }
 }
 
 /// 空白罐占位（Web createCan {blank:true} 对应）：未选胶卷时的中性罐轮廓。

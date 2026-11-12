@@ -116,6 +116,7 @@ struct FilmCameraView: View {
     @State private var pinchCurrentZoom: Double = 1
     @State private var isAdvancing = false
     @State private var isCapturing = false
+    @State private var captureError: String?
     @State private var noteTarget: NoteTarget?
     @State private var locationCenter: LocationCenter?
 
@@ -183,6 +184,14 @@ struct FilmCameraView: View {
             Button("film.keepShooting", role: .cancel) {}
         } message: {
             developMessage(roll)
+        }
+        .alert("camera.captureUnsaved", isPresented: Binding(
+            get: { captureError != nil },
+            set: { if !$0 { captureError = nil } }
+        )) {
+            Button("common.retry", role: .cancel) { captureError = nil }
+        } message: {
+            Text(captureError ?? "")
         }
         .confirmationDialog("film.rewindTitle", isPresented: $showRewindConfirm,
                             titleVisibility: .visible) {
@@ -474,11 +483,12 @@ struct FilmCameraView: View {
                 }
             }, capture: {
                 guard let photo = await capturePhoto(roll: roll) else {
+                    captureError = camera.lastError ?? String(localized: "camera.captureNotReady")
                     isCapturing = false
                     return
                 }
                 do {
-                    _ = try library.recordShot(
+                    _ = try await library.recordShotAsync(
                         rollID: roll.requireID,
                         photo: photo,
                         location: locationCenter?.lastFix
@@ -487,6 +497,7 @@ struct FilmCameraView: View {
                     // the camera. Competing GPU work made advancing feel sticky.
                 } catch {
                     print("[FilmCameraView] record shot failed: \(error)")
+                    captureError = "\(String(localized: "camera.saveFailed"))\n\(error.localizedDescription)"
                 }
                 isCapturing = false
             })
@@ -555,7 +566,12 @@ struct FilmCameraView: View {
 
     private func confirmDevelop(_ roll: Roll) {
         // 封卷同步落库（落地胶卷架即「冲扫中」，决策 #14），随后前台泵后台接着跑
-        library.seal(rollID: roll.requireID)
+        do {
+            try library.seal(rollID: roll.requireID)
+        } catch {
+            captureError = "\(String(localized: "film.sealFailed")) \(error.localizedDescription)"
+            return
+        }
         router.reset(to: .shelf)
         // Metal handles foreground throughput; utility QoS also keeps the CPU
         // fallback considerate when the user switches to another app.

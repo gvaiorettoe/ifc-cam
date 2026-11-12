@@ -51,6 +51,10 @@ struct MemorySlideshowView: View {
             .padding(.horizontal, 16)
         }
         .task { await render() }
+        .onDisappear {
+            if let videoURL { try? FileManager.default.removeItem(at: videoURL) }
+            videoURL = nil
+        }
     }
 
     /// 降采样加载（1280px 足够 1080p 画布做 Ken Burns 推近）→ 逐帧渲染。
@@ -71,8 +75,13 @@ struct MemorySlideshowView: View {
             .appendingPathComponent("ifc-slideshow-\(UUID().uuidString).mp4")
         do {
             try await SlideshowVideoWriter.write(images: images, to: output)
+            if Task.isCancelled {
+                try? FileManager.default.removeItem(at: output)
+                return
+            }
             videoURL = output
         } catch {
+            try? FileManager.default.removeItem(at: output)
             failed = true
         }
     }
@@ -82,13 +91,19 @@ struct MemorySlideshowView: View {
 private struct SlideshowPlayer: UIViewRepresentable {
     let url: URL
 
+    final class Coordinator {
+        var observer: NSObjectProtocol?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> PlayerView {
         let view = PlayerView()
         let player = AVPlayer(url: url)
         player.actionAtItemEnd = .none
         view.player = player
         // 循环：播完回到开头
-        NotificationCenter.default.addObserver(
+        context.coordinator.observer = NotificationCenter.default.addObserver(
             forName: .AVPlayerItemDidPlayToEndTime,
             object: player.currentItem, queue: .main
         ) { _ in
@@ -100,6 +115,12 @@ private struct SlideshowPlayer: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: PlayerView, context: Context) {}
+
+    static func dismantleUIView(_ uiView: PlayerView, coordinator: Coordinator) {
+        uiView.player?.pause()
+        uiView.player = nil
+        if let observer = coordinator.observer { NotificationCenter.default.removeObserver(observer) }
+    }
 }
 
 private final class PlayerView: UIView {

@@ -18,9 +18,9 @@ import UIKit
 
 /// 信纸视觉与排版口径。纸张是实体物件（同胶卷罐纸标），明暗主题都保持纸色，深色下略压暗防刺眼。
 enum NotePaper {
-    static let fontSize: CGFloat = 16
+    static var fontSize: CGFloat { UIFontMetrics(forTextStyle: .body).scaledValue(for: 16) }
     /// 每行固定 30pt（Web 信纸 16px 字 / 30px 行距），横线间距与之一致。
-    static let linePitch: CGFloat = 30
+    static var linePitch: CGFloat { UIFontMetrics(forTextStyle: .body).scaledValue(for: 30) }
     /// 文字区内边距（横线从上边距起算，第一条线在第一行底边）。
     static let textInsets = UIEdgeInsets(top: 8, left: 6, bottom: 8, right: 6)
 
@@ -86,7 +86,7 @@ struct RuledNoteTextView: UIViewRepresentable {
         view.tintColor = NotePaper.inkColor
         view.isEditable = isEditable
         view.isSelectable = isEditable
-        view.adjustsFontForContentSizeCategory = false
+        view.adjustsFontForContentSizeCategory = true
         view.accessibilityIdentifier = accessibilityID
         view.delegate = context.coordinator
         view.setNoteText(text)
@@ -138,6 +138,12 @@ final class RuledTextView: UITextView {
         // 明暗切换时重画横线（纸色为动态色）
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: RuledTextView, _) in
             view.rules.setNeedsDisplay()
+        }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: RuledTextView, _) in
+            let selected = view.selectedRange
+            view.setNoteText(view.text)
+            view.selectedRange = selected
+            view.setNeedsLayout()
         }
     }
 

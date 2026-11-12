@@ -49,6 +49,7 @@
 
 /* Begin PBXFileReference section */
 		A1F000000000000000000002 /* IFCWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = IFCWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F93039B330A48FBD0049C224 /* IFC Cam.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = "IFC Cam.xctestplan"; sourceTree = "<group>"; };
 		F97520E430872A6E00058D81 /* IFC Cam.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "IFC Cam.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F97520F130872A6F00058D81 /* IFC CamTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "IFC CamTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F97520FB30872A6F00058D81 /* IFC CamUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "IFC CamUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -133,6 +134,7 @@
 		F97520DB30872A6E00058D81 = {
 			isa = PBXGroup;
 			children = (
+				F93039B330A48FBD0049C224 /* IFC Cam.xctestplan */,
 				F97520E630872A6E00058D81 /* IFC Cam */,
 				F97520F430872A6F00058D81 /* IFC CamTests */,
 				F97520FE30872A6F00058D81 /* IFC CamUITests */,

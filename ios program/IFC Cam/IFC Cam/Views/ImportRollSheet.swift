@@ -35,6 +35,7 @@ struct ImportRollSheet: View {
     @State private var failures: [ImportItemFailure] = []
     @State private var stagingDone: Bool
     @State private var sealError: String?
+    @State private var isSealing = false
     @State private var inversionError: String?
     @State private var processingSlots: Set<Int> = []
 
@@ -91,7 +92,7 @@ struct ImportRollSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     // 对勾（见 TopBarButtons.swift）；旁白仍读「导入并封卷」
                     Button { seal() } label: { ConfirmToolbarLabel(title: "import.seal") }
-                        .disabled(!canSeal)
+                        .disabled(!canSeal || isSealing)
                         .accessibilityIdentifier("import.seal")
                 }
             }
@@ -431,24 +432,30 @@ struct ImportRollSheet: View {
     }
 
     private func seal() {
-        guard let engine, canSeal else { return }
+        guard let engine, canSeal, !isSealing else { return }
+        isSealing = true
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         var finalMetadata = metadata
         if finalMetadata.meteringISO == nil {
             finalMetadata.meteringISO = selectedStock.stock.iso
         }
-        do {
+        Task {
+          defer { isSealing = false }
+          do {
             let updated = try engine.update(
                 draft,
                 name: clean.isEmpty ? draft.name : clean,
                 format: nil,
                 metadata: finalMetadata
             )
-            let roll = try library.finalizeImport(updated)
+            // Heavy validation and durable writes are performed off the UI actor.
+            // https://github.com/groue/GRDB.swift
+            let roll = try await library.finalizeImportAsync(updated)
             library.reloadFrames(rollID: roll.requireID)
             dismiss()
-        } catch {
+          } catch {
             sealError = "\(error)"
+          }
         }
     }
 }

@@ -1,0 +1,39 @@
+{
+  "configurations" : [
+    {
+      "id" : "5E2D35C7-F93C-488C-A28C-D9FED373768B",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "performanceAntipatternCheckerEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:IFC Cam.xcodeproj",
+      "identifier" : "F97520E330872A6E00058D81",
+      "name" : "IFC Cam"
+    },
+    "testInteropMode" : "complete"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:IFC Cam.xcodeproj",
+        "identifier" : "F97520F030872A6F00058D81",
+        "name" : "IFC CamTests"
+      }
+    },
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:IFC Cam.xcodeproj",
+        "identifier" : "F97520FA30872A6F00058D81",
+        "name" : "IFC CamUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

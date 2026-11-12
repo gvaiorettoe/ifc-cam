@@ -481,7 +481,7 @@ struct RollLibraryTests {
         let roll = try library.loadFilm(.nuanyang400, format: .full, capacity: 3)
         try library.recordShot(rollID: roll.requireID, photo: try shot(3))
         // 无冲扫中枢装配：封卷后只转状态（developing），模拟冲扫中
-        library.seal(rollID: roll.requireID)
+        try library.seal(rollID: roll.requireID)
         #expect(library.roll(roll.requireID)?.status == "developing")
 
         #expect(throws: RollError.deletingDeveloping) {
@@ -610,7 +610,7 @@ struct RollLibraryTests {
         let library = library(rig, center: center)
         let roll = try library.loadFilm(.nuanyang400, format: .full, capacity: 1)
         try library.recordShot(rollID: roll.requireID, photo: try shot(1))
-        library.seal(rollID: roll.requireID)
+        try library.seal(rollID: roll.requireID)
 
         let pumping = Task { @MainActor in
             await library.startDevelop(rollID: roll.requireID)

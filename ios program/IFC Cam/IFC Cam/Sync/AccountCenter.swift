@@ -105,9 +105,14 @@ final class AccountCenter {
                 quota = try? await withValidToken { try await quotaServer.quota(accessToken: $0) }
             }
         } catch {
-            // 令牌彻底失效：回游客（本地数据不动）
-            state = .guest
-            profile = nil
+            // Network/server errors do not revoke local sign-in state.
+            lastError = error.localizedDescription
+            if (error as? CloudClientError) == .unauthorized {
+                tokens.delete(key: Self.accessKey)
+                tokens.delete(key: Self.refreshKey)
+                state = .guest
+                profile = nil
+            }
         }
     }
 

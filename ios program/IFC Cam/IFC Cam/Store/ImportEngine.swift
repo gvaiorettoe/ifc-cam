@@ -301,12 +301,14 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         guard Self.validate(data) else {
             throw ImportItemFailure(slot: slot, itemIdentifier: draft.items[index].itemIdentifier, reason: "undecodable")
         }
-        let processed = try Self.process(data)
         let dir = draftDirectory(id: draft.id)
         let originalName = "original-\(slot).heic"
         let displayName = "display-\(slot).heic"
         try Self.stageFile(data, named: originalName, in: dir)
-        try Self.stageFile(processed.display, named: displayName, in: dir)
+        let displayURL = dir.appendingPathComponent(displayName)
+        if fm.fileExists(atPath: displayURL.path) { try fm.removeItem(at: displayURL) }
+        try fm.linkItem(at: dir.appendingPathComponent(originalName), to: displayURL)
+        try PhotoStore.fullSync(directory: dir)
 
         var item = draft.items[index]
         item.originalFileName = originalName
@@ -352,8 +354,15 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         guard let originalName = item.originalFileName, let displayName = item.displayFileName else { return draft }
         let dir = draftDirectory(id: draft.id)
         let original = try Data(contentsOf: dir.appendingPathComponent(originalName))
-        let processed = try Self.process(original, inverted: inverted)
-        try Self.stageFile(processed.display, named: displayName, in: dir)
+        if inverted {
+            let processed = try Self.process(original, inverted: true)
+            try Self.stageFile(processed.display, named: displayName, in: dir)
+        } else {
+            let displayURL = dir.appendingPathComponent(displayName)
+            if fm.fileExists(atPath: displayURL.path) { try fm.removeItem(at: displayURL) }
+            try fm.linkItem(at: dir.appendingPathComponent(originalName), to: displayURL)
+            try PhotoStore.fullSync(directory: dir)
+        }
         draft.items[index].negative = inverted
         try save(draft)
         return draft
@@ -439,24 +448,24 @@ nonisolated final class ImportEngine: @unchecked Sendable {
         let ordered = Self.ordered(draft.items)
         let dir = draftDirectory(id: draft.id)
 
-        // 封卷前复验：逐张重读暂存字节并验证可解码，指名报错（可读后封卷的最后一道闸）。
-        var stagedBytes: [(item: ImportDraftItem, original: Data, display: Data)] = []
+        // Validate one item at a time; retaining 200 originals and display copies
+        // at once can exhaust memory before any durable write begins.
+        // Downsampling guidance: https://github.com/dpearson2699/swift-ios-skills/tree/main/skills/photokit
         for item in ordered {
             guard let originalName = item.originalFileName, let displayName = item.displayFileName,
                   let original = try? Data(contentsOf: dir.appendingPathComponent(originalName)),
-                  let display = try? Data(contentsOf: dir.appendingPathComponent(displayName))
+                  fm.fileExists(atPath: dir.appendingPathComponent(displayName).path)
             else { throw ImportEngineError.missingStagedFile("slot \(item.slot)") }
             guard Self.validate(original) else {
                 throw ImportItemFailure(slot: item.slot, itemIdentifier: item.itemIdentifier, reason: "undecodable")
             }
-            stagedBytes.append((item, original, display))
         }
 
         let perCell = draft.format == "twin" ? 2 : 1
-        let cells = (stagedBytes.count + perCell - 1) / perCell
+        let cells = (ordered.count + perCell - 1) / perCell
         let presetCapacity = draft.metadata.stock?.exposures ?? Self.presetCells
         let capacity = min(max(presetCapacity, cells), Self.hardPhotoCap)
-        let earliest = stagedBytes.compactMap(\.item.exifDate).min()
+        let earliest = ordered.compactMap(\.exifDate).min()
         let metadata = draft.metadata
         let text: (String) -> String? = { value in
             let cleaned = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -465,21 +474,45 @@ nonisolated final class ImportEngine: @unchecked Sendable {
 
         // 原图先入 PhotoStore（可靠保存纪律）；任一失败整体中止，卷/帧未建不留半成品。
         var prepared: [(item: ImportDraftItem, photoID: String, displayName: String)] = []
-        for (item, original, display) in stagedBytes {
+        var savedPhotoIDs: [String] = []
+        var savedRenderedNames: [String] = []
+        var committed = false
+        defer {
+            if !committed {
+                for name in savedRenderedNames { rollStore.deleteRendered(name) }
+                for id in savedPhotoIDs { try? photoStore.deletePhoto(id: id) }
+            }
+        }
+        for item in ordered {
+            guard let originalName = item.originalFileName, let displayName = item.displayFileName,
+                  let original = try? Data(contentsOf: dir.appendingPathComponent(originalName)),
+                  (item.negative == false || fm.fileExists(atPath: dir.appendingPathComponent(displayName).path))
+            else { throw ImportEngineError.missingStagedFile("slot \(item.slot)") }
             let record = try photoStore.savePhoto(
                 data: original, orientation: item.orientation,
                 width: Int32(item.width), height: Int32(item.height),
                 takenAt: item.exifDate   // 拍摄时间 = EXIF 原时间；无 EXIF 留 nil（未知日期，不冒充）
             )
-            let displayName = try rollStore.saveRendered(display)
-            prepared.append((item, record.id, displayName))
+            savedPhotoIDs.append(record.id)
+            let renderedName: String
+            if item.negative {
+                guard let display = try? Data(contentsOf: dir.appendingPathComponent(displayName)) else {
+                    throw ImportEngineError.missingStagedFile("slot \(item.slot)")
+                }
+                renderedName = try rollStore.saveRendered(display)
+            } else {
+                renderedName = try rollStore.linkUnmodifiedRendered(
+                    originalURL: photoStore.directory.appendingPathComponent(record.fileName))
+            }
+            savedRenderedNames.append(renderedName)
+            prepared.append((item, record.id, renderedName))
         }
 
         // 卷 + 帧单事务（同事务崩溃边界：要么整卷入架，要么不入）。
-        return try rollStore.dbPool.write { db in
+        let rollID = try rollStore.dbPool.write { db in
             var roll = Roll(
                 name: draft.name, filmID: metadata.stock?.id, capacity: capacity,
-                shotCount: stagedBytes.count, status: "developed",
+                shotCount: ordered.count, status: "developed",
                 kind: "imported", halfMode: draft.format,
                 startedAt: earliest   // 无 EXIF 留 nil = 未知日期（W6：不用当前日期冒充）
             )
@@ -521,6 +554,8 @@ nonisolated final class ImportEngine: @unchecked Sendable {
             }
             return rollID
         }
+        committed = true
+        return rollID
     }
 
     // MARK: - 底层
