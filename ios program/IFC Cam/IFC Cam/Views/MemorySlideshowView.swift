@@ -37,16 +37,18 @@ struct MemorySlideshowView: View {
             }
         }
         .overlay(alignment: .topTrailing) {
+            // 与导航栏图标键同为 44pt 玻璃圆（见 TopBarButtons.swift）
             Button { dismiss() } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
+                Image(systemName: "xmark")
+                    .foregroundStyle(.white)
+                    .topBarCircleBackground()
             }
+            .buttonStyle(.plain)
+            .environment(\.colorScheme, .dark)
             .accessibilityLabel("common.done")
             .accessibilityIdentifier("memory.slideshow.close")
-            .padding()
+            // 与导航栏按键同位：贴安全区顶、距屏边 16pt
+            .padding(.horizontal, 16)
         }
         .task { await render() }
     }

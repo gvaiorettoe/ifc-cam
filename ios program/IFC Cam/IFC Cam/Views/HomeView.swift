@@ -115,38 +115,16 @@ struct HomeView: View {
         .background(HomePalette.background)
         .navigationTitle("home.title")
         .toolbar {
-            if #available(iOS 26.0, *) {
-                ToolbarItem(placement: .topBarTrailing) {
-                    settingsButton
+            // 与胶卷册右上角同一口径：交给系统画 44pt 玻璃圆，不自绘底、不加外框
+            //（2026-11-12 真机反馈：原自绘 38pt 圆比其他页小一圈；见 TopBarButtons.swift）。
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: AppRoute.settings) {
+                    Label("home.settings", systemImage: "gearshape")
+                        .labelStyle(.iconOnly)
                 }
-                // 避免系统椭圆玻璃底与自定义圆形底叠加。
-                // 来源：https://github.com/conorluddy/LiquidGlassReference#part-3-navigation--toolbars
-                .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    settingsButton
-                }
+                .accessibilityIdentifier("home.entry.settings")
             }
         }
-    }
-
-    private var settingsButton: some View {
-        NavigationLink(value: AppRoute.settings) {
-            // 只保留一个 38 点圆形底；44 点命中区随按钮整体下移。
-            Image(systemName: "gearshape")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.primary)
-                .frame(width: 38, height: 38)
-                .background(.ultraThinMaterial, in: Circle())
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .frame(width: 44, height: 44)
-        .contentShape(Circle())
-        .offset(y: 6)
-        .accessibilityLabel("home.settings")
-        .accessibilityIdentifier("home.entry.settings")
     }
 }
 

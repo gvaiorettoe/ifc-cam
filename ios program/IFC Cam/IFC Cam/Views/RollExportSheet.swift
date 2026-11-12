@@ -60,8 +60,9 @@ struct RollExportSheet: View {
             .navigationTitle("export.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("common.done") { dismiss() }
+                // 「好了」改对勾，放回确认位（右上），与其他面板一致
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { dismiss() } label: { ConfirmToolbarLabel() }
                 }
             }
         }

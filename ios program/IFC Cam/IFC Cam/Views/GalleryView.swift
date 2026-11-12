@@ -67,32 +67,35 @@ struct GalleryView: View {
         .navigationTitle("home.album")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if category == .photos {
+            if category == .photos {
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("gallery.recentlyDeleted", systemImage: "trash") {
                             showRecentlyDeleted = true
                         }
                         .accessibilityIdentifier("gallery.recentlyDeletedOpen")
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        // 玻璃圆本身就是圆形底，图标不再带圈（见 TopBarButtons.swift）
+                        Image(systemName: "ellipsis")
                     }
                     .accessibilityLabel("gallery.recentlyDeleted")
                     .accessibilityIdentifier("gallery.recentlyDeletedMenu")
                 }
-            }
-            // Web 相册页右上角「选择」；仅照片页且有内容时出现
-            ToolbarItem(placement: .topBarTrailing) {
-                if category == .photos && !normalPhotos.photos.isEmpty {
-                    Button(selecting ? "common.cancel" : "gallery.select") {
-                        if selecting {
-                            selectedIDs = []
-                            selecting = false
-                        } else {
-                            selecting = true
+                // Web 相册页右上角「选择」；仅照片页且有内容时出现。
+                // 文字键保留系统胶囊，并与「⋯」圆隔开，不并成一条
+                if !normalPhotos.photos.isEmpty {
+                    TopBarCircleSpacer()
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(selecting ? "common.cancel" : "gallery.select") {
+                            if selecting {
+                                selectedIDs = []
+                                selecting = false
+                            } else {
+                                selecting = true
+                            }
                         }
+                        .accessibilityIdentifier("gallery.select")
                     }
-                    .accessibilityIdentifier("gallery.select")
                 }
             }
         }
@@ -555,12 +558,14 @@ private struct TripCreateSheet: View {
                     Button("common.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") {
+                    Button {
                         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !clean.isEmpty else { return }
                         _ = try? tripCenter.createTrip(
                             name: clean, startDate: startDate, endDate: max(endDate, startDate))
                         dismiss()
+                    } label: {
+                        ConfirmToolbarLabel()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("trip.create.confirm")

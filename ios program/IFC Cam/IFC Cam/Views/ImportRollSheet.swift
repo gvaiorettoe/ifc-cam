@@ -89,7 +89,8 @@ struct ImportRollSheet: View {
                     .accessibilityIdentifier("import.back")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("import.seal") { seal() }
+                    // 对勾（见 TopBarButtons.swift）；旁白仍读「导入并封卷」
+                    Button { seal() } label: { ConfirmToolbarLabel(title: "import.seal") }
                         .disabled(!canSeal)
                         .accessibilityIdentifier("import.seal")
                 }

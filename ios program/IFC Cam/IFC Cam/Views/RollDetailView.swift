@@ -68,12 +68,14 @@ struct RollDetailView: View {
         if let openedPhoto {
             VStack(spacing: 0) {
                 HStack {
+                    // 与导航栏返回键同为 44pt 玻璃圆（见 TopBarButtons.swift）
                     Button { closePhoto() } label: {
                         Image(systemName: "chevron.left")
-                            .font(.headline)
-                            .frame(width: 44, height: 44)
-                            .background(.white.opacity(0.12), in: Circle())
+                            .topBarCircleBackground()
                     }
+                    .buttonStyle(.plain)
+                    .environment(\.colorScheme, .dark)
+                    .accessibilityLabel("common.back")
                     .accessibilityIdentifier("rollViewer.close")
                     Spacer()
                     VStack(spacing: 2) {
@@ -87,8 +89,8 @@ struct RollDetailView: View {
                     Spacer()
                     Color.clear.frame(width: 44, height: 44)
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
+                // 与导航栏返回键同位（贴安全区顶、距屏边 16pt），打开看图时返回键不跳位
+                .padding(.horizontal, 16)
                 GeometryReader { geometry in
                     RollPhotoZoomView(url: openedPhoto.url,
                                       aspect: openedPhoto.aspect,
@@ -647,9 +649,11 @@ private struct ArchiveNoteSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") {
+                    Button {
                         try? library.appendArchiveNote(rollID: rollID, seq: seq, text: text)
                         dismiss()
+                    } label: {
+                        ConfirmToolbarLabel()
                     }
                 }
             }

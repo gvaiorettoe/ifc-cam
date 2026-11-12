@@ -242,8 +242,11 @@ private struct EmailSignInSheet: View {
                     Button("common.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(codeSent ? "account.verify" : "account.sendCode") {
+                    // 对勾（见 TopBarButtons.swift）；旁白仍读「发送验证码 / 验证并登录」
+                    Button {
                         Task { await step() }
+                    } label: {
+                        ConfirmToolbarLabel(title: codeSent ? "account.verify" : "account.sendCode")
                     }
                     .disabled(isWorking)
                     .accessibilityIdentifier("account.emailNext")
@@ -316,7 +319,8 @@ private struct SyncSelectionSheet: View {
                     Button("common.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("account.syncStart") {
+                    // 对勾（见 TopBarButtons.swift）；旁白仍读「开始同步」
+                    Button {
                         Task {
                             isSyncing = true
                             _ = try? await account.syncNow(
@@ -324,6 +328,8 @@ private struct SyncSelectionSheet: View {
                             isSyncing = false
                             dismiss()
                         }
+                    } label: {
+                        ConfirmToolbarLabel(title: "account.syncStart")
                     }
                     .disabled(isSyncing || (selectedRolls.isEmpty && selectedPhotos.isEmpty))
                     .accessibilityIdentifier("account.syncStart")
@@ -374,7 +380,8 @@ private struct RedeemSheet: View {
                     Button("common.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("account.redeemNow") {
+                    // 对勾（见 TopBarButtons.swift）；旁白仍读「兑换」
+                    Button {
                         // 本地格式预检（无效不打网络）
                         guard RedemptionCodeFormat.isValid(code) else {
                             message = String(localized: "account.redeemInvalid")
@@ -382,6 +389,8 @@ private struct RedeemSheet: View {
                         }
                         // 真实兑换需服务端（E3 后置）：格式合法即可提交——失败给文案
                         message = String(localized: "account.redeemPending")
+                    } label: {
+                        ConfirmToolbarLabel(title: "account.redeemNow")
                     }
                     .accessibilityIdentifier("account.redeemNow")
                 }

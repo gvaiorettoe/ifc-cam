@@ -26,9 +26,18 @@ final class HomeViewEntryTests: XCTestCase {
         ] {
             let entry = app.buttons[identifier]
             XCTAssertTrue(entry.waitForExistence(timeout: 5))
-            XCTAssertGreaterThanOrEqual(entry.frame.height, 44)
             XCTAssertTrue(entry.isHittable)
-            entry.tap()
+            if identifier == "home.entry.settings" {
+                // 设置键改为系统工具栏玻璃圆（与胶卷册右上角同口径，见 TopBarButtons.swift）：
+                // 辅助功能框只含图标（约 36pt），可点范围是整颗 44pt 圆。
+                // 点在图标框外、圆内（距中心 20pt），仍应进入设置页。
+                entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .withOffset(CGVector(dx: 0, dy: 20))
+                    .tap()
+            } else {
+                XCTAssertGreaterThanOrEqual(entry.frame.height, 44)
+                entry.tap()
+            }
 
             let navigationBar = app.navigationBars[title]
             XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))

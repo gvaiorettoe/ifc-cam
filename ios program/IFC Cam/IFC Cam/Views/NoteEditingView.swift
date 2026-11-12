@@ -181,8 +181,10 @@ struct NoteEditSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("common.done") {
+                        Button {
                             Task { await save() }
+                        } label: {
+                            ConfirmToolbarLabel()
                         }
                         .disabled(isSaving)
                         .accessibilityIdentifier("note.done")

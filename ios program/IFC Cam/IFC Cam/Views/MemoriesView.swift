@@ -40,12 +40,12 @@ struct MemoriesView: View {
         .navigationTitle("memories")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // 不给图标加 44pt 外框：系统会再包一圈内边距，圆变椭圆（见 TopBarButtons.swift）
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showCreatePicker = true } label: {
-                    Image(systemName: "plus")
-                        .frame(width: 44, height: 44)
+                    Label("memory.create", systemImage: "plus")
+                        .labelStyle(.iconOnly)
                 }
-                .accessibilityLabel("memory.create")
                 .accessibilityIdentifier("memory.create")
             }
         }
@@ -68,66 +68,74 @@ struct MemoriesView: View {
                 .font(.headline)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 8)
-            ForEach(records) { record in
-                NavigationLink(value: AppRoute.memoryDetail(record.id)) {
-                    MemoryRecordCard(
-                        record: record,
-                        cover: center.photos(for: record).first,
-                        locale: locale
-                    )
+            // iPhone 单列；iPad 自动多列，卡片不会被拉成整屏宽的大卡
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
+                ForEach(records) { record in
+                    NavigationLink(value: AppRoute.memoryDetail(record.id)) {
+                        MemoryRecordCard(
+                            record: record,
+                            cover: center.photos(for: record).first,
+                            locale: locale
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("memories.group.\(record.id)")
+                    .onAppear { center.markSeen(record.id) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("memories.group.\(record.id)")
-                .onAppear { center.markSeen(record.id) }
             }
         }
     }
 }
 
-/// 回忆卡（沿用 .memory-card 口径：1.55 宽高比、封面满幅、底部渐变压字）。
+/// 回忆卡（沿用 .memory-card 口径：1.55 宽高比、封面满幅裁切、底部渐变压字）。
+/// 卡片比例由底层的 Color.clear 决定，封面只作 overlay 填满后裁掉。此前封面自己决定卡片尺寸，
+/// 竖图会把卡片撑成大半屏高的竖卡（2026-11-12 真机反馈「太大了」）。
 private struct MemoryRecordCard: View {
     let record: MemoryRecord
     let cover: PhotoRecord?
     let locale: Locale
 
     var body: some View {
-        Group {
-            if let cover {
-                NormalPhotoImage(record: cover, maxPixelSize: 720)
-            } else {
-                Rectangle().fill(Color(.tertiarySystemFill))
+        Color.clear
+            .aspectRatio(1.55, contentMode: .fit)
+            .overlay {
+                if let cover {
+                    NormalPhotoImage(record: cover, maxPixelSize: 720)
+                } else {
+                    Rectangle().fill(Color(.tertiarySystemFill))
+                }
             }
-        }
-        .aspectRatio(1.55, contentMode: .fit)
-        .overlay(alignment: .bottom) {
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.55)],
-                startPoint: .center,
-                endPoint: .bottom
-            )
-        }
-        .overlay(alignment: .bottomLeading) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.title3.weight(.semibold))
-                Text("memories.photoCount \(record.photoIDs.count)")
-                    .font(.caption)
-                    .opacity(0.8)
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.55)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
             }
-            .foregroundStyle(.white)
-            .shadow(radius: 2)
-            .padding(18)
-        }
-        .overlay(alignment: .topTrailing) {
-            if record.isSaved {
-                Image(systemName: "bookmark.fill")
-                    .foregroundStyle(.white)
-                    .shadow(radius: 2)
-                    .padding(14)
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.title3.weight(.semibold))
+                    Text("memories.photoCount \(record.photoIDs.count)")
+                        .font(.caption)
+                        .opacity(0.8)
+                }
+                .foregroundStyle(.white)
+                .shadow(radius: 2)
+                .padding(18)
             }
-        }
-        .clipShape(.rect(cornerRadius: 17))
-        .accessibilityElement(children: .combine)
+            .overlay(alignment: .topTrailing) {
+                if record.isSaved {
+                    Image(systemName: "bookmark.fill")
+                        .foregroundStyle(.white)
+                        .shadow(radius: 2)
+                        .padding(14)
+                }
+            }
+            .clipShape(.rect(cornerRadius: 17))
+            // 裁掉的封面溢出部分不再接收点按，只有卡片本身可点
+            .contentShape(.rect(cornerRadius: 17))
+            .accessibilityElement(children: .combine)
     }
 
     private var title: String {
@@ -221,34 +229,38 @@ private struct GeneratedMemoryDetailView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                // 幻灯片（Ken Burns，⑥）：≥2 张可播
+            // 三个图标键各自成 44pt 圆，不并成一条胶囊、不加外框（见 TopBarButtons.swift）
+            // 幻灯片（Ken Burns，⑥）：≥2 张可播
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showSlideshow = true
                 } label: {
-                    Image(systemName: "play.rectangle")
-                        .frame(width: 44, height: 44)
+                    Label("memory.slideshow", systemImage: "play.rectangle")
+                        .labelStyle(.iconOnly)
                 }
                 .disabled(photos.count < 2)
-                .accessibilityLabel("memory.slideshow")
                 .accessibilityIdentifier("memory.slideshow")
-                // 收藏状态位（③ isSaved）
+            }
+            TopBarCircleSpacer()
+            // 收藏状态位（③ isSaved）
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     center.toggleSaved(record.id)
                 } label: {
-                    Image(systemName: record.isSaved ? "bookmark.fill" : "bookmark")
-                        .frame(width: 44, height: 44)
+                    Label("memory.saveMemory", systemImage: record.isSaved ? "bookmark.fill" : "bookmark")
+                        .labelStyle(.iconOnly)
                 }
-                .accessibilityLabel("memory.saveMemory")
                 .accessibilityIdentifier("memory.saveMemory")
-                if let selectedPhoto {
+            }
+            if let selectedPhoto {
+                TopBarCircleSpacer()
+                ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         NormalPhotoDetailView(photoID: selectedPhoto.id, photoIDs: photos.map(\.id))
                     } label: {
-                        Image(systemName: "photo")
-                            .frame(width: 44, height: 44)
+                        Label("gallery.photos", systemImage: "photo")
+                            .labelStyle(.iconOnly)
                     }
-                    .accessibilityLabel("gallery.photos")
                 }
             }
         }
@@ -522,19 +534,33 @@ private struct ManualMemoryDetailView: View {
         .navigationTitle(record?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            // 三个图标键各自成 44pt 圆（见 TopBarButtons.swift）
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showSlideshow = true
                 } label: {
-                    Image(systemName: "play.rectangle")
-                        .frame(width: 44, height: 44)
+                    Label("memory.slideshow", systemImage: "play.rectangle")
+                        .labelStyle(.iconOnly)
                 }
                 .disabled(photos.count < 2)
-                .accessibilityLabel("memory.slideshow")
-                Button(editing ? "common.done" : "memory.edit") {
+            }
+            TopBarCircleSpacer()
+            // 编辑 ↔ 完成：铅笔 / 对勾图标（同胶卷档案页），不再用「编辑」「好了」文字胶囊
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
                     editing.toggle()
+                } label: {
+                    if editing {
+                        ConfirmToolbarLabel()
+                    } else {
+                        Label("memory.edit", systemImage: "pencil")
+                            .labelStyle(.iconOnly)
+                    }
                 }
                 .accessibilityIdentifier("memory.manual.edit")
+            }
+            TopBarCircleSpacer()
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("memory.rename") {
                         renameDraft = record?.title ?? ""
@@ -543,8 +569,8 @@ private struct ManualMemoryDetailView: View {
                     Button("memory.addPhotos") { showAddPhotos = true }
                     Button("memory.delete", role: .destructive) { showDeleteConfirm = true }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .frame(width: 44, height: 44)
+                    // 玻璃圆本身就是圆形底，图标不再带圈
+                    Image(systemName: "ellipsis")
                 }
                 .accessibilityIdentifier("memory.manual.menu")
             }
@@ -621,10 +647,12 @@ struct MemoryPhotoPickerSheet: View {
                     Button("common.cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") {
+                    Button {
                         // 保持库内时间序（新→旧 = library.photos 顺序）
                         onConfirm(library.photos.map(\.id).filter { selected.contains($0) })
                         dismiss()
+                    } label: {
+                        ConfirmToolbarLabel()
                     }
                     .disabled(selected.isEmpty)
                     .accessibilityIdentifier("memory.picker.confirm")

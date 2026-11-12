@@ -379,7 +379,7 @@ private struct PhotoInfoSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") { dismiss() }
+                    Button { dismiss() } label: { ConfirmToolbarLabel() }
                 }
             }
             .sheet(isPresented: $showNoteEditor) {

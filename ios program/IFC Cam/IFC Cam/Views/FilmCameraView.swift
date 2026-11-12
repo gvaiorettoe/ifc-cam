@@ -662,7 +662,7 @@ private struct FrameNoteSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.done") {
+                    Button {
                         if voice?.isRecording == true {
                             // 录音中点完成：先收尾识别、并入最终文字，再保存
                             Task {
@@ -675,6 +675,8 @@ private struct FrameNoteSheet: View {
                             try? library.writeNote(rollID: rollID, seq: seq, text: text)
                             dismiss()
                         }
+                    } label: {
+                        ConfirmToolbarLabel()
                     }
                 }
             }
