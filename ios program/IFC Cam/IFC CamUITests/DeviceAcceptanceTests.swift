@@ -28,7 +28,8 @@ final class DeviceAcceptanceTests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         // 不清库；半格强制整格避免用户偏好污染（同 MainPathUITests）。
-        app.launchArguments = ["-AppleLanguages", "(en)", "-normal.halfMode", "0"]
+        app.launchArguments = ["-AppleLanguages", "(en)", "-settings.language", "en",
+                               "-normal.halfMode", "0"]
         // 系统权限弹层（通知/定位等，跟随系统中文）：自动允许，避免阻塞验收流。
         addUIInterruptionMonitor(withDescription: "system permission alerts") { alert in
             for title in ["允许", "允许完全访问", "使用 App 时允许", "允许一次", "允许访问所有照片", "好",
